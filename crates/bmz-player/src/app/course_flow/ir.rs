@@ -159,7 +159,7 @@ impl WinitApp {
             arrange,
             random_seed,
         } = request;
-        if rule_mode == bmz_gameplay::rule::RuleMode::Lr2 {
+        if !rule_mode.sends_to_ir() {
             return Vec::new();
         }
         // Independent of every single-score policy and of other providers'

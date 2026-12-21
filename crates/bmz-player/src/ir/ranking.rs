@@ -55,7 +55,7 @@ pub(crate) async fn fetch_course_ranking(
     base_url: &str,
     target: &CourseRankingTarget,
 ) -> anyhow::Result<IrCourseRankingResult> {
-    if target.rule_mode == RuleMode::Lr2 {
+    if !target.rule_mode.sends_to_ir() {
         return Err(LocalOnlyRule.into());
     }
     let check = || {
@@ -147,7 +147,7 @@ pub(crate) async fn fetch_ranking_with_limit(
     scope: IrRankingScope,
     limit: u32,
 ) -> anyhow::Result<IrRankingResult> {
-    if query.rule_mode == RuleMode::Lr2 {
+    if !query.rule_mode.sends_to_ir() {
         return Err(LocalOnlyRule.into());
     }
     let guard = super::folder_privacy::RequestPrivacy::Chart {

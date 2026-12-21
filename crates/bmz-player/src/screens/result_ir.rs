@@ -215,7 +215,7 @@ impl ResultIrTarget {
 impl ResultIrTaskQuery {
     fn supports_scope(&self, scope: IrRankingScope) -> bool {
         // LR2 rankings are local only: nothing is requested, so nothing can fail.
-        if self.target.rule_mode() == RuleMode::Lr2 {
+        if !self.target.rule_mode().sends_to_ir() {
             return false;
         }
         if crate::ir::bokutachi::is_provider(&self.provider) {
@@ -531,7 +531,7 @@ impl ResultIrState {
 
     /// LR2 results keep their rankings local: no ranking is requested from an IR.
     pub fn is_lr2_local_only(&self) -> bool {
-        self.query.target.rule_mode() == RuleMode::Lr2
+        !self.query.target.rule_mode().sends_to_ir()
     }
 
     pub fn is_course(&self) -> bool {

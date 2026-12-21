@@ -354,7 +354,7 @@ fn repair_extrema_separates_full_score_keys_and_includes_imports() {
                 DoubleOptionScoreBucket::Battle,
                 DoubleOptionScoreBucket::BattleAutoScratch,
             ] {
-                for rule in [RuleMode::Beatoraja, RuleMode::Lr2Oraja, RuleMode::Dx] {
+                for rule in [RuleMode::Beatoraja, RuleMode::Lr2Oraja, RuleMode::Dx, RuleMode::Melodia] {
                     let index = expected.len() as u32;
                     let mut first = play(2000, 5 + index, 3 + index, 900 + index);
                     first.chart_sha256 = sha;

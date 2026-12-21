@@ -136,7 +136,7 @@ impl SelectRivalFetchTarget {
 }
 
 fn select_rival_provider(profile: &ProfileConfig) -> Option<&IrProviderConfig> {
-    if profile.play.rule_mode == RuleMode::Lr2 {
+    if !profile.play.rule_mode.sends_to_ir() {
         return None;
     }
     let provider = crate::ir::provider_key::primary_provider_config(&profile.ir)?;

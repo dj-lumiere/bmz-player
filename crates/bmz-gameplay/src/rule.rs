@@ -13,7 +13,12 @@ pub enum RuleMode {
 }
 
 impl RuleMode {
-    pub const ALL: [Self; 4] = [Self::Beatoraja, Self::Lr2Oraja, Self::Dx, Self::Melodia];
+    pub const ALL: [Self; 3] = [Self::Beatoraja, Self::Lr2Oraja, Self::Dx];
+
+    /// Whether a score of this rule can go to an IR. LR2 and Melodia scores stay local.
+    pub const fn sends_to_ir(self) -> bool {
+        !matches!(self, Self::Lr2 | Self::Melodia)
+    }
 
     pub const fn display_name(self) -> &'static str {
         match self {

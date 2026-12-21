@@ -1135,6 +1135,16 @@ events = []
             ),
             "abababababababababababababababababababababababababababababababab-ForceCn-Battle-Dx-slot2.bmzreplay"
         );
+        assert_eq!(
+            replay_slot_file_name(
+                [0xab; 32],
+                LnScorePolicy::ForceLn,
+                DoubleOptionScoreBucket::Off,
+                RuleMode::Melodia,
+                1
+            ),
+            "abababababababababababababababababababababababababababababababab-ForceLn-Melodia-slot1.bmzreplay"
+        );
     }
 
     #[test]

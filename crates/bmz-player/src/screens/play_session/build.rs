@@ -288,7 +288,7 @@ pub(crate) fn build_game_session_reusing_chart_index(
     let primary = profile.play.rule_mode;
     // LR2 plays the chart rebuilt by OpenLR2's loader on its own polling
     // clock; the other rules would judge that chart, not the one they load.
-    let compare = primary != RuleMode::Lr2
+    let compare = !matches!(primary, RuleMode::Lr2 | RuleMode::Melodia)
         && options.compare_rules
         && options.session_mode == SessionMode::Normal
         && !options.autoplay

@@ -10,11 +10,11 @@ fn scoring_rules(ui: &mut egui::Ui, play: &mut PlayDefaultsConfig, text: Localiz
     egui::ComboBox::new("profile_rule", tr!(text, "profile-play-rule"))
         .selected_text(play.rule_mode.display_name())
         .show_ui(ui, |ui| {
-            for rule in RuleMode::ALL.into_iter().chain([RuleMode::Lr2]) {
+            for rule in RuleMode::ALL.into_iter().chain([RuleMode::Lr2, RuleMode::Melodia]) {
                 ui.selectable_value(&mut play.rule_mode, rule, rule.display_name());
             }
         });
-    if play.rule_mode == RuleMode::Lr2 {
+    if matches!(play.rule_mode, RuleMode::Lr2 | RuleMode::Melodia) {
         return;
     }
     ui.horizontal_wrapped(|ui| {
@@ -563,12 +563,19 @@ fn primary_checkbox_masks_but_never_changes_the_manual_choice() {
 }
 
 #[test]
-fn scoring_rules_hide_comparisons_only_for_lr2() {
+fn scoring_rules_hide_comparisons_for_lr2_and_melodia() {
     let ctx = egui::Context::default();
     let text = Localizer::new(AppLocale::En);
     let mut play = ProfileConfig::new_default("test", "Test", 1).play;
     play.additional_rules.push(RuleMode::Dx);
-    for primary in [RuleMode::Beatoraja, RuleMode::Lr2, RuleMode::Dx, RuleMode::Lr2Oraja] {
+    for primary in [
+        RuleMode::Beatoraja,
+        RuleMode::Lr2,
+        RuleMode::Dx,
+        RuleMode::Lr2Oraja,
+        RuleMode::Melodia,
+    ] {
+        let comparable = !matches!(primary, RuleMode::Lr2 | RuleMode::Melodia);
         play.rule_mode = primary;
         let output = ctx.run_ui(Default::default(), |ui| scoring_rules(ui, &mut play, text));
         let visible = |label: &str| {
@@ -577,9 +584,9 @@ fn scoring_rules_hide_comparisons_only_for_lr2() {
             )
         };
         assert!(visible(primary.display_name()));
-        assert_eq!(visible(&text.text("profile-play-score-rules")), primary != RuleMode::Lr2);
+        assert_eq!(visible(&text.text("profile-play-score-rules")), comparable);
         for rule in RuleMode::ALL {
-            assert_eq!(visible(rule.display_name()), primary != RuleMode::Lr2);
+            assert_eq!(visible(rule.display_name()), comparable);
         }
         assert_eq!(play.additional_rules, [RuleMode::Dx]);
     }

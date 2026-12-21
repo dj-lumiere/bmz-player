@@ -1248,7 +1248,7 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
             "WITH extrema AS (
                 SELECT chart_sha256, ln_policy, double_option,
                        CASE rule_mode WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
-                           WHEN 'Dx' THEN 'Dx' ELSE 'Beatoraja' END AS rule_bucket,
+                           WHEN 'Dx' THEN 'Dx' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END AS rule_bucket,
                        MIN(bp) AS bp, MIN(cb) AS cb, MAX(max_combo) AS max_combo
                 FROM score_history
                 GROUP BY chart_sha256, ln_policy, double_option, rule_bucket
@@ -1320,7 +1320,7 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
             "WITH extrema AS (
                 SELECT chart_sha256, ln_policy, double_option,
                        CASE rule_mode WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
-                           WHEN 'Dx' THEN 'Dx' ELSE 'Beatoraja' END AS rule_bucket,
+                           WHEN 'Dx' THEN 'Dx' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END AS rule_bucket,
                        MIN(CASE WHEN source_min_bp IS NULL THEN bp
                            WHEN source_kind = 'Lr2' THEN source_min_bp
                            ELSE MIN(bp, source_min_bp) END) AS bp,
@@ -1339,7 +1339,7 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
                    WHERE h.chart_sha256 = e.chart_sha256 AND h.ln_policy = e.ln_policy
                      AND h.double_option = e.double_option
                      AND CASE h.rule_mode WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
-                         WHEN 'Dx' THEN 'Dx' ELSE 'Beatoraja' END = e.rule_bucket);",
+                         WHEN 'Dx' THEN 'Dx' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END = e.rule_bucket);",
             "DROP TABLE imported_note_repairs;",
         ],
     },
@@ -1354,7 +1354,7 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
                   AND h.ln_policy = score_best.ln_policy
                   AND h.double_option = score_best.double_option
                   AND CASE h.rule_mode WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
-                      WHEN 'Dx' THEN 'Dx' ELSE 'Beatoraja' END = score_best.rule_mode
+                      WHEN 'Dx' THEN 'Dx' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END = score_best.rule_mode
                   AND h.normal_best_eligible = 1
                   AND h.source_kind IN ('Lr2', 'Beatoraja', 'Lr2Oraja', 'Lr2OrajaDx')
                   AND h.clear_type IN ('FullCombo', 'Perfect', 'Max')

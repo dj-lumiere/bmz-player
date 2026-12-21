@@ -175,7 +175,9 @@ pub(crate) fn enqueue_local_score_jobs_with_scan(
                 }
             };
 
-            if row.rule_mode == bmz_gameplay::rule::RuleMode::Lr2.as_str() {
+            if bmz_gameplay::rule::RuleMode::from_str_opt(&row.rule_mode)
+                .is_some_and(|rule| !rule.sends_to_ir())
+            {
                 report.skipped_legacy += 1;
                 continue;
             }

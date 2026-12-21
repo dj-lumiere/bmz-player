@@ -64,8 +64,6 @@ pub enum GaugeModifier {
     ModifyDamage,
     Iidx,
     Pop,
-    /// Melodia: a gain is `min(TOTAL / notes, 1.0)` percent times its weight.
-    Melodia,
 }
 
 #[repr(u8)]
@@ -440,16 +438,9 @@ impl GaugeState {
         self.update_gauges(at, |gauge| gauge.apply_mine(damage));
     }
 
-    /// A Melodia mine: damage equal to the gauge's own BAD, or 10% on HAZARD.
+    /// A Melodia mine: half of the gauge's BAD damage, or 10% on HAZARD.
     pub(crate) fn apply_melodia_mine_at(&mut self, at: Option<GaugeDeathPoint>) {
-        self.update_gauges(at, |gauge| {
-            let damage = if gauge.definition.gauge_type == GaugeType::Hazard {
-                10.0
-            } else {
-                -f64::from(gauge.definition.values[GaugeJudgeIndex::Bd as usize])
-            };
-            gauge.apply_mine(damage);
-        });
+        self.update_gauges(at, SingleGaugeState::apply_melodia_mine);
     }
 
     /// A Melodia HCN body span. Returns when the current gauge reached 0, in microseconds

@@ -315,3 +315,22 @@ fn hcn_grace_follows_the_playback_rate() {
     assert!(!early(1_860_000));
     assert!(early(1_840_000));
 }
+
+#[test]
+fn melodia_judges_9k_like_7k_a_bad_consumes_the_note() {
+    let windows = judge_windows_for_keymode_and_rule_mode(KeyMode::K9, RuleMode::Melodia);
+    assert_eq!(windows, judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia));
+    let chart = chart_with_tap(TimeUs(1_000_000));
+    let mut engine = JudgeEngine::new_with_window_set_algorithm_and_keymode(
+        windows,
+        RuleMode::Melodia,
+        JudgeAlgorithm::Combo,
+        KeyMode::K9,
+    );
+    let bad = engine.process_input(&chart, press_at(TimeUs(1_150_000)));
+    assert_eq!(judge_of(&bad), Judge::Bad);
+    // The BAD took the note, so the next press has none to hit and is an EMPTY.
+    let again = engine.process_input(&chart, press_at(TimeUs(1_160_000)));
+    assert_eq!(judge_of(&again), Judge::EmptyPoor);
+    assert!(!crate::score::empty_poor_breaks_combo_for_rule_mode(KeyMode::K9, RuleMode::Melodia));
+}

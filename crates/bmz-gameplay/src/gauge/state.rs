@@ -165,14 +165,61 @@ impl SingleGaugeState {
         if per_second <= 0.0 {
             return None;
         }
-        let after = f64::from(self.value) - per_second * seconds;
+        // Below the half damage line the drain runs at the scaled rate. The span is cut at the
+        // line, so the zero crossing is exact.
+        let mut value = f64::from(self.value);
+        let mut left = seconds;
+        let mut elapsed = 0.0;
+        if let Some(&(line, scale)) = self.definition.guts.first() {
+            let line = f64::from(line);
+            if value >= line {
+                let to_line = (value - line) / per_second;
+                if to_line >= left {
+                    self.value = (value - per_second * left) as f32;
+                    return None;
+                }
+                value = line;
+                left -= to_line;
+                elapsed += to_line;
+            }
+            let rate = per_second * f64::from(scale);
+            return self.drain_tail(value, rate, left, elapsed, duration_us);
+        }
+        self.drain_tail(value, per_second, left, elapsed, duration_us)
+    }
+
+    fn drain_tail(
+        &mut self,
+        value: f64,
+        rate: f64,
+        left: f64,
+        elapsed: f64,
+        duration_us: i64,
+    ) -> Option<i64> {
+        let after = value - rate * left;
         if after <= 0.0 {
-            let at = (f64::from(self.value) / per_second * 1_000_000.0) as i64;
+            let at = ((elapsed + value / rate) * 1_000_000.0) as i64;
             self.value = self.definition.min;
             return Some(at.clamp(0, duration_us));
         }
         self.value = after as f32;
         None
+    }
+
+    /// A Melodia mine: half the gauge's BAD damage (HAZARD 10), halved again below the half damage line.
+    pub(super) fn apply_melodia_mine(&mut self) {
+        let damage = if self.definition.gauge_type == GaugeType::Hazard {
+            10.0
+        } else {
+            -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]) / 2.0
+        };
+        let scale = self
+            .definition
+            .guts
+            .iter()
+            .find(|(line, _)| self.value < *line)
+            .map_or(1.0, |(_, scale)| f64::from(*scale));
+        self.apply_mine(damage * scale);
     }
 
     /// HAZARD only: a break fails it at once.

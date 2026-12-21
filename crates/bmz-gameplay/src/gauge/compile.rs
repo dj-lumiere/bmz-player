@@ -151,13 +151,6 @@ pub(super) fn apply_modifier(
                 value
             }
         }
-        GaugeModifier::Melodia => {
-            if value > 0.0 && total_notes > 0 {
-                value * (total as f32 / total_notes as f32).min(1.0)
-            } else {
-                value
-            }
-        }
         GaugeModifier::Pop => {
             if value > 0.0 {
                 if total_notes > 0 {

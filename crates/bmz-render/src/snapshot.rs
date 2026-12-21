@@ -641,6 +641,8 @@ pub struct RenderSnapshot {
     pub skin_events: Vec<SkinRuntimeEvent>,
     /// HitErrorVisualizer 用の直近判定タイミング (ms)。
     pub hit_error_ring: HitErrorRingSnapshot,
+    /// The latest judgement that scored, MISS and EMPTY included (Melodia id 40301).
+    pub last_judge: Option<bmz_core::judge::Judge>,
     /// Full combo timer elapsed ms (skin timer 48/49). None while inactive.
     pub full_combo_elapsed_ms: Option<i32>,
     /// End-of-note timer elapsed ms (skin timer 143/144). None while inactive.

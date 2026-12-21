@@ -135,6 +135,7 @@ fn screenshot_fields<'a>(
                     ex_score: snapshot.ex_score,
                     notes: snapshot.total_notes,
                     rate: snapshot.ex_score_rate,
+                    per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
                 }),
                 ..Default::default()
             };

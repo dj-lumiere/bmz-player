@@ -82,10 +82,10 @@ fn numeric_formats_cover_signed_zero_fraction_precision_and_large_scores() {
     assert_eq!(FieldValue::Number(0).formatted(&plus, &[]), "+0");
     assert_eq!(FieldValue::Number(-5).formatted(&plus, &[]), "-5");
     assert_eq!(FieldValue::Number(5).formatted(&plus, &[]), "+5");
-    assert_eq!(FieldValue::Rate(1, 3).formatted(&Default::default(), &[]), "16.66%");
-    assert_eq!(FieldValue::Rate(u32::MAX, u32::MAX).formatted(&Default::default(), &[]), "50.00%");
+    assert_eq!(FieldValue::Rate(1, 3, 2).formatted(&Default::default(), &[]), "16.66%");
+    assert_eq!(FieldValue::Rate(u32::MAX, u32::MAX, 2).formatted(&Default::default(), &[]), "50.00%");
     assert_eq!(
-        FieldValue::Rate(1, 3).formatted(
+        FieldValue::Rate(1, 3, 2).formatted(
             &SongListFieldFormat {
                 decimals: Some(0),
                 percent: Some(false),
@@ -122,10 +122,10 @@ fn clear_only_records_hide_numeric_fields_but_keep_favorite_and_rival_rank() {
         SongListField::Nearestrankdiff,
         SongListField::Rivaldiff,
     ] {
-        assert_eq!(field_value(field, &row, true), None);
+        assert_eq!(field_value(field, &row, true, 2), None);
     }
-    assert_eq!(field_value(SongListField::Favorite, &row, true), Some(FieldValue::Favorite(3)));
-    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true), Some(FieldValue::Rank(5)));
+    assert_eq!(field_value(SongListField::Favorite, &row, true, 2), Some(FieldValue::Favorite(3)));
+    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true, 2), Some(FieldValue::Rank(5)));
 }
 
 fn song() -> SelectRowSnapshot {
@@ -244,7 +244,7 @@ fn row_grade_values_match_existing_refs_at_every_boundary_including_tiny_charts(
                 (SongListField::Nextrankdiff, 1978),
                 (SongListField::Nearestrankdiff, 1979),
             ] {
-                let actual = match field_value(field, &row, false).unwrap() {
+                let actual = match field_value(field, &row, false, 2).unwrap() {
                     FieldValue::Rank(i) => i as i64,
                     FieldValue::Number(n) => n,
                     _ => unreachable!(),
@@ -261,14 +261,15 @@ fn row_grade_values_match_existing_refs_at_every_boundary_including_tiny_charts(
         field_value(
             SongListField::Nextrank,
             &SelectRowSnapshot { ex_score: Some(200), ..song() },
-            false
+            false,
+            2
         ),
         Some(FieldValue::Rank(8))
     );
     let tie = SelectRowSnapshot { total_notes: 9, ex_score: Some(5), ..song() };
-    assert_eq!(field_value(SongListField::Nearestrank, &tie, false), Some(FieldValue::Rank(1)));
+    assert_eq!(field_value(SongListField::Nearestrank, &tie, false, 2), Some(FieldValue::Rank(1)));
     assert_eq!(
-        field_value(SongListField::Nearestrankdiff, &tie, false),
+        field_value(SongListField::Nearestrankdiff, &tie, false, 2),
         Some(FieldValue::Number(1))
     );
 }
@@ -289,39 +290,39 @@ fn missing_zero_rival_favorites_and_non_song_rows_stay_distinct() {
         SongListField::Maxcombo,
         SongListField::Rivaldiff,
     ] {
-        assert_eq!(field_value(field, &row, true), None);
+        assert_eq!(field_value(field, &row, true, 2), None);
     }
     for index in 0..4 {
         row.favorite_chart = index & 1 != 0;
         row.favorite_song = index & 2 != 0;
         assert_eq!(
-            field_value(SongListField::Favorite, &row, false),
+            field_value(SongListField::Favorite, &row, false, 2),
             Some(FieldValue::Favorite(index))
         );
     }
     row.ex_score = Some(0);
-    assert_eq!(field_value(SongListField::Scorerank, &row, false), Some(FieldValue::Rank(0)));
-    assert_eq!(field_value(SongListField::Exscore, &row, false), Some(FieldValue::Number(0)));
+    assert_eq!(field_value(SongListField::Scorerank, &row, false, 2), Some(FieldValue::Rank(0)));
+    assert_eq!(field_value(SongListField::Exscore, &row, false, 2), Some(FieldValue::Number(0)));
     assert_eq!(
-        field_value(SongListField::Scorerate, &row, false)
+        field_value(SongListField::Scorerate, &row, false, 2)
             .unwrap()
             .formatted(&Default::default(), &[]),
         "0.00%"
     );
-    assert_eq!(field_value(SongListField::Rivalscorerank, &row, false), None);
+    assert_eq!(field_value(SongListField::Rivalscorerank, &row, false, 2), None);
     row.rival_ex_score = None;
-    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true), None);
-    assert_eq!(field_value(SongListField::Rivaldiff, &row, true), None);
+    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true, 2), None);
+    assert_eq!(field_value(SongListField::Rivaldiff, &row, true, 2), None);
     row.rival_ex_score = Some(0);
-    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true), Some(FieldValue::Rank(0)));
-    assert_eq!(field_value(SongListField::Rivaldiff, &row, true), Some(FieldValue::Number(0)));
+    assert_eq!(field_value(SongListField::Rivalscorerank, &row, true, 2), Some(FieldValue::Rank(0)));
+    assert_eq!(field_value(SongListField::Rivaldiff, &row, true, 2), Some(FieldValue::Number(0)));
     row.total_notes = 0;
-    assert_eq!(field_value(SongListField::Scorerate, &row, true), None);
-    assert_eq!(field_value(SongListField::Scorerank, &row, true), None);
+    assert_eq!(field_value(SongListField::Scorerate, &row, true, 2), None);
+    assert_eq!(field_value(SongListField::Scorerank, &row, true, 2), None);
     for kind in [SelectRowKind::Folder, SelectRowKind::Config, SelectRowKind::Course] {
         row.kind = kind;
-        assert_eq!(field_value(SongListField::Exscore, &row, true), None);
-        assert_eq!(field_value(SongListField::Favorite, &row, true), None);
+        assert_eq!(field_value(SongListField::Exscore, &row, true, 2), None);
+        assert_eq!(field_value(SongListField::Favorite, &row, true, 2), None);
     }
 }
 

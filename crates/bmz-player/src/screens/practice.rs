@@ -196,6 +196,11 @@ impl PracticeRuleContext {
         self.rule_mode == RuleMode::Dx
     }
 
+    /// DX and Melodia start every gauge at its own initial value (Melodia: all 100).
+    pub fn starts_at_initial_gauge(self) -> bool {
+        matches!(self.rule_mode, RuleMode::Dx | RuleMode::Melodia)
+    }
+
     pub fn gauge_category(self, property: &PracticeProperty) -> GaugeProperty {
         GaugeProperty::for_rule_mode(
             self.key_mode,
@@ -228,7 +233,7 @@ impl PracticeRuleContext {
             return;
         }
         property.gauge = gauge;
-        if self.is_dx() {
+        if self.starts_at_initial_gauge() {
             property.start_gauge = self.gauge_bounds(property).initial;
         } else {
             self.clamp_start_gauge(property);
@@ -317,7 +322,7 @@ pub fn load_practice_property(
     }
     // Keep an unselected category empty. Saving the rule default would carry it into
     // other rule modes that open the same file.
-    if !loaded_from_file && rules.is_dx() {
+    if !loaded_from_file && rules.starts_at_initial_gauge() {
         property.start_gauge = rules.gauge_bounds(&property).initial;
     }
     if property.total.is_none() {
@@ -642,7 +647,7 @@ mod tests {
     use super::*;
     use bmz_chart::model::ChartMetadata;
 
-    fn empty_chart(end_ms: i64) -> PlayableChart {
+    pub(super) fn empty_chart(end_ms: i64) -> PlayableChart {
         PlayableChart {
             identity: ChartIdentity { file_md5: [0; 16], file_sha256: [1; 32] },
             metadata: ChartMetadata {
@@ -1323,5 +1328,42 @@ mod melodia_practice_tests {
         let property = PracticeProperty::default();
         let bounds = rules.gauge_bounds(&property);
         assert_eq!((bounds.initial, bounds.max), (100, 100));
+    }
+
+    #[test]
+    fn a_fresh_melodia_practice_starts_every_gauge_at_100() {
+        let root = std::env::temp_dir().join(format!(
+            "bmz-practice-melodia-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let paths = ProfilePaths {
+            root_dir: root.clone(),
+            profile_toml: root.join("profile.toml"),
+            collection_db: root.join("collection.db"),
+            score_db: root.join("score.db"),
+            network_db: root.join("network.db"),
+            replay_dir: root.join("replay"),
+        };
+        let chart = super::tests::empty_chart(120_000);
+        let rules = PracticeRuleContext { rule_mode: RuleMode::Melodia, key_mode: KeyMode::K7 };
+        let cli = PracticeCliOverrides { start_time_ms: None, end_time_ms: None };
+        let mut property = load_practice_property(
+            &paths,
+            &chart.identity.file_sha256,
+            &chart,
+            GaugeTypeConfig::Hard,
+            rules,
+            &cli,
+        )
+        .unwrap();
+        assert_eq!(property.start_gauge, 100);
+        for gauge in [PracticeGaugeType::Normal, PracticeGaugeType::ExHard, PracticeGaugeType::Hazard] {
+            property.start_gauge = 20;
+            rules.set_gauge(&mut property, gauge);
+            assert_eq!(property.start_gauge, 100, "{gauge:?}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -30,17 +30,6 @@ pub(in crate::skin) fn melodia_grade(state: &SkinDrawState) -> MelodiaGrade {
     MelodiaGrade::from_score(state.ex_score, max_score_of(notes))
 }
 
-/// The beatoraja rank slot (0 AAA ... 7 F) of the current grade.
-pub(in crate::skin) fn melodia_rank_slot(state: &SkinDrawState) -> usize {
-    melodia_grade(state).beatoraja_slot()
-}
-
-/// The beatoraja rank slot of a stored best score over the whole chart.
-pub(in crate::skin) fn melodia_best_rank_slot(score: u32, total_notes: u32) -> Option<usize> {
-    (total_notes > 0)
-        .then(|| MelodiaGrade::from_score(score, max_score_of(total_notes)).beatoraja_slot())
-}
-
 /// The accuracy in millionths, from the notes judged so far.
 fn accuracy_millionths(state: &SkinDrawState) -> u64 {
     let max = u64::from(max_score_of(graded_notes(state)));
@@ -82,8 +71,7 @@ pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Opt
     }
     match ref_id {
         40301 => {
-            let capacity = state.hit_error_ring.len();
-            let judge = state.hit_details[state.hit_error_ring_index % capacity].judge?;
+            let judge = state.last_judge?;
             Some(match judge {
                 Judge::PGreat => 1,
                 Judge::Great => 2,
@@ -176,7 +164,7 @@ mod tests {
         // 10 notes judged: 9 COOL and a GREAT is 2850 of 3000 = 95%.
         let state = state(2850, 10, 100);
         assert_eq!(melodia_grade(&state), MelodiaGrade::AaaPlus);
-        assert_eq!(melodia_rank_slot(&state), 0);
+        assert_eq!(melodia_grade(&state).beatoraja_slot(), 0);
         assert_eq!(melodia_number(40325, &state), Some(1));
         assert_eq!(melodia_number(40326, &state), Some(0));
         assert_eq!(melodia_option(40201, &state), Some(true));
@@ -208,5 +196,54 @@ mod tests {
         assert_eq!(melodia_option(40103, &state), Some(true));
         assert_eq!(melodia_option(40102, &state), Some(false));
         assert_eq!(melodia_option(40006, &state), Some(true));
+    }
+
+    #[test]
+    fn select_rows_and_helpers_use_the_melodia_scale() {
+        // 10 notes: a stored Melodia score of 2700 is exactly 90%, the start of AAA.
+        let select = SkinDrawState {
+            score_per_note: 300,
+            select_screen: true,
+            select_ex_score: Some(2700),
+            select_total_notes: 10,
+            ..Default::default()
+        };
+        assert_eq!(current_rank_index(&select), Some(0));
+        let select = SkinDrawState { select_ex_score: Some(2699), ..select };
+        assert_eq!(current_rank_index(&select), Some(1));
+        let facts = ScoreGradeFacts::new_scaled(2699, 10, 300).unwrap();
+        assert_eq!((facts.current_label(), facts.next_label()), ("AA", "AAA"));
+        assert_eq!(facts.next_diff, -1);
+        // The same score on the EX scale is far below.
+        assert_eq!(ScoreGradeFacts::new_scaled(2699, 10, 2).unwrap().current_label(), "MAX");
+        // The WMII helpers aim at the Melodia borders.
+        let play = SkinDrawState {
+            score_per_note: 300,
+            ex_score: 2600,
+            total_notes: 10,
+            past_notes: 10,
+            ..Default::default()
+        };
+        assert_eq!(wmii_next_rank_diff(&play), Some(100));
+        assert_eq!(wmii_next_rank_stage(&play), Some(1));
+        let result_rate = score_rate_parts_scaled(2850, 10, 300);
+        assert_eq!(result_rate, (95, 0));
+    }
+
+    #[test]
+    fn the_last_judge_answers_miss_and_empty() {
+        let mut state = SkinDrawState { score_per_note: 300, ..Default::default() };
+        assert_eq!(melodia_number(40301, &state), None);
+        for (judge, id) in [
+            (Judge::PGreat, 1),
+            (Judge::Great, 2),
+            (Judge::Good, 3),
+            (Judge::Bad, 4),
+            (Judge::Poor, 5),
+            (Judge::EmptyPoor, 6),
+        ] {
+            state.last_judge = Some(judge);
+            assert_eq!(melodia_number(40301, &state), Some(id));
+        }
     }
 }

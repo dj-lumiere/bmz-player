@@ -45,6 +45,19 @@ fn default_names_follow_the_captured_scene() {
     snapshot.total_notes = 1000;
     assert_eq!(filename(&result, ""), format!("{STAMP}_sl11 Played Song [A] HARD CLEAR AA.png"));
     assert_eq!(filename(&result, "{play_level} {ex_score} {rate}"), "12 1700 85.00.png");
+    // A Melodia result: 1000 notes at 300 a note, 90% is AAA and the Melodia score is shown.
+    let AppSceneSnapshot::Result(snapshot) = &mut result else { unreachable!() };
+    snapshot.rule_mode_index = 4;
+    snapshot.ex_score = 270_000;
+    snapshot.ex_score_rate = 0.9;
+    assert_eq!(
+        filename(&result, "{rank} {melodia_score} {ex_score} {rate}"),
+        "AAA 270000 270000 90.00.png"
+    );
+    let AppSceneSnapshot::Result(snapshot) = &mut result else { unreachable!() };
+    snapshot.rule_mode_index = 0;
+    snapshot.ex_score = 1700;
+    snapshot.ex_score_rate = 0.85;
 
     let AppSceneSnapshot::Result(snapshot) = &mut result else { unreachable!() };
     snapshot.title = "Course Title".into();
@@ -112,6 +125,7 @@ fn screenshot_paths_reserve_inflight_names_and_keep_existing_files() {
                 ex_score: 17,
                 notes: 10,
                 rate: 0.85,
+                per_note: 2,
             }),
             ..Default::default()
         },

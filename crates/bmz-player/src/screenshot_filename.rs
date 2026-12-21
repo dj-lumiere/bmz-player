@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use anyhow::{Result, bail};
-use bmz_core::{clear::ClearType, freq::freq_title, score::score_rank_index};
+use bmz_core::{clear::ClearType, freq::freq_title, score::score_rank_index_scaled};
 
 use crate::config::app_config::{ScreenshotConfig, ScreenshotScene};
 use crate::filename_template::{self, Part};
@@ -79,6 +79,8 @@ pub(crate) struct ScreenshotResult {
     pub(crate) ex_score: u32,
     pub(crate) notes: u32,
     pub(crate) rate: f32,
+    /// The most one note scores: 2 for the EX score, 300 in the Melodia rule.
+    pub(crate) per_note: u32,
 }
 
 pub(crate) struct ScreenshotStem {
@@ -270,7 +272,7 @@ pub(crate) fn filename_stem(
     let result = fields.result.as_ref();
     let clear = result.map_or("", |score| clear_label(score.clear));
     let rank = result
-        .and_then(|score| score_rank_index(score.ex_score, score.notes))
+        .and_then(|score| score_rank_index_scaled(score.ex_score, score.notes, score.per_note))
         .map_or("", |rank| ["AAA", "AA", "A", "B", "C", "D", "E", "F"][rank]);
     let mut pieces = Vec::new();
     filename_template::visit(template, |part| {
@@ -309,6 +311,11 @@ pub(crate) fn filename_stem(
                     "ex_score" => {
                         result.map(|score| score.ex_score.to_string()).unwrap_or_default()
                     }
+                    // The 300 / 150 / 41 score. It is the same number as `ex_score` in the Melodia rule.
+                    "melodia_score" => result
+                        .filter(|score| score.per_note == 300)
+                        .map(|score| score.ex_score.to_string())
+                        .unwrap_or_default(),
                     "rate" => result
                         .filter(|score| score.notes > 0)
                         .map(|score| format!("{:.2}", score.rate * 100.0))
@@ -360,6 +367,7 @@ pub(crate) fn preview(template: &str, scene: ScreenshotScene) -> Result<String> 
                 ex_score: 1700,
                 notes: 1000,
                 rate: 0.85,
+                per_note: 2,
             });
             if scene == ScreenshotScene::CourseResult {
                 fields = ScreenshotFields {

@@ -272,6 +272,7 @@ pub(super) fn play_skin_video_draw_state(
         course_stage: snapshot.course_stage,
         hit_error_ring: snapshot.hit_error_ring.values,
         hit_error_ring_index: snapshot.hit_error_ring.index,
+        last_judge: snapshot.last_judge,
         average_timing_ms: snapshot.play_note_graphs.timing_stats.map(|s| s.0),
         stddev_timing_ms: snapshot.play_note_graphs.timing_stats.map(|s| s.1),
         hit_times_ms: snapshot.hit_error_ring.times_ms,

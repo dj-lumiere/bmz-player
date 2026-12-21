@@ -542,6 +542,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
             sequence: session.hit_error_ring.sequence,
             index: session.hit_error_ring.index,
         },
+        last_judge: session.last_judge,
         full_combo_elapsed_ms: session.full_combo_started_at.and_then(|started_at| {
             (chart_now.0 >= started_at.0)
                 .then_some(((chart_now.0 - started_at.0) / 1_000).clamp(0, i32::MAX as i64) as i32)

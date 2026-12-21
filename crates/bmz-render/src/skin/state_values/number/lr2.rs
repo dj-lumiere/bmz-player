@@ -6,7 +6,7 @@ pub(in crate::skin) fn lr2_number(id: i32, state: &SkinDrawState) -> Option<i64>
     let counts = state.judge_counts;
     let ex = i64::from(state.ex_score);
     match id {
-        154 => Some(lr2_next_rank_diff(ex, i64::from(state.total_notes) * 2)),
+        154 => Some(lr2_next_rank_diff(ex, i64::from(state.total_notes) * i64::from(state.score_per_note))),
         163 if state.result_failed.is_some() => Some(result_or_select_length_ms(state) / 60_000),
         164 if state.result_failed.is_some() => {
             Some(result_or_select_length_ms(state) / 1_000 % 60)
@@ -55,7 +55,7 @@ pub(in crate::skin) fn lr2_number(id: i32, state: &SkinDrawState) -> Option<i64>
             state.select_chart_key_mode.unwrap_or(state.key_mode),
         )),
         73 => {
-            let max = i64::from(state.select_total_notes) * 2;
+            let max = i64::from(state.select_total_notes) * i64::from(state.score_per_note);
             (max > 0).then(|| i64::from(state.select_ex_score.unwrap_or(0)) * 100 / max)
         }
         // Selected course's stage levels.
@@ -93,7 +93,7 @@ pub(in crate::skin) fn lr2_number(id: i32, state: &SkinDrawState) -> Option<i64>
             } else {
                 lr2_target_ghost_ex(state)
             }?;
-            let max = i64::from(state.total_notes) * 2;
+            let max = i64::from(state.total_notes) * i64::from(state.score_per_note);
             if max == 0 {
                 return None;
             }
@@ -109,7 +109,7 @@ pub(in crate::skin) fn lr2_number(id: i32, state: &SkinDrawState) -> Option<i64>
                 _ => Some(notes),
             }
         }
-        109 => Some(lr2_next_rank_diff(ex, i64::from(state.total_notes) * 2)),
+        109 => Some(lr2_next_rank_diff(ex, i64::from(state.total_notes) * i64::from(state.score_per_note))),
         // LR2 counts empty POOR into POOR.
         114 => Some(i64::from(poor_plus_miss(counts))),
         _ => None,
@@ -166,7 +166,7 @@ pub(in crate::skin) fn lr2_result_other_number(id: i32, state: &SkinDrawState) -
         return Some(lr2_player_number(&empty, id + 20, state));
     }
     let ex = lr2_target_ghost_ex(state)?;
-    let max = i64::from(state.total_notes) * 2;
+    let max = i64::from(state.total_notes) * i64::from(state.score_per_note);
     match id {
         101 => Some(ex),
         102 | 115 if max > 0 => Some(ex * 100 / max),

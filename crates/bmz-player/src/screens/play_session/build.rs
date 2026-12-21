@@ -799,6 +799,7 @@ fn build_rule_session(
         next_skin_event_sequence: 0,
         result_judgements: Default::default(),
         hit_error_ring: HitErrorRing::default(),
+        last_judge: None,
         input_offset_auto_adjust_enabled,
         input_offset_auto_adjust,
         gauge_increase_started_at: None,

@@ -99,3 +99,23 @@ fn missed_notes_set_the_miss_time_but_empty_poor_inputs_do_not() {
     update_recent_judgements(&mut session, &events, TimeUs(150_000));
     assert_eq!(session.last_miss_judgement_time, None);
 }
+
+#[test]
+fn the_last_judge_keeps_miss_and_empty_that_the_hit_ring_skips() {
+    let mut session = session_with_autoplay(chart_with_keysound());
+    update_recent_judgements(&mut session, &[event_at(Judge::Good, 1_000, true)], TimeUs(1_000));
+    assert_eq!(session.last_judge, Some(Judge::Good));
+    update_recent_judgements(&mut session, &[event_at(Judge::Poor, 2_000, true)], TimeUs(2_000));
+    assert_eq!(session.last_judge, Some(Judge::Poor));
+    update_recent_judgements(
+        &mut session,
+        &[event_at(Judge::EmptyPoor, 3_000, true)],
+        TimeUs(3_000),
+    );
+    assert_eq!(session.last_judge, Some(Judge::EmptyPoor));
+    // The ring still holds only the timed hit.
+    assert_eq!(session.hit_error_ring.sequence, 1);
+    // A display-only event is not the player's judgement.
+    update_recent_judgements(&mut session, &[event_at(Judge::PGreat, 4_000, false)], TimeUs(4_000));
+    assert_eq!(session.last_judge, Some(Judge::EmptyPoor));
+}

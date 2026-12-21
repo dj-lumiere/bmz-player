@@ -280,7 +280,7 @@ fn folder_summary_for_scores(
 
     let mut summary = SelectFolderSummary::default();
     for (key, notes) in keys.into_iter().zip(total_notes) {
-        summary.add_chart(notes, score_map.get(&key));
+        summary.add_chart(notes, score_map.get(&key), key.rule_mode);
     }
     Ok(summary)
 }

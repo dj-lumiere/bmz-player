@@ -9,12 +9,7 @@ pub(super) fn best_rank_op_matches(op: i32, state: &SkinDrawState) -> bool {
     } else {
         result_mybest_ex_score(state)
     };
-    let rank = if melodia_on(state) {
-        score.and_then(|score| melodia_best_rank_slot(score, state.total_notes))
-    } else {
-        rank_index(score, state.total_notes)
-    };
-    let Some(rank) = rank else {
+    let Some(rank) = rank_index(state, score, state.total_notes) else {
         return false;
     };
     op == 320 + rank as i32
@@ -35,20 +30,21 @@ pub(super) fn current_rank_inputs(state: &SkinDrawState) -> (Option<u32>, u32) {
 }
 
 pub(super) fn current_rank_index(state: &SkinDrawState) -> Option<usize> {
-    if melodia_on(state) {
-        return Some(melodia_rank_slot(state));
-    }
     let (ex_score, total_notes) = current_rank_inputs(state);
     if !state.select_screen
         && state.result_failed.is_none()
         && total_notes == 0
         && current_score_rate_notes(state) == Some(0)
     {
-        return rank_index(Some(2), 1);
+        return rank_index(state, Some(if state.score_per_note == 300 { 300 } else { 2 }), 1);
     }
-    rank_index(ex_score, total_notes)
+    rank_index(state, ex_score, total_notes)
 }
 
-pub(super) fn rank_index(ex_score: Option<u32>, total_notes: u32) -> Option<usize> {
-    bmz_core::score::score_rank_index(ex_score?, total_notes)
+pub(super) fn rank_index(
+    state: &SkinDrawState,
+    ex_score: Option<u32>,
+    total_notes: u32,
+) -> Option<usize> {
+    bmz_core::score::score_rank_index_scaled(ex_score?, total_notes, state.score_per_note)
 }

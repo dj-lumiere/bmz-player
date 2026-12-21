@@ -8,13 +8,14 @@ enum FieldValue {
     Rank(usize),
     Favorite(usize),
     Number(i64),
-    Rate(u32, u32),
+    Rate(u32, u32, u32),
 }
 
 fn field_value(
     field: SongListField,
     row: &SelectRowSnapshot,
     rival_selected: bool,
+    per_note: u32,
 ) -> Option<FieldValue> {
     use SongListField::*;
     if row.is_folder || row.kind != SelectRowKind::Song {
@@ -31,7 +32,7 @@ fn field_value(
     if !row.numeric_score_available && field != Rivalscorerank {
         return None;
     }
-    let grade = || ScoreGradeFacts::new(row.ex_score?, row.total_notes);
+    let grade = || ScoreGradeFacts::new_scaled(row.ex_score?, row.total_notes, per_note);
     Some(match field {
         Scorerank => FieldValue::Rank(grade()?.current_index),
         Nextrank => FieldValue::Rank(grade()?.next_index),
@@ -43,7 +44,7 @@ fn field_value(
             if row.total_notes == 0 {
                 return None;
             }
-            FieldValue::Rate(row.ex_score?, row.total_notes)
+            FieldValue::Rate(row.ex_score?, row.total_notes, per_note)
         }
         Minbp => FieldValue::Number(i64::from(row.bp?)),
         Mincb => FieldValue::Number(i64::from(row.cb?)),
@@ -53,7 +54,7 @@ fn field_value(
                 return None;
             }
             FieldValue::Rank(
-                ScoreGradeFacts::new(row.rival_ex_score?, row.total_notes)?.current_index,
+                ScoreGradeFacts::new_scaled(row.rival_ex_score?, row.total_notes, per_note)?.current_index,
             )
         }
         Rivaldiff => {
@@ -92,10 +93,10 @@ impl FieldValue {
                 }
                 write!(output, "{number}").unwrap();
             }
-            Self::Rate(score, notes) => {
+            Self::Rate(score, notes, per_note) => {
                 let decimals = format.decimals.unwrap_or(2).min(6);
                 let scale = 10_u64.pow(u32::from(decimals));
-                let scaled = u64::from(score) * 100 * scale / (u64::from(notes) * 2);
+                let scaled = u64::from(score) * 100 * scale / (u64::from(notes) * u64::from(per_note));
                 if format.show_plus {
                     output.push('+');
                 }
@@ -167,7 +168,7 @@ pub(super) fn render_fields(
 ) -> Vec<SkinRenderItem> {
     let mut items = Vec::new();
     for &field in &songlist.score_order {
-        let Some(value) = field_value(field, row, rival_selected) else {
+        let Some(value) = field_value(field, row, rival_selected, state.score_per_note) else {
             continue;
         };
         for entry in songlist.score_fields(field) {

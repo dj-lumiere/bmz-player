@@ -299,3 +299,19 @@ fn ranked_and_playback_rate_windows_keep_the_melodia_widths() {
     let outcome = engine.process_input(&chart, press_at(TimeUs(1_014_925)));
     assert_eq!(judge_of(&outcome), Judge::PGreat);
 }
+
+#[test]
+fn hcn_grace_follows_the_playback_rate() {
+    let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    let chart = hcn_chart();
+    let early = |at: i64| {
+        let mut engine = melodia();
+        engine.set_ranked_window_set(base, 100, RuleMode::Melodia, KeyMode::K7, 150);
+        engine.process_input(&chart, press_at(TimeUs(1_000_000)));
+        let released = engine.process_input(&chart, release_at(TimeUs(at)));
+        melodia_holds(&released).iter().any(|(_, hold)| *hold == MelodiaHold::EarlyRelease)
+    };
+    // At 150% the last 100 ms of wall time are 150 ms of chart time.
+    assert!(!early(1_860_000));
+    assert!(early(1_840_000));
+}

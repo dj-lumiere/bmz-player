@@ -7,7 +7,7 @@ use bmz_core::time::ChartTick;
 use super::*;
 use crate::judge::model::{HoldGaugeEvent, MelodiaHold};
 
-/// A release this close to the end counts as held to the end.
+/// A release this close to the end counts as held to the end (100 ms of wall time).
 const GRACE_US: i64 = 100_000;
 /// Ticks fall on every 1/4 beat of the absolute chart grid.
 const TICK_GRID: u64 = TICKS_PER_BEAT as u64 / 4;
@@ -119,6 +119,11 @@ impl JudgeEngine {
         self.rule_mode() == RuleMode::Melodia
     }
 
+    /// The last 100 ms of an HCN in chart time: the playback rate widens it like the other windows.
+    fn melodia_grace_us(&self) -> i64 {
+        self.core.window_set.long_note_end.fast_bands.map_or(GRACE_US, |bands| bands[0])
+    }
+
     /// Whether a press on `lane` at `time` only grabs a running HCN again.
     pub(super) fn melodia_hcn_blocks_press(&mut self, chart: &PlayableChart, lane: Lane, time: TimeUs) -> bool {
         self.melodia_hcn.init(chart);
@@ -135,6 +140,7 @@ impl JudgeEngine {
         outcome: &mut JudgeOutcome,
     ) {
         let bad = self.core.window_set.note.bad_slow_us;
+        let grace = self.melodia_grace_us();
         let state = &mut self.melodia_hcn;
         state.init(chart);
         let held = state.held;
@@ -150,8 +156,8 @@ impl JudgeEngine {
                     pair.pending.push(time);
                     continue;
                 }
-                let grace = pair.released_in_grace && time.0 >= pair.end_time.0 - GRACE_US;
-                let is_held = held[pair.lane.index()] || grace;
+                let in_grace = pair.released_in_grace && time.0 >= pair.end_time.0 - grace;
+                let is_held = held[pair.lane.index()] || in_grace;
                 outcome.hold_ticks.push(hold_event(
                     pair.lane,
                     time,
@@ -182,6 +188,7 @@ impl JudgeEngine {
 
     /// The key state after an input. A release before the last 100 ms fails HAZARD.
     pub(super) fn melodia_hcn_input(&mut self, input: InputEvent, outcome: &mut JudgeOutcome) {
+        let grace = self.melodia_grace_us();
         let lane = input.lane;
         let pressed = input.kind == InputKind::Press;
         let was_held = self.melodia_hcn.held[lane.index()];
@@ -193,7 +200,7 @@ impl JudgeEngine {
             if pair.done || !pair.running || pair.lane != lane || input.time >= pair.end_time {
                 continue;
             }
-            if input.time.0 >= pair.end_time.0 - GRACE_US {
+            if input.time.0 >= pair.end_time.0 - grace {
                 pair.released_in_grace = true;
             } else {
                 outcome.hold_ticks.push(hold_event(

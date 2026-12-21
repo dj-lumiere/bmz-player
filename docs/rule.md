@@ -355,6 +355,9 @@ Melodia は Melodia プレイヤーの判定とゲージに合わせたルール
 - ランプは EXCELLENT (MAX) > PERFECT > NO BREAK (FULL COMBO、tick の BAD も破ります) > ゲージ別 (EXHARD / HARD / CLEAR / EASY / ASSIST EASY) > FAILED です。
 - スコアは COOL 300 / GREAT 150 / GOOD 41 で、最大は 300 × N、精度は スコア / 最大です。N は通常ノート 1、LN 1、CN 2、HCN 2 で、tick と EMPTY は入りません。保存する値もスキンの SCORE / RATE も、Melodia ではこのスコアと精度です (`ScoreState::ex_score()` が Melodia スコアを返します)。
 - 等級は精度で決めます。S は全ノート COOL、AAA+ 95%、AAA 90%、AA+ 85%、AA 80%、A+ 75%、A 70%、B 60%、C 50%、D 40%、E 30%、それ未満は F です。beatoraja スキンの等級枠 (AAA から F の8枠) には S / AAA+ / AAA を AAA、AA+ / AA を AA、A+ / A を A として出します。
+- 選曲画面の各行の RATE と等級、リザルトの最高記録等級、スクリーンショット名の `{rank}` も Melodia スコア (1ノート 300) で計算します。`{melodia_score}` は Melodia のときだけ値が入ります。
+- 40301 (直近の判定) は MISS と EMPTY も含みます。40400-40412 (直近の誤差) は COOL / GREAT / GOOD / BAD だけを数えます。
+- 練習の開始ゲージは Melodia では 100% です。
 - スキンの Melodia 拡張 ID (`bmz-render/src/skin/melodia_skin.rs`): オプション 40004 / 40006 / 40008 (4K / 6K / 8K)、40100-40105 (ゲージ A-EZ から HAZARD)、40200 / 40201 / 40202 / 40203 (等級 S / AAA+ / AA+ / A+)。数値 40301 (直近の判定)、40320-40324 (ペースメーカー)、40325 (等級番号)、40326 (精度の小数点以下4桁)、40340 / 40341 (FAST / SLOW 合計)、40400-40412 (直近の誤差)。バーグラフ 40330 / 40331。
 
 実装の入口は `RuleMode::Melodia` (`crates/bmz-gameplay/src/rule.rs`)、`judge/window.rs` の `melodia_*`、`judge/engine/melodia_hcn.rs`、`gauge/definitions.rs` の `melodia_gauge_definitions`、`grade.rs` です。

@@ -122,15 +122,27 @@ pub(in crate::skin) struct ScoreGradeFacts {
 }
 
 impl ScoreGradeFacts {
-    pub(in crate::skin) fn new(ex_score: u32, total_notes: u32) -> Option<Self> {
-        let max_score = i64::from(total_notes).checked_mul(2)?;
+    /// The grade facts of a play that scores `per_note` at most for a note. In the Melodia rule
+    /// (300) the beatoraja rank slots start at 30, 40, 50, 60, 70, 80 and 90 percent.
+    pub(in crate::skin) fn new_scaled(
+        ex_score: u32,
+        total_notes: u32,
+        per_note: u32,
+    ) -> Option<Self> {
+        let max_score = i64::from(total_notes).checked_mul(i64::from(per_note))?;
         if max_score <= 0 {
             return None;
         }
         let score = i64::from(ex_score).clamp(0, max_score);
         let mut borders = [0_i64; SCORE_GRADE_LABELS.len()];
-        for numerator in 2_i64..=8 {
-            borders[(numerator - 1) as usize] = div_ceil(max_score * numerator, 9);
+        if per_note == 300 {
+            for (slot, percent) in [30_i64, 40, 50, 60, 70, 80, 90].into_iter().enumerate() {
+                borders[slot + 1] = div_ceil(max_score * percent, 100);
+            }
+        } else {
+            for numerator in 2_i64..=8 {
+                borders[(numerator - 1) as usize] = div_ceil(max_score * numerator, 9);
+            }
         }
         borders[8] = max_score;
 
@@ -182,9 +194,13 @@ pub(in crate::skin) fn score_grade_facts(state: &SkinDrawState) -> Option<ScoreG
         return None;
     }
     if state.select_screen {
-        ScoreGradeFacts::new(state.select_ex_score.unwrap_or_default(), state.select_total_notes)
+        ScoreGradeFacts::new_scaled(
+            state.select_ex_score.unwrap_or_default(),
+            state.select_total_notes,
+            state.score_per_note,
+        )
     } else {
-        ScoreGradeFacts::new(state.ex_score, state.total_notes)
+        ScoreGradeFacts::new_scaled(state.ex_score, state.total_notes, state.score_per_note)
     }
 }
 
@@ -201,21 +217,20 @@ pub(in crate::skin) fn wmii_next_rank_diff_with_max_minus(
 ) -> Option<i64> {
     let ex_score = i64::from(state.ex_score);
     let total_notes = i64::from(state.total_notes);
-    let max_score = total_notes.checked_mul(2)?;
+    let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
     if max_score <= 0 {
         return None;
     }
     let ex_score = ex_score.clamp(0, max_score);
-    for (numerator, denominator) in
-        [(6_i64, 27_i64), (9, 27), (12, 27), (15, 27), (18, 27), (21, 27), (24, 27)]
-    {
+    let (borders, max_minus) = wmii_borders(state);
+    for (numerator, denominator) in borders {
         let threshold = div_ceil(max_score * numerator, denominator);
         if ex_score < threshold {
             return Some(threshold - ex_score);
         }
     }
     if include_max_minus {
-        let threshold = div_ceil(max_score * 17, 18);
+        let threshold = div_ceil(max_score * max_minus.0, max_minus.1);
         if ex_score < threshold {
             return Some(threshold - ex_score);
         }
@@ -224,6 +239,22 @@ pub(in crate::skin) fn wmii_next_rank_diff_with_max_minus(
         return Some(max_score - ex_score);
     }
     Some(0)
+}
+
+/// The seven rank borders and the MAX- border of the WMII helpers, as fractions of the maximum.
+/// The Melodia rule uses its own grade borders: 30 to 90 percent and AAA+ at 95.
+fn wmii_borders(state: &SkinDrawState) -> ([(i64, i64); 7], (i64, i64)) {
+    if state.score_per_note == 300 {
+        (
+            [(30, 100), (40, 100), (50, 100), (60, 100), (70, 100), (80, 100), (90, 100)],
+            (95, 100),
+        )
+    } else {
+        (
+            [(6, 27), (9, 27), (12, 27), (15, 27), (18, 27), (21, 27), (24, 27)],
+            (17, 18),
+        )
+    }
 }
 
 pub(in crate::skin) fn wmii_next_rank_stage(state: &SkinDrawState) -> Option<i32> {
@@ -236,27 +267,20 @@ pub(in crate::skin) fn wmii_next_rank_stage_with_max_minus(
 ) -> Option<i32> {
     let ex_score = i64::from(state.ex_score);
     let total_notes = i64::from(state.total_notes);
-    let max_score = total_notes.checked_mul(2)?;
+    let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
     if max_score <= 0 {
         return None;
     }
     let ex_score = ex_score.clamp(0, max_score);
-    for (numerator, denominator, stage) in [
-        (6_i64, 27_i64, 7_i32),
-        (9, 27, 6),
-        (12, 27, 5),
-        (15, 27, 4),
-        (18, 27, 3),
-        (21, 27, 2),
-        (24, 27, 1),
-    ] {
+    let (borders, max_minus) = wmii_borders(state);
+    for (stage, (numerator, denominator)) in (1_i32..=7).rev().zip(borders) {
         let threshold = div_ceil(max_score * numerator, denominator);
         if ex_score < threshold {
             return Some(stage);
         }
     }
     if include_max_minus {
-        let threshold = div_ceil(max_score * 17, 18);
+        let threshold = div_ceil(max_score * max_minus.0, max_minus.1);
         if ex_score < threshold {
             return Some(8);
         }

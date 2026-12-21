@@ -319,6 +319,8 @@ pub struct GameSession {
     pub result_judgements: HashMap<NoteId, ResultJudgementDetail>,
     /// HitErrorVisualizer 用の直近判定タイミング (ms)。beatoraja `recentJudges` 相当。
     pub hit_error_ring: HitErrorRing,
+    /// The latest judgement that scored, MISS and EMPTY included. HCN ticks are not judgements.
+    pub last_judge: Option<bmz_core::judge::Judge>,
     /// Gauge increase animation start time. Skin timer 42/43 uses elapsed time from here.
     pub gauge_increase_started_at: Option<TimeUs>,
     /// Gauge max animation start time. Skin timer 44/45 is active while the current gauge is maxed.

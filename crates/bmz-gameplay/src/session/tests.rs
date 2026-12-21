@@ -213,6 +213,7 @@ fn session_with_autoplay_chart(chart: Arc<PlayableChart>) -> GameSession {
         next_skin_event_sequence: 0,
         result_judgements: Default::default(),
         hit_error_ring: HitErrorRing::default(),
+        last_judge: None,
         gauge_increase_started_at: None,
         gauge_max_started_at: None,
         full_combo_started_at: None,

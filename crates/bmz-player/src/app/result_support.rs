@@ -421,6 +421,7 @@ pub(super) fn apply_result_summary_lua_load_state(
     // Asset #IF branches must see the finished chart and score before decoding.
     // Share difficulty conversion and rank boundaries with Result rendering.
     let result_state = bmz_render::skin::SkinDrawState {
+        score_per_note: if summary.melodia { 300 } else { 2 },
         difficulty: bmz_render::plan::skin_difficulty_code(&summary.difficulty_name),
         ex_score: summary.ex_score,
         total_notes: summary.total_notes,
@@ -452,7 +453,11 @@ pub(super) fn apply_result_summary_lua_load_state(
         runtime_state.option_values.insert(option, false);
     }
     if let Some(option) =
-        result_best_rank_option_id(summary.previous_best_ex_score.unwrap_or(0), summary.total_notes)
+        result_best_rank_option_id(
+            summary.previous_best_ex_score.unwrap_or(0),
+            summary.total_notes,
+            if summary.melodia { 300 } else { 2 },
+        )
     {
         runtime_state.option_values.insert(option, true);
     }
@@ -504,7 +509,11 @@ pub(super) fn apply_result_summary_lua_load_state(
     );
 }
 
-fn result_best_rank_option_id(ex_score: u32, total_notes: u32) -> Option<i32> {
+fn result_best_rank_option_id(ex_score: u32, total_notes: u32, per_note: u32) -> Option<i32> {
+    if per_note == 300 {
+        let slot = bmz_core::score::melodia_rank_index(ex_score, total_notes)?;
+        return Some(320 + slot as i32);
+    }
     let max_score = total_notes.checked_mul(2)?;
     if max_score == 0 {
         return None;

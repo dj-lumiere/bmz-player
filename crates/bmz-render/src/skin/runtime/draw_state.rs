@@ -511,6 +511,8 @@ pub struct SkinDrawState {
     /// HitErrorVisualizer 用の直近判定タイミング (ms)。
     pub hit_error_ring: [i64; bmz_gameplay::hit_error::HIT_ERROR_RING_LEN],
     pub hit_error_ring_index: usize,
+    /// The latest judgement that scored, MISS and EMPTY included.
+    pub last_judge: Option<Judge>,
     pub hit_times_ms: [i64; 100],
     pub hit_details: [bmz_gameplay::hit_error::HitDetail; 100],
     pub hit_sequence: u64,
@@ -847,6 +849,7 @@ impl Default for SkinDrawState {
             hit_error_ring: [bmz_gameplay::hit_error::HIT_ERROR_EMPTY;
                 bmz_gameplay::hit_error::HIT_ERROR_RING_LEN],
             hit_error_ring_index: 0,
+            last_judge: None,
             hit_times_ms: [0; 100],
             hit_details: [bmz_gameplay::hit_error::HitDetail::default(); 100],
             hit_sequence: 0,

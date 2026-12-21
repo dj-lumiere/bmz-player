@@ -354,7 +354,12 @@ impl SelectFolderSummary {
         clear_type_name_for_folder_lamp(index).to_string()
     }
 
-    fn add_chart(&mut self, total_notes: u32, score: Option<&BestScoreSummary>) {
+    fn add_chart(
+        &mut self,
+        total_notes: u32,
+        score: Option<&BestScoreSummary>,
+        rule_mode: bmz_gameplay::rule::RuleMode,
+    ) {
         let lamp_index =
             score.map(|score| folder_lamp_index_from_clear_type(&score.clear_type)).unwrap_or(0);
         self.lamp_counts[lamp_index] += 1;
@@ -362,7 +367,10 @@ impl SelectFolderSummary {
         // The atlas starts with no score, followed by F through AAA.
         let score_index = score
             .filter(|score| score.numeric_score_available)
-            .and_then(|score| bmz_core::score::score_rank_index(score.ex_score, total_notes))
+            .and_then(|score| {
+                let per_note = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia { 300 } else { 2 };
+                bmz_core::score::score_rank_index_scaled(score.ex_score, total_notes, per_note)
+            })
             .map_or(0, |rank| 8 - rank);
         self.score_rank_counts[score_index] += 1;
     }

@@ -1,3 +1,5 @@
+use bmz_core::clear::GaugeType;
+use crate::rule::RuleMode;
 use crate::gauge::GaugeDeathPoint;
 
 pub(super) enum Effect {
@@ -286,8 +288,9 @@ fn apply_untimed_judge_outcome(
     });
     let mut events = Vec::new();
     for (event, display_only_combo) in outcome.events.into_iter().zip(display_only_combos) {
+        let counted = !session.score.frozen;
         session.score.apply(&event);
-        if event.affects_score {
+        if event.affects_score && counted {
             update_course_combo_state(session, &event);
             let previous_gauge = session.gauge.current().value;
             session.gauge.apply_judge_at(
@@ -296,6 +299,7 @@ fn apply_untimed_judge_outcome(
                 Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes }),
             );
             update_gauge_increase_timer(session, previous_gauge, event.time);
+            freeze_score_when_assisted_gauge_is_empty(session);
             if let Some(note_id) = event.note_id {
                 session.result_judgements.insert(
                     note_id,
@@ -338,6 +342,7 @@ fn apply_untimed_judge_outcome(
             hit.damage,
             Some(at),
         );
+        freeze_score_when_assisted_gauge_is_empty(session);
         if session.comparison_only {
             continue;
         }
@@ -425,6 +430,9 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     let Some(hold) = event.melodia else {
         return;
     };
+    if session.score.frozen {
+        return;
+    }
     let previous = session.gauge.current().value;
     let mut failed_at = event.time;
     match hold {
@@ -460,9 +468,24 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
         current.definition.max,
         event.time,
     );
+    freeze_score_when_assisted_gauge_is_empty(session);
     update_failed_state_from_gauge(session);
     if session.state == PlayState::Failed {
         session.scoring_closed_at.get_or_insert(failed_at);
+    }
+}
+
+/// Under Melodia, once the assisted gauge (the bottom of the chain) is empty the score stops
+/// counting. The play goes on and its judgements are still shown.
+pub(super) fn freeze_score_when_assisted_gauge_is_empty(session: &mut GameSession) {
+    if session.rule_mode != RuleMode::Melodia || session.score.frozen {
+        return;
+    }
+    let current = session.gauge.current();
+    if current.definition.gauge_type == GaugeType::AssistEasy
+        && current.value <= current.definition.min
+    {
+        session.score.freeze();
     }
 }
 

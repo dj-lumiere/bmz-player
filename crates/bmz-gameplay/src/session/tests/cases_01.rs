@@ -872,3 +872,44 @@ fn input_offset_auto_adjust_stops_at_both_visual_offset_limits() {
         assert_eq!(session.offsets.visual_offset_us, limit);
     }
 }
+
+#[test]
+fn melodia_score_stops_counting_once_the_assisted_gauge_is_empty() {
+    use crate::gauge::{GaugeProperty, gauge_total_for_chart_and_rule_mode};
+    use bmz_core::clear::GaugeType;
+    let mut session = session_with_autoplay(chart_with_keysound());
+    session.autoplay = None;
+    session.rule_mode = RuleMode::Melodia;
+    session.score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    session.gauge = GaugeState::new_with_property_and_rule_mode(
+        GaugeType::AssistEasy,
+        gauge_total_for_chart_and_rule_mode(None, 500, RuleMode::Melodia),
+        500,
+        GaugeProperty::SevenKeys,
+        RuleMode::Melodia,
+    );
+    let mut apply = |session: &mut GameSession, judge: Judge| {
+        let mut event = judgement_event(judge, 0);
+        event.time = TimeUs(1_000_000);
+        apply_judge_outcome(session, JudgeOutcome { events: vec![event], ..Default::default() })
+    };
+    // 100% takes 80 MISSes at 1.25 (halved under 30%), so keep going until it is empty.
+    let mut misses = 0;
+    while !session.score.frozen {
+        apply(&mut session, Judge::Poor);
+        misses += 1;
+        assert!(misses < 1000);
+    }
+    // The MISS that emptied the gauge is counted, and nothing after it.
+    let counted = session.score.judges.fast_poor + session.score.judges.slow_poor;
+    assert_eq!(counted, misses);
+    let score = session.score.ex_score();
+    for _ in 0..5 {
+        let shown = apply(&mut session, Judge::PGreat);
+        assert_eq!(shown.len(), 1, "the judgement is still shown");
+    }
+    assert_eq!(session.score.ex_score(), score);
+    assert_eq!(session.score.past_notes, misses);
+    assert_eq!(session.score.combo, 0);
+    assert_eq!(session.score.judges.fast_pgreat + session.score.judges.slow_pgreat, 0);
+}

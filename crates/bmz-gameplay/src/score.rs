@@ -131,6 +131,8 @@ pub struct ScoreState {
     /// Melodia HCN ticks. They count only for the combo and the lamps.
     pub tick_cool: u32,
     pub tick_bad: u32,
+    /// Melodia: the assisted gauge ran out, so no later judgement adds anything.
+    pub frozen: bool,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.
     pub lane_scores: Option<Box<[LaneScore; LANE_COUNT]>>,
 }
@@ -156,7 +158,15 @@ impl ScoreState {
         self.lane_scores.as_deref().map_or(LaneScore::default(), |scores| scores[lane.index()])
     }
 
+    /// Stops counting. The judgement that emptied the assisted gauge is already in.
+    pub fn freeze(&mut self) {
+        self.frozen = true;
+    }
+
     pub fn apply(&mut self, event: &JudgementEvent) {
+        if self.frozen {
+            return;
+        }
         let lane = &mut self
             .lane_scores
             .get_or_insert_with(|| Box::new([LaneScore::default(); LANE_COUNT]))
@@ -225,6 +235,9 @@ impl ScoreState {
 
     /// A HCN tick: held is a COOL, released a BAD. Combo and lamps only.
     pub fn apply_tick(&mut self, held: bool) {
+        if self.frozen {
+            return;
+        }
         if held {
             self.tick_cool += 1;
             self.combo += 1;

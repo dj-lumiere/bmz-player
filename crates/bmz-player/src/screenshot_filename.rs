@@ -108,10 +108,10 @@ impl ScreenshotStem {
     }
 }
 
-/// The label of a lamp. The Melodia rule has no LIGHT ASSIST EASY, so its A-EZ clear is ASSISTED.
+/// The label of a lamp. The Melodia rule has no LIGHT ASSIST EASY, so its A-EZ clear is GRACE.
 fn clear_label_for(clear: ClearType, melodia: bool) -> &'static str {
     if melodia && clear == ClearType::AssistEasy {
-        return "ASSISTED CLEAR";
+        return "GRACE CLEAR";
     }
     clear_label(clear)
 }
@@ -498,7 +498,7 @@ mod tests {
         ] {
             assert_eq!(clear_label(clear), expected);
             // Only the Melodia rule renames the A-EZ lamp.
-            let melodia = if clear == ClearType::AssistEasy { "ASSISTED CLEAR" } else { expected };
+            let melodia = if clear == ClearType::AssistEasy { "GRACE CLEAR" } else { expected };
             assert_eq!(clear_label_for(clear, true), melodia);
             assert_eq!(clear_label_for(clear, false), expected);
         }

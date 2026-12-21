@@ -562,7 +562,7 @@ pub(super) fn fixed_gauge_settings_text(
         match id {
             SettingsEntryId::Gauge => "HAZARD (fixed)",
             SettingsEntryId::GaugeAutoShift => "AUTO SHIFT (fixed)",
-            _ => "ASSIST EASY (fixed)",
+            _ => "GRACE (fixed)",
         }
         .to_string(),
     )

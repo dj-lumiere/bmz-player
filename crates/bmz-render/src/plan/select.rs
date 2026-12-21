@@ -372,9 +372,9 @@ pub(super) fn row_status_label(row: Option<&SelectRowSnapshot>, melodia: bool) -
     if !row.in_library {
         return "NOT OWNED".to_string();
     }
-    // The Melodia rule has no LIGHT ASSIST EASY: its A-EZ clear is an ASSISTED clear.
+    // The Melodia rule has no LIGHT ASSIST EASY: its A-EZ clear is a GRACE CLEAR.
     let clear_type = if melodia && row.clear_type == "AssistEasy" {
-        "ASSISTED"
+        "GRACE"
     } else {
         clear_type_label(&row.clear_type)
     };

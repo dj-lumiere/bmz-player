@@ -557,6 +557,7 @@ pub fn scoring_rule_text(
     comparison: Option<usize>,
     result_gauge: Option<i32>,
 ) -> String {
+    let melodia = primary == 4;
     let primary = rule_mode_label(primary);
     let displayed = comparison.map(rule_mode_label).unwrap_or(primary);
     match id {
@@ -574,7 +575,11 @@ pub fn scoring_rule_text(
                 "EX-CLASS",
                 "EX-HARD CLASS",
             ];
-            let gauge = gauges.get(gauge as usize).copied().unwrap_or("GAUGE");
+            let gauge = if melodia && gauge == 0 {
+                "GRACE"
+            } else {
+                gauges.get(gauge as usize).copied().unwrap_or("GAUGE")
+            };
             let kind = if comparison.is_some() { "Secondary" } else { "Primary" };
             format!("{kind}: {displayed} / {gauge}")
         }

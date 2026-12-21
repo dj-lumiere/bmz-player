@@ -111,10 +111,10 @@ pub fn build_practice_panel(
         ui.horizontal(|ui| {
             let mut selected_gauge = practice.property.gauge;
             egui::ComboBox::from_id_salt("practice_gauge")
-                .selected_text(gauge_label(text, practice.property.gauge))
+                .selected_text(gauge_label(text, practice.rules.rule_mode, practice.property.gauge))
                 .show_ui(ui, |ui| {
                     for &gauge in practice.rules.gauge_choices() {
-                        ui.selectable_value(&mut selected_gauge, gauge, gauge_label(text, gauge));
+                        ui.selectable_value(&mut selected_gauge, gauge, gauge_label(text, practice.rules.rule_mode, gauge));
                     }
                 });
             practice.rules.set_gauge(practice.property, selected_gauge);
@@ -289,7 +289,16 @@ fn dx_rule_label(rules: PracticeRuleContext) -> &'static str {
     if rules.key_mode == bmz_core::lane::KeyMode::K9 { "POP (DX)" } else { "IIDX (DX)" }
 }
 
-fn gauge_label(text: Localizer, gauge: PracticeGaugeType) -> String {
+fn gauge_label(
+    text: Localizer,
+    rule_mode: bmz_gameplay::rule::RuleMode,
+    gauge: PracticeGaugeType,
+) -> String {
+    // The Melodia rule calls its lowest gauge GRACE.
+    if rule_mode == bmz_gameplay::rule::RuleMode::Melodia && gauge == PracticeGaugeType::AssistEasy
+    {
+        return "GRACE".to_string();
+    }
     text.text(match gauge {
         PracticeGaugeType::AssistEasy => "practice-gauge-assist-easy",
         PracticeGaugeType::Easy => "practice-gauge-easy",
@@ -477,7 +486,7 @@ mod tests {
                 assert_ne!(text.text(key), key, "{} is missing {key}", locale.code());
             }
             for gauge in PracticeGaugeType::VALUES {
-                assert!(!gauge_label(text, gauge).starts_with("practice-"));
+                assert!(!gauge_label(text, bmz_gameplay::rule::RuleMode::Beatoraja, gauge).starts_with("practice-"));
             }
             for arrange in ArrangeOption::VALUES {
                 assert!(!arrange_label(text, arrange).starts_with("practice-"));

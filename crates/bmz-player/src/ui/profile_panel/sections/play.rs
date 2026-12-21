@@ -65,10 +65,10 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                 ui.add_enabled_ui(false, |ui| {
                     ui.label(format!("{}: HAZARD", tr!(text, "profile-play-gauge")));
                     ui.label(format!(
-                        "{}: AUTO SHIFT, HAZARD to ASSIST EASY",
+                        "{}: AUTO SHIFT, HAZARD to GRACE",
                         tr!(text, "profile-play-gauge-auto-shift")
                     ));
-                    ui.label(format!("{}: ASSIST EASY", tr!(text, "profile-play-gas-floor")));
+                    ui.label(format!("{}: GRACE", tr!(text, "profile-play-gas-floor")));
                 });
             } else {
             egui::ComboBox::new("profile_gauge", tr!(text, "profile-play-gauge"))

@@ -678,6 +678,7 @@ macro_rules! skin_document_render_select_render_methods {
                 select_replay_index: selected_row
                     .and_then(|row| select_row_replay_index(row, snapshot.selected_replay_slot)),
                 select_clear_index: selected_row.map(select_row_clear_index).unwrap_or(0) as i64,
+                hazard_clear: selected_row.is_some_and(|row| row.clear_type == "HazardClear"),
                 select_favorite_song: selected_row.is_some_and(|row| row.favorite_song),
                 select_favorite_chart: selected_row.is_some_and(|row| row.favorite_chart),
                 select_replay_slot_rule_indices: snapshot.replay_slot_rule_indices,

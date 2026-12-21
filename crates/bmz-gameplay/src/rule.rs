@@ -20,11 +20,6 @@ impl RuleMode {
         !matches!(self, Self::Lr2 | Self::Melodia)
     }
 
-    /// Melodia has no course gauges, so its scores are not played as a course.
-    pub const fn plays_courses(self) -> bool {
-        !matches!(self, Self::Melodia)
-    }
-
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::Beatoraja => "beatoraja",

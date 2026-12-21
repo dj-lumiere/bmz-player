@@ -855,7 +855,7 @@ mod tests {
         assert_eq!(snapshot.entries[0].ex_score, Some(46));
         assert_eq!(
             snapshot.entries[0].clear_index,
-            Some(i64::from(bmz_core::clear::ClearType::Perfect as u8))
+            Some(i64::from(bmz_core::clear::ClearType::Perfect.lamp_index()))
         );
         assert_eq!(snapshot.entries[0].player_name.as_str(), "hyrorre");
     }

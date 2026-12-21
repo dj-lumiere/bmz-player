@@ -238,7 +238,7 @@ pub(super) fn result_lua_runtime_number_values_for_summary(
         let target_diff = difference(summary.ex_score, target_ex_score);
         number_values.extend([(108, target_diff), (128, target_diff), (153, target_diff)]);
     }
-    number_values.insert(370, summary.clear_type as i32);
+    number_values.insert(370, i32::from(summary.clear_type.lamp_index()));
     number_values.insert(371, summary.previous_best_clear_type.unwrap_or(ClearType::NoPlay) as i32);
     if let Some((average_timing_ms, _)) = summary.graph.timing_distribution.stats() {
         number_values.insert(374, average_timing_ms as i32);
@@ -624,7 +624,7 @@ pub(super) fn apply_lr2_best_clear_load_options(
     state: &mut bmz_skin::LuaLoadRuntimeState,
     clear: Option<ClearType>,
 ) {
-    let index = [0, 1, 2, 2, 2, 3, 4, 4, 5, 5, 5][clear.unwrap_or(ClearType::NoPlay) as usize];
+    let index = [0, 1, 2, 2, 2, 3, 4, 4, 5, 5, 5][usize::from(clear.unwrap_or(ClearType::NoPlay).lamp_index())];
     for option in 100..=105 {
         state.option_values.insert(option, option - 100 == index);
     }

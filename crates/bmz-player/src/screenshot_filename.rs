@@ -126,6 +126,7 @@ fn clear_label(clear: ClearType) -> &'static str {
         ClearType::Normal => "CLEAR",
         ClearType::Hard => "HARD CLEAR",
         ClearType::ExHard => "EXHARD CLEAR",
+        ClearType::HazardClear => "HAZARD CLEAR",
         ClearType::FullCombo => "FULL COMBO",
         ClearType::Perfect => "PERFECT",
         ClearType::Max => "MAX",

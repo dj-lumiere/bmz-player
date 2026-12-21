@@ -478,9 +478,9 @@ pub(super) fn best_course_score(
                       WHEN 'Normal' THEN 5
                       WHEN 'Hard' THEN 6
                       WHEN 'ExHard' THEN 7
-                      WHEN 'FullCombo' THEN 8
-                      WHEN 'Perfect' THEN 9
-                      WHEN 'Max' THEN 10
+                      WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                      WHEN 'Perfect' THEN 10
+                      WHEN 'Max' THEN 11
                       ELSE 0
                   END DESC,
                   cs.bp ASC,
@@ -517,9 +517,9 @@ pub(super) fn best_course_clear(
                           WHEN 'Normal' THEN 5
                           WHEN 'Hard' THEN 6
                           WHEN 'ExHard' THEN 7
-                          WHEN 'FullCombo' THEN 8
-                          WHEN 'Perfect' THEN 9
-                          WHEN 'Max' THEN 10
+                          WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                          WHEN 'Perfect' THEN 10
+                          WHEN 'Max' THEN 11
                           ELSE 0
                       END DESC
              LIMIT 1",
@@ -632,9 +632,9 @@ pub(super) fn best_course_score_for_trophy(
                       WHEN 'Normal' THEN 5
                       WHEN 'Hard' THEN 6
                       WHEN 'ExHard' THEN 7
-                      WHEN 'FullCombo' THEN 8
-                      WHEN 'Perfect' THEN 9
-                      WHEN 'Max' THEN 10
+                      WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                      WHEN 'Perfect' THEN 10
+                      WHEN 'Max' THEN 11
                       ELSE 0
                   END DESC,
                   cs.bp ASC,
@@ -1161,6 +1161,7 @@ fn clear_type_from_name(name: &str) -> Option<ClearType> {
         "Normal" => Some(ClearType::Normal),
         "Hard" => Some(ClearType::Hard),
         "ExHard" => Some(ClearType::ExHard),
+        "HazardClear" => Some(ClearType::HazardClear),
         "FullCombo" => Some(ClearType::FullCombo),
         "Perfect" => Some(ClearType::Perfect),
         "Max" => Some(ClearType::Max),

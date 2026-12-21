@@ -462,10 +462,6 @@ impl GaugeState {
         zero_at.get()
     }
 
-    /// A Melodia HCN tick BAD or an early HCN release: HAZARD fails.
-    pub(crate) fn fail_melodia_hazard_at(&mut self, at: Option<GaugeDeathPoint>) {
-        self.update_gauges(at, SingleGaugeState::fail_hazard);
-    }
 
     /// Direct recovery affects every living gauge; it cannot revive a failed gauge.
     pub fn apply_potion(&mut self, recovery: f64) {

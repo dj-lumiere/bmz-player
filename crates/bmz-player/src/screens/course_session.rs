@@ -196,7 +196,9 @@ impl ActiveCourseSession {
         };
         let total_ex_score: u32 =
             self.entry_results.iter().map(|r| r.finished.result.score.ex_score()).sum();
-        let max_ex_score: u32 = total_notes.saturating_mul(2);
+        // The most a note gives is 2 in the EX score and 300 in the Melodia score.
+        let per_note = if self.rule_mode == RuleMode::Melodia { 300 } else { 2 };
+        let max_ex_score: u32 = total_notes.saturating_mul(per_note);
         let course_max_combo =
             self.entry_results.iter().map(|r| r.finished.course_max_combo).max().unwrap_or(0);
 
@@ -234,7 +236,12 @@ impl ActiveCourseSession {
                             == total_notes
                         && self.entry_results.iter().all(|entry| {
                             let score = &entry.finished.result.score;
-                            score.past_notes == score.combo
+                            // A Melodia GOOD keeps the combo without adding to it.
+                            if score.melodia {
+                                score.cb() == 0 && score.tick_bad == 0
+                            } else {
+                                score.past_notes == score.combo
+                            }
                         })
                     {
                         if judge_counts.good > 0 {
@@ -392,6 +399,44 @@ mod tests {
             judges: JudgeCounts { fast_pgreat: pgreat, fast_poor: poor, ..Default::default() },
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_melodia_course_scores_300_a_note_and_takes_its_lamp_from_the_last_gauge() {
+        use bmz_core::clear::GaugeType;
+        let melodia_score = |cool: u32, good: u32| {
+            let mut score = ScoreState::for_rule_mode(
+                bmz_core::lane::KeyMode::K7,
+                RuleMode::Melodia,
+            );
+            score.judges.fast_pgreat = cool;
+            score.judges.fast_good = good;
+            score.past_notes = cool + good;
+            score.combo = cool;
+            score.max_combo = cool;
+            score
+        };
+        // A GOOD does not add to the combo, but it is no break: the lamp is NO BREAK.
+        let mut session = make_session(1, vec![(melodia_score(9, 1), 10), (melodia_score(10, 0), 10)]);
+        session.rule_mode = RuleMode::Melodia;
+        let result = session.into_result();
+        assert_eq!(result.max_ex_score, 20 * 300);
+        assert_eq!(result.final_clear_type, ClearType::FullCombo);
+        // A BAD ends the full combo, and the lamp follows the gauge the last stage finished on.
+        let mut broken = melodia_score(9, 0);
+        broken.judges.fast_bad = 1;
+        broken.past_notes = 10;
+        let mut session = make_session(1, vec![(broken, 10), (melodia_score(10, 0), 10)]);
+        session.rule_mode = RuleMode::Melodia;
+        session.entry_results[1].finished.result.gauge_type = GaugeType::Hazard;
+        assert_eq!(session.into_result().final_clear_type, ClearType::HazardClear);
+        let mut broken = melodia_score(9, 0);
+        broken.judges.fast_bad = 1;
+        broken.past_notes = 10;
+        let mut session = make_session(1, vec![(broken, 10), (melodia_score(10, 0), 10)]);
+        session.rule_mode = RuleMode::Melodia;
+        session.entry_results[1].finished.result.gauge_type = GaugeType::AssistEasy;
+        assert_eq!(session.into_result().final_clear_type, ClearType::AssistEasy);
     }
 
     #[test]

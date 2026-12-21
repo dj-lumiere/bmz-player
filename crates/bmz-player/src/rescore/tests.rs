@@ -177,8 +177,8 @@ fn a_replay_scores_under_the_melodia_windows_and_gauges() {
     // 300 + 150 + 41 and the MISS: BP is BAD + MISS only.
     assert_eq!(best.ex_score, 491);
     assert_eq!(best.bp, 1);
-    // HAZARD ended on the MISS and the play shifted down: EX-HARD finishes it.
-    assert_eq!(best.clear_type, "ExHard");
+    // HAZARD takes one MISS and survives: the lamp is HAZARD CLEAR.
+    assert_eq!(best.clear_type, "HazardClear");
     // The Beatoraja slot is untouched and the new row is marked as rescored.
     assert_eq!(fixture.rescored_rows(), 1);
     let melodia_slots = fixture.score_db.replay_slots_for_chart(fixture.melodia_key()).unwrap();

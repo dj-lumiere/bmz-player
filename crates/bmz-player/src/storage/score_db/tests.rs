@@ -190,6 +190,26 @@ fn bokutachi_pms_device_best_aggregates_independent_metrics_before_current_histo
 }
 
 #[test]
+fn the_best_lamp_ranks_hazard_clear_between_exhard_and_no_break() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let lamp = |db: &ScoreDatabase| {
+        db.best_scores_for_charts(&[key([7; 32])]).unwrap().remove(0).clear_type
+    };
+    db.insert_score(&record(20, ClearType::ExHard)).unwrap();
+    assert_eq!(lamp(&db), "ExHard");
+    db.insert_score(&record(10, ClearType::HazardClear)).unwrap();
+    assert_eq!(lamp(&db), "HazardClear");
+    // A lower lamp does not take it back, and NO BREAK does.
+    db.insert_score(&record(10, ClearType::ExHard)).unwrap();
+    assert_eq!(lamp(&db), "HazardClear");
+    db.insert_score(&record(10, ClearType::FullCombo)).unwrap();
+    assert_eq!(lamp(&db), "FullCombo");
+}
+
+#[test]
 fn bokutachi_pms_device_best_excludes_external_imports_and_downloads() {
     let mut conn = Connection::open_in_memory().unwrap();
     configure_connection(&conn).unwrap();

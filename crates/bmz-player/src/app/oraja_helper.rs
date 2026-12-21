@@ -280,7 +280,7 @@ fn add_result(payload: &mut Value, result: &PlayResult) {
         f64::from(result.score.ex_score()) * 50.0 / f64::from(result.total_notes)
     });
     payload["clearLamp"] = json!(result.clear_type.as_str());
-    payload["clearLampId"] = json!(result.clear_type as u8);
+    payload["clearLampId"] = json!(result.clear_type.lamp_index());
     payload["missCount"] = json!(result.record_bp());
     payload["judges"] = judges(&result.score.judges);
 }
@@ -448,7 +448,7 @@ pub(crate) fn helper_result_payload(
     add_options(&mut payload, &finished.applied_arrange, s.key_mode);
     add_result(&mut payload, &finished.result);
     payload["clearLamp"] = json!(s.clear_type.as_str());
-    payload["clearLampId"] = json!(s.clear_type as u8);
+    payload["clearLampId"] = json!(s.clear_type.lamp_index());
     Some(payload)
 }
 
@@ -551,9 +551,9 @@ mod tests {
             finished.summary.clear_type = clear;
             let single = helper_result_payload(&finished, false, false, false).unwrap();
             assert_eq!(stage["clearLamp"], expected.as_str());
-            assert_eq!(stage["clearLampId"], expected as u8);
+            assert_eq!(stage["clearLampId"], expected.lamp_index());
             assert_eq!(single["clearLamp"], clear.as_str());
-            assert_eq!(single["clearLampId"], clear as u8);
+            assert_eq!(single["clearLampId"], clear.lamp_index());
         }
     }
 

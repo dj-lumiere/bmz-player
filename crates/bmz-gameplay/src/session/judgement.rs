@@ -436,20 +436,11 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     let previous = session.gauge.current().value;
     let mut failed_at = event.time;
     match hold {
+        // A tick and an early release only count for the lamps. The release's BAD is a judgement.
         MelodiaHold::Tick { held } => {
             session.score.apply_tick(held);
-            if !held {
-                let at = Some(GaugeDeathPoint {
-                    time: event.time,
-                    past_notes: session.score.past_notes,
-                });
-                session.gauge.fail_melodia_hazard_at(at);
-            }
         }
-        MelodiaHold::EarlyRelease => {
-            let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
-            session.gauge.fail_melodia_hazard_at(at);
-        }
+        MelodiaHold::EarlyRelease => {}
         MelodiaHold::Body { duration_us } => {
             let start = event.time.0 - duration_us;
             let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });

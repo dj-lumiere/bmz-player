@@ -1023,7 +1023,7 @@ fn helper_course_stage_payload_uses_finished_lamp_and_original_bp() {
         };
         let payload = crate::app::helper_result_payload(&finished, false, false, false).unwrap();
         assert_eq!(payload["clearLamp"], lamp.as_str());
-        assert_eq!(payload["clearLampId"], lamp as u8);
+        assert_eq!(payload["clearLampId"], lamp.lamp_index());
         assert_eq!(payload["missCount"], finished.result.record_bp());
         if expected == ClearType::Failed {
             assert!(finished.result.record_bp() > finished.result.score.bp());

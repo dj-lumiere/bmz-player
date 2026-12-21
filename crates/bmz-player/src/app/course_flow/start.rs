@@ -133,8 +133,13 @@ impl WinitApp {
         }
         let ln_policy_setting = self.boot.profile_config.play.ln_mode_policy;
         let rule_mode = self.boot.profile_config.play.rule_mode;
-        if !rule_mode.plays_courses() {
-            bail!("the {} rule does not play courses", rule_mode.display_name());
+        if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+            // A Melodia course runs the six Melodia gauges with GAS and the values carry over.
+            // There are no CLASS gauges, so the course gauge choices are dropped.
+            for options in &mut entry_start_options {
+                options.course_gauge_override = None;
+                options.course_gauge_property_override = None;
+            }
         }
         let metadata_started_at = Instant::now();
         let library_snapshot = course_play_metrics_from_library_metadata(

@@ -32,8 +32,8 @@ impl ScoreDatabase {
             "SELECT MAX(ex_score), MAX(CASE clear_type
                 WHEN 'NoPlay' THEN 0 WHEN 'Failed' THEN 1 WHEN 'AssistEasy' THEN 2
                 WHEN 'LightAssistEasy' THEN 3 WHEN 'Easy' THEN 4 WHEN 'Normal' THEN 5
-                WHEN 'Hard' THEN 6 WHEN 'ExHard' THEN 7 WHEN 'FullCombo' THEN 8
-                WHEN 'Perfect' THEN 9 WHEN 'Max' THEN 10 END), MAX(max_combo), MIN(bp), MIN(cb)
+                WHEN 'Hard' THEN 6 WHEN 'ExHard' THEN 7 WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                WHEN 'Perfect' THEN 10 WHEN 'Max' THEN 11 END), MAX(max_combo), MIN(bp), MIN(cb)
              FROM score_history WHERE chart_sha256 = ?1 AND ln_policy = ?2
                 AND double_option = ?3 AND rule_mode = ?4 AND device_type = ?5
                 AND id < ?6 AND normal_best_eligible = 1 AND source_kind = 'Local'",

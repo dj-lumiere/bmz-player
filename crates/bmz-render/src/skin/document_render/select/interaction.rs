@@ -408,6 +408,7 @@ macro_rules! skin_document_render_select_interaction_methods {
             state.select_replay_slots = row.replay_slots;
             state.select_replay_index = select_row_replay_index(row, selected_replay_slot);
             state.select_clear_index = select_row_clear_index(row) as i64;
+            state.hazard_clear = row.clear_type == "HazardClear";
             state.select_favorite_song = row.favorite_song;
             state.select_favorite_chart = row.favorite_chart;
             state.select_folder_lamp_counts = row.folder_lamp_counts;

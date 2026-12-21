@@ -352,7 +352,7 @@ fn select_chart_snapshot(
     });
     let rival_clear_index = rival_score
         .as_ref()
-        .map(|(score, _)| score.clear_index.clamp(0, ClearType::Max as i64) as usize)
+        .map(|(score, _)| score.clear_index.clamp(0, ClearType::Max.lamp_index() as i64) as usize)
         .unwrap_or(0);
     let level_display_override = context.in_difficulty_table_level.then(|| {
         if context.profile.select.difficulty_table_level_display

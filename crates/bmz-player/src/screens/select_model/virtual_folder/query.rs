@@ -103,7 +103,7 @@ impl Field {
             Self::Clear => Some(Value::Number(
                 facts
                     .score
-                    .map(|score| bmz_core::clear::ClearType::rank_from_label(&score.clear_type))
+                    .map(|score| bmz_core::clear::ClearType::lamp_index_from_label(&score.clear_type))
                     .unwrap_or(0)
                     .into(),
             )),
@@ -189,7 +189,7 @@ impl VirtualQuery {
 
     pub(super) fn clear_filter(&self) -> Option<impl Fn(&str) -> bool + '_> {
         self.expression.only_uses(&[Field::Clear]).then_some(|label: &str| {
-            let rank = bmz_core::clear::ClearType::rank_from_label(label);
+            let rank = bmz_core::clear::ClearType::lamp_index_from_label(label);
             self.expression.matches(&|_| Some(Value::Number(rank.into())), &[])
         })
     }

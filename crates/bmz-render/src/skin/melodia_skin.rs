@@ -150,7 +150,14 @@ pub(in crate::skin) fn melodia_graph(graph_type: i32, state: &SkinDrawState) -> 
     Some((score / max).clamp(0.0, 1.0) as f32)
 }
 
-/// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105 and the grades 40200-40203.
+/// Melodia is on in play and result, and on the select screen the row score is a Melodia one only
+/// when the select rule says so.
+fn melodia_on_or_select(state: &SkinDrawState) -> bool {
+    state.score_per_note == MELODIA_SCORE_PER_NOTE
+}
+
+/// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
+/// and 40210 (the lamp is HAZARD CLEAR).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
         40004 => Some(state.key_mode == KeyMode::K4),
@@ -158,6 +165,7 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         40008 => Some(state.key_mode == KeyMode::K8),
         // The gauge ids follow the gauge slots: A-EZ, EZ, NM, HD, EXH, HAZARD.
         40100..=40105 => Some(state.gauge_type == op - 40100),
+        40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
         40200..=40203 => {
             let grade = melodia_on(state).then(|| melodia_grade(state));
             let wanted = [
@@ -212,6 +220,16 @@ mod tests {
         assert_eq!(melodia_number(40324, &state), Some(0));
         let state = SkinDrawState { best_ex_score: Some(2400), ..state };
         assert_eq!(melodia_number(40321, &state), Some(150));
+    }
+
+    #[test]
+    fn option_40210_is_the_hazard_clear_lamp() {
+        let plain = SkinDrawState { score_per_note: 300, ..Default::default() };
+        assert_eq!(melodia_option(40210, &plain), Some(false));
+        let hazard = SkinDrawState { hazard_clear: true, ..plain };
+        assert_eq!(melodia_option(40210, &hazard), Some(true));
+        let other_rule = SkinDrawState { hazard_clear: true, ..Default::default() };
+        assert_eq!(melodia_option(40210, &other_rule), Some(false));
     }
 
     #[test]

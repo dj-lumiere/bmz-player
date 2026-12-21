@@ -576,7 +576,7 @@ pub fn start_running_play_session_for_chart_with_audio_runtime_and_input_backend
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
     let lamp = best
         .as_ref()
-        .map(|best| bmz_core::clear::ClearType::rank_from_label(&best.clear_type))
+        .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))
         .unwrap_or(0);
     running.set_preplay_lamp_from_score(lamp);
     running.skin_attempt.best_score_options = best.and_then(|best| best.play_options);
@@ -649,7 +649,7 @@ pub fn open_prepared_winit_play_session(
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
     let lamp = best
         .as_ref()
-        .map(|best| bmz_core::clear::ClearType::rank_from_label(&best.clear_type))
+        .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))
         .unwrap_or(0);
     running.set_preplay_lamp_from_score(lamp);
     running.skin_attempt.best_score_options = best.and_then(|best| best.play_options);

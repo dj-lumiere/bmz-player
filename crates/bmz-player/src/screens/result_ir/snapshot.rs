@@ -33,7 +33,7 @@ pub(crate) fn result_ir_ranking_to_skin_snapshot_at(
             rank: Some(i64::from(entry.rank)),
             ex_score: Some(i64::from(entry.ex_score)),
             clear_index: bmz_core::clear::ClearType::from_label(&entry.clear)
-                .map(|clear| i64::from(clear as u8)),
+                .map(|clear| i64::from(clear.lamp_index())),
             player_name: ResultIrRankingName::from_display_name(&entry.player_name),
         };
     }
@@ -124,7 +124,7 @@ fn complete_ranking_clear_counts(ranking: &IrRankingResult) -> Option<[u32; 11]>
     let mut counts = [0_u32; 11];
     for entry in &ranking.entries {
         let clear = bmz_core::clear::ClearType::from_label(&entry.score.clear)?;
-        counts[clear as usize] += 1;
+        counts[usize::from(clear.lamp_index())] += 1;
     }
     Some(counts)
 }

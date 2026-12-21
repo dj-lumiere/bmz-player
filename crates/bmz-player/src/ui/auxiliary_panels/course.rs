@@ -137,13 +137,20 @@ pub(super) fn build_course_result_content(
                 ui.label(format!("{}", entry.max_combo));
                 // Color the clear cell so failed entries stand out.
                 let clear_text = entry.clear_type.as_str();
-                let clear_color = match entry.clear_type {
+                let clear_color = if summary.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+                    melodia_lamp_color(entry.clear_type, ui.input(|input| input.time))
+                } else {
+                    match entry.clear_type {
                     bmz_core::clear::ClearType::Failed => egui::Color32::LIGHT_RED,
                     bmz_core::clear::ClearType::FullCombo
                     | bmz_core::clear::ClearType::Perfect
                     | bmz_core::clear::ClearType::Max => egui::Color32::LIGHT_GREEN,
                     _ => ui.visuals().text_color(),
+                    }
                 };
+                if melodia_lamp_flashes(entry.clear_type) {
+                    ui.ctx().request_repaint();
+                }
                 ui.colored_label(clear_color, clear_text);
                 ui.label(format!("{}", entry.bp));
                 ui.end_row();
@@ -230,4 +237,51 @@ pub(super) fn build_course_preview_panel(
                 );
             });
         });
+}
+
+/// Whether a Melodia lamp flashes between colours.
+pub(super) fn melodia_lamp_flashes(clear: bmz_core::clear::ClearType) -> bool {
+    use bmz_core::clear::ClearType;
+    matches!(clear, ClearType::FullCombo | ClearType::Perfect | ClearType::Max)
+}
+
+/// The colour of a Melodia lamp. A clear takes its gauge colour (GRACE purple, EASY sky blue,
+/// CLEAR green, HARD red, EXHARD yellow, HAZARD CLEAR white). NO BREAK flashes white and lavender,
+/// PERFECT white and yellow, EXCELLENT yellow, cyan and magenta.
+pub(super) fn melodia_lamp_color(clear: bmz_core::clear::ClearType, seconds: f64) -> egui::Color32 {
+    use bmz_core::clear::ClearType;
+    let flash = |colors: &[egui::Color32]| colors[((seconds * 4.0) as usize) % colors.len()];
+    let white = egui::Color32::WHITE;
+    match clear {
+        ClearType::Failed => egui::Color32::LIGHT_RED,
+        ClearType::AssistEasy | ClearType::LightAssistEasy => egui::Color32::from_rgb(170, 110, 230),
+        ClearType::Easy => egui::Color32::from_rgb(110, 190, 240),
+        ClearType::Normal => egui::Color32::from_rgb(90, 210, 110),
+        ClearType::Hard => egui::Color32::from_rgb(235, 80, 80),
+        ClearType::ExHard => egui::Color32::from_rgb(245, 215, 70),
+        ClearType::HazardClear => white,
+        ClearType::FullCombo => flash(&[white, egui::Color32::from_rgb(200, 180, 255)]),
+        ClearType::Perfect => flash(&[white, egui::Color32::from_rgb(255, 230, 90)]),
+        ClearType::Max => flash(&[
+            egui::Color32::from_rgb(255, 230, 90),
+            egui::Color32::from_rgb(80, 230, 240),
+            egui::Color32::from_rgb(250, 80, 220),
+        ]),
+        ClearType::NoPlay => egui::Color32::GRAY,
+    }
+}
+
+#[cfg(test)]
+mod melodia_color_tests {
+    use super::*;
+    use bmz_core::clear::ClearType;
+
+    #[test]
+    fn melodia_lamps_use_gauge_colours_and_flash() {
+        assert_eq!(melodia_lamp_color(ClearType::HazardClear, 0.0), egui::Color32::WHITE);
+        assert_ne!(melodia_lamp_color(ClearType::Hard, 0.0), melodia_lamp_color(ClearType::Easy, 0.0));
+        assert_ne!(melodia_lamp_color(ClearType::Max, 0.0), melodia_lamp_color(ClearType::Max, 0.3));
+        assert!(melodia_lamp_flashes(ClearType::Perfect));
+        assert!(!melodia_lamp_flashes(ClearType::ExHard));
+    }
 }

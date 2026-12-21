@@ -38,7 +38,7 @@ impl Lr2SelectCache {
             && let Some(clear) = best.and_then(|best| ClearType::from_label(&best.clear_type))
         {
             let slot = &mut slots[usize::from(index)];
-            slot.clear_index = slot.clear_index.max(clear as i64);
+            slot.clear_index = slot.clear_index.max(i64::from(clear.lamp_index()));
         }
     }
 

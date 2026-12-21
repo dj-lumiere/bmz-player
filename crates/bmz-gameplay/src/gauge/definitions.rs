@@ -41,7 +41,7 @@ pub fn gauge_definitions_for_rule_mode_and_keymode(
 
 /// Melodia gauges: all survival, start at 100% and fail at 0%. Every judgement gives the same
 /// recovery (COOL 0.16, GREAT 0.16, GOOD 0.04 points) and the chart's TOTAL is not used.
-/// BAD and MISS damage follows the gauge type. EMPTY costs HAZARD 10 and nothing else.
+/// BAD and MISS damage follows the gauge type. HAZARD is EX-HARD with no recovery at all.
 /// A-EZ, EZ, NM and HD take half of every damage while below 30%.
 pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
     let mut definitions = gauge_definition_table(GaugeProperty::SevenKeys).to_vec();
@@ -52,10 +52,10 @@ pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
             GaugeType::Normal | GaugeType::Class => (3.0, 5.0, true),
             GaugeType::Hard | GaugeType::ExClass => (5.0, 9.0, true),
             GaugeType::ExHard | GaugeType::ExHardClass => (10.0, 18.0, false),
-            // HAZARD fails on the first BAD or MISS.
-            GaugeType::Hazard => (100.0, 100.0, false),
+            // HAZARD is EX-HARD without any recovery.
+            GaugeType::Hazard => (10.0, 18.0, false),
         };
-        let empty = if definition.gauge_type == GaugeType::Hazard { -10.0 } else { 0.0 };
+        let empty = 0.0;
         // Melodia has no LIGHT ASSIST EASY: an A-EZ clear is ASSIST EASY.
         if definition.gauge_type == GaugeType::AssistEasy {
             definition.clear_type = Some(ClearType::AssistEasy);
@@ -66,7 +66,11 @@ pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
         definition.init = 100.0;
         definition.border = 0.0;
         definition.death = 0.0;
-        definition.values = [0.16, 0.16, 0.04, -bad, -miss, empty];
+        let recovery = if definition.gauge_type == GaugeType::Hazard { [0.0; 3] } else { [0.16, 0.16, 0.04] };
+        definition.values = [recovery[0], recovery[1], recovery[2], -bad, -miss, empty];
+        if definition.gauge_type == GaugeType::Hazard {
+            definition.clear_type = Some(ClearType::HazardClear);
+        }
         definition.guts = if halves { &[(30.0, 0.5)] } else { &[] };
     }
     definitions

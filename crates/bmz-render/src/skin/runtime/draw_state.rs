@@ -349,6 +349,9 @@ pub struct SkinDrawState {
     pub select_replay_index: Option<usize>,
     /// 選択中曲のクリアランプ番号。
     pub select_clear_index: i64,
+    /// Melodia: the lamp (the result lamp, or the selected row's best) is HAZARD CLEAR, which
+    /// `select_clear_index` shows as EXHARD (7).
+    pub hazard_clear: bool,
     /// 選曲画面のお気に入り状態。beatoraja IndexType favorite_song(89) / favorite_chart(90) 用。
     /// value ref 89/90 とは別名前空間。BMZ は invisible を持たず 0/1。
     pub select_favorite_song: bool,
@@ -758,6 +761,7 @@ impl Default for SkinDrawState {
             select_replay_slots: [false; 4],
             select_replay_index: None,
             select_clear_index: 0,
+            hazard_clear: false,
             select_favorite_song: false,
             select_favorite_chart: false,
             result_favorite_chart: None,

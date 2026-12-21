@@ -1404,6 +1404,5 @@ mod melodia_practice_tests {
             PracticeRuleContext { rule_mode: RuleMode::Beatoraja, key_mode: KeyMode::K7 };
         assert_eq!(beatoraja.gauge_choices().len(), 9);
         assert!(rules.field_is_fixed(3) && !rules.field_is_fixed(5));
-        assert!(!RuleMode::Melodia.plays_courses() && RuleMode::Dx.plays_courses());
     }
 }

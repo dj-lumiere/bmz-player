@@ -808,6 +808,7 @@ pub(super) fn clear_rank_from_name(value: &str) -> u8 {
         "Normal" => ClearType::Normal as u8,
         "Hard" => ClearType::Hard as u8,
         "ExHard" => ClearType::ExHard as u8,
+        "HazardClear" => ClearType::HazardClear as u8,
         "FullCombo" => ClearType::FullCombo as u8,
         "Perfect" => ClearType::Perfect as u8,
         "Max" => ClearType::Max as u8,

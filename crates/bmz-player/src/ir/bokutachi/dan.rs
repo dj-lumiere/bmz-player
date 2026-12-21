@@ -212,6 +212,7 @@ fn cleared(clear: ClearType) -> bool {
         ClearType::Normal
             | ClearType::Hard
             | ClearType::ExHard
+            | ClearType::HazardClear
             | ClearType::FullCombo
             | ClearType::Perfect
             | ClearType::Max

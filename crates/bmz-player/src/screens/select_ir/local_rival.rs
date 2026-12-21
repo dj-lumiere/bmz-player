@@ -156,7 +156,7 @@ impl SelectIrRanking {
                 display_name: name.to_string(),
                 numeric_score_available: score.numeric_score_available,
                 ex_score: score.ex_score,
-                clear_index: i64::from(bmz_core::clear::ClearType::rank_from_label(
+                clear_index: i64::from(bmz_core::clear::ClearType::lamp_index_from_label(
                     &score.clear_type,
                 )),
                 max_combo: score.max_combo,

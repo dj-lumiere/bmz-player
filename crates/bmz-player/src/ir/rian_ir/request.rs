@@ -342,7 +342,7 @@ pub(super) fn clear_type_id(clear: &str) -> Result<u8> {
         "Easy" => 4,
         "Normal" => 5,
         "Hard" => 6,
-        "ExHard" => 7,
+        "ExHard" | "HazardClear" => 7,
         "FullCombo" => 8,
         "Perfect" => 9,
         "Max" => 10,

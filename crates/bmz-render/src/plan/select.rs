@@ -441,6 +441,7 @@ pub(super) fn clear_type_label(clear_type: &str) -> &'static str {
         "Normal" => "NORMAL",
         "Hard" => "HARD",
         "ExHard" => "EXHARD",
+        "HazardClear" => "HAZARD",
         "FullCombo" => "FC",
         "Perfect" => "PERFECT",
         "Max" => "MAX",

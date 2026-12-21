@@ -404,7 +404,7 @@ impl SelectIrRanking {
 }
 
 pub(super) fn rival_clear_index(clear_type: i32) -> i64 {
-    i64::from(clear_type).clamp(0, bmz_core::clear::ClearType::Max as i64)
+    i64::from(clear_type).clamp(0, bmz_core::clear::ClearType::Max.lamp_index() as i64)
 }
 
 fn snapshot_with_provider(

@@ -1110,13 +1110,26 @@ fn melodia_gauges_start_full_and_take_the_damage_table() {
 }
 
 #[test]
-fn melodia_hazard_fails_on_bad_or_miss() {
-    for judge in [Judge::Bad, Judge::Poor] {
-        let mut state = melodia_gauge(GaugeType::Hazard, 1000);
+fn melodia_hazard_is_ex_hard_without_recovery() {
+    let mut state = melodia_gauge(GaugeType::Hazard, 1000);
+    let hazard = state.gauge(GaugeType::Hazard).unwrap().definition.clone();
+    assert_eq!(hazard.values, [0.0, 0.0, 0.0, -10.0, -18.0, 0.0]);
+    assert!(hazard.guts.is_empty());
+    assert_eq!(hazard.clear_type, Some(bmz_core::clear::ClearType::HazardClear));
+    state.apply_judge(Judge::Bad, 1.0);
+    assert!((melodia_value(&state, GaugeType::Hazard) - 90.0).abs() < 1e-4);
+    state.apply_judge(Judge::Poor, 1.0);
+    assert!((melodia_value(&state, GaugeType::Hazard) - 72.0).abs() < 1e-4);
+    // No recovery and EMPTY costs nothing.
+    for judge in [Judge::PGreat, Judge::Great, Judge::Good, Judge::EmptyPoor] {
         state.apply_judge(judge, 1.0);
-        assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
-        assert!(!state.gauge(GaugeType::Hazard).unwrap().is_qualified());
     }
+    assert!((melodia_value(&state, GaugeType::Hazard) - 72.0).abs() < 1e-4);
+    // It fails at 0 like EX-HARD, with no half damage below 30%.
+    for _ in 0..4 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
 }
 
 #[test]
@@ -1127,7 +1140,6 @@ fn melodia_recovery_is_the_same_for_every_gauge_and_ignores_total() {
         GaugeType::Normal,
         GaugeType::Hard,
         GaugeType::ExHard,
-        GaugeType::Hazard,
     ] {
         for notes in [100_u32, 500, 3000] {
             let mut state = GaugeState::new_with_property_and_rule_mode(
@@ -1175,7 +1187,7 @@ fn melodia_zero_closes_play_except_assist_easy() {
 }
 
 #[test]
-fn melodia_mine_costs_half_a_bad_and_hazard_loses_ten() {
+fn melodia_mine_costs_half_a_bad() {
     let mut state = melodia_gauge(GaugeType::Normal, 500);
     state.apply_melodia_mine_at(None);
     for (kind, value) in [
@@ -1184,7 +1196,7 @@ fn melodia_mine_costs_half_a_bad_and_hazard_loses_ten() {
         (GaugeType::Normal, 98.5),
         (GaugeType::Hard, 97.5),
         (GaugeType::ExHard, 95.0),
-        (GaugeType::Hazard, 90.0),
+        (GaugeType::Hazard, 95.0),
     ] {
         assert!((melodia_value(&state, kind) - value).abs() < 1e-4, "{kind:?}");
     }
@@ -1242,16 +1254,13 @@ fn melodia_hcn_body_fails_at_the_exact_moment_it_reaches_zero() {
 }
 
 #[test]
-fn melodia_hazard_does_not_drain_but_fails_on_a_break() {
+fn melodia_hazard_body_drains_twenty_a_second_and_never_recovers() {
     let mut state = melodia_gauge(GaugeType::Hazard, 500);
-    state.apply_melodia_body_at(false, 50_000_000, None);
+    state.apply_melodia_body_at(true, 10_000_000, None);
     assert_eq!(melodia_value(&state, GaugeType::Hazard), 100.0);
-    state.fail_melodia_hazard_at(None);
+    let at = state.apply_melodia_body_at(false, 30_000_000, None).expect("reaches 0");
+    assert!((at - 5_000_000).abs() <= 2, "{at}");
     assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
-    // The other gauges are not touched by a HAZARD break.
-    let mut other = melodia_gauge(GaugeType::Normal, 500);
-    other.fail_melodia_hazard_at(None);
-    assert_eq!(melodia_value(&other, GaugeType::Normal), 100.0);
 }
 
 #[test]
@@ -1302,11 +1311,11 @@ fn melodia_assist_easy_clear_is_assist_easy_and_the_other_rules_keep_light_assis
 #[test]
 fn melodia_hard_to_groove_shifts_to_the_next_lower_gauge_until_the_bottom() {
     let mut state = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::HardToGroove, GaugeType::Easy);
-    // HAZARD fails on the first MISS, and EX-HARD takes it over (not NORMAL).
+    // HAZARD is EX-HARD without recovery, so one MISS leaves it alive.
     state.apply_judge(Judge::Poor, 1.0);
-    assert_eq!(state.selected, GaugeType::ExHard);
+    assert_eq!(state.selected, GaugeType::Hazard);
     assert!(!state.current_closes_play_on_zero());
-    // EX-HARD ends after 6 MISSes in all, then HARD, NORMAL and EASY follow in order.
+    // HAZARD and EX-HARD end after 6 MISSes in all, then HARD, NORMAL and EASY follow in order.
     for _ in 0..5 {
         state.apply_judge(Judge::Poor, 1.0);
     }
@@ -1331,9 +1340,9 @@ fn melodia_hard_to_groove_shifts_to_the_next_lower_gauge_until_the_bottom() {
 fn melodia_best_clear_follows_the_highest_living_gauge_and_its_lamp() {
     let mut state = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy);
     state.apply_judge(Judge::Poor, 1.0);
-    assert_eq!(state.selected, GaugeType::ExHard);
-    assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::ExHard);
-    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::ExHard));
+    assert_eq!(state.selected, GaugeType::Hazard);
+    assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::Hazard);
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::HazardClear));
     // Many misses leave only A-EZ alive, and its lamp is ASSIST EASY.
     for _ in 0..70 {
         state.apply_judge(Judge::Poor, 1.0);
@@ -1406,9 +1415,9 @@ fn melodia_gas_lamp_follows_the_gauge_that_finished() {
     }
     assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::Hazard);
     assert!(state.result_gauge().is_qualified());
-    // A MISS and HAZARD is gone: the lamp is EX-HARD, then it follows each lower gauge.
+    // A MISS leaves HAZARD alive: its lamp is HAZARD CLEAR, then it follows each lower gauge.
     state.apply_judge(Judge::Poor, 1.0);
-    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::ExHard));
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::HazardClear));
     for _ in 0..6 {
         state.apply_judge(Judge::Poor, 1.0);
     }
@@ -1465,7 +1474,7 @@ fn melodia_halves_every_damage_below_30_for_a_ez_ez_nm_and_hd_only() {
     assert_eq!(melodia_value(&exh, GaugeType::ExHard), 10.0);
     let mut hazard = gauge_at(GaugeType::Hazard, 20.0);
     hazard.apply_melodia_mine_at(None);
-    assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 10.0);
+    assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 15.0);
 }
 
 #[test]
@@ -1482,7 +1491,7 @@ fn melodia_hcn_drain_is_piecewise_across_the_half_damage_line() {
 }
 
 #[test]
-fn melodia_empty_costs_only_hazard_and_hazard_fails_when_it_reaches_zero() {
+fn melodia_empty_costs_nothing_on_any_gauge() {
     for kind in [
         GaugeType::AssistEasy,
         GaugeType::Easy,
@@ -1494,15 +1503,10 @@ fn melodia_empty_costs_only_hazard_and_hazard_fails_when_it_reaches_zero() {
         state.apply_judge(Judge::EmptyPoor, 1.0);
         assert_eq!(melodia_value(&state, kind), 100.0, "{kind:?}");
     }
+    // HAZARD takes no EMPTY damage either.
     let mut hazard = melodia_gauge(GaugeType::Hazard, 500);
-    for step in 1..=9 {
-        hazard.apply_judge(Judge::EmptyPoor, 1.0);
-        assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 100.0 - 10.0 * step as f32);
-        assert!(hazard.gauge(GaugeType::Hazard).unwrap().is_qualified());
-    }
     hazard.apply_judge(Judge::EmptyPoor, 1.0);
-    assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 0.0);
-    assert!(!hazard.gauge(GaugeType::Hazard).unwrap().is_qualified());
+    assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 100.0);
 }
 
 #[test]

@@ -236,14 +236,14 @@ impl ScoreDatabase {
                             WHEN 'Failed' THEN 1 WHEN 'AssistEasy' THEN 2
                             WHEN 'LightAssistEasy' THEN 3 WHEN 'Easy' THEN 4
                             WHEN 'Normal' THEN 5 WHEN 'Hard' THEN 6
-                            WHEN 'ExHard' THEN 7 WHEN 'FullCombo' THEN 8
-                            WHEN 'Perfect' THEN 9 WHEN 'Max' THEN 10 ELSE 0 END
+                            WHEN 'ExHard' THEN 7 WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                            WHEN 'Perfect' THEN 10 WHEN 'Max' THEN 11 ELSE 0 END
                         > CASE old_clear_type
                             WHEN 'Failed' THEN 1 WHEN 'AssistEasy' THEN 2
                             WHEN 'LightAssistEasy' THEN 3 WHEN 'Easy' THEN 4
                             WHEN 'Normal' THEN 5 WHEN 'Hard' THEN 6
-                            WHEN 'ExHard' THEN 7 WHEN 'FullCombo' THEN 8
-                            WHEN 'Perfect' THEN 9 WHEN 'Max' THEN 10 ELSE 0 END
+                            WHEN 'ExHard' THEN 7 WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+                            WHEN 'Perfect' THEN 10 WHEN 'Max' THEN 11 ELSE 0 END
                         THEN 1 ELSE 0 END), 0),
                     COALESCE(SUM(CASE
                         WHEN old_bp IS NULL OR fast_bad + slow_bad + fast_poor + slow_poor < old_bp

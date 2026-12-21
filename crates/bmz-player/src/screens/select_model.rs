@@ -377,7 +377,7 @@ impl SelectFolderSummary {
 }
 
 fn folder_lamp_index_from_clear_type(clear_type: &str) -> usize {
-    usize::from(bmz_core::clear::ClearType::rank_from_label(clear_type))
+    usize::from(bmz_core::clear::ClearType::lamp_index_from_label(clear_type))
 }
 
 fn clear_type_name_for_folder_lamp(index: usize) -> &'static str {

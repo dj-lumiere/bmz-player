@@ -251,9 +251,9 @@ fn clear_rank(column: &str) -> String {
         WHEN 'Normal' THEN 5
         WHEN 'Hard' THEN 6
         WHEN 'ExHard' THEN 7
-        WHEN 'FullCombo' THEN 8
-        WHEN 'Perfect' THEN 9
-        WHEN 'Max' THEN 10
+        WHEN 'HazardClear' THEN 8 WHEN 'FullCombo' THEN 9
+        WHEN 'Perfect' THEN 10
+        WHEN 'Max' THEN 11
         ELSE 0
     END"
     )

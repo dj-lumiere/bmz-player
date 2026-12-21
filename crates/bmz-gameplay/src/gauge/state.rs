@@ -157,7 +157,7 @@ impl SingleGaugeState {
             }
             return None;
         }
-        if self.definition.gauge_type == GaugeType::Hazard || self.value <= 0.0 {
+        if self.value <= 0.0 {
             return None;
         }
         let per_second = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize])
@@ -208,11 +208,7 @@ impl SingleGaugeState {
 
     /// A Melodia mine: half the gauge's BAD damage (HAZARD 10), halved again below the half damage line.
     pub(super) fn apply_melodia_mine(&mut self) {
-        let damage = if self.definition.gauge_type == GaugeType::Hazard {
-            10.0
-        } else {
-            -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]) / 2.0
-        };
+        let damage = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]) / 2.0;
         let scale = self
             .definition
             .guts
@@ -220,13 +216,6 @@ impl SingleGaugeState {
             .find(|(line, _)| self.value < *line)
             .map_or(1.0, |(_, scale)| f64::from(*scale));
         self.apply_mine(damage * scale);
-    }
-
-    /// HAZARD only: a break fails it at once.
-    pub(super) fn fail_hazard(&mut self) {
-        if self.definition.gauge_type == GaugeType::Hazard && self.value > 0.0 {
-            self.value = self.definition.min;
-        }
     }
 
     /// Mine 用の直接減算（beatoraja は `Gauge.addValue(-damage)` 相当）。

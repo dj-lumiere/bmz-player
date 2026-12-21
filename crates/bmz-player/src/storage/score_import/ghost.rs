@@ -238,6 +238,7 @@ pub(super) fn gauge_type_for_clear(clear_type: ClearType) -> Option<GaugeType> {
         }
         ClearType::Hard => Some(GaugeType::Hard),
         ClearType::ExHard => Some(GaugeType::ExHard),
+        ClearType::HazardClear => Some(GaugeType::Hazard),
         ClearType::NoPlay | ClearType::Failed => None,
     }
 }

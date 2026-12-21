@@ -271,7 +271,7 @@ fn lamp(value: &str) -> Result<&'static str> {
         "Easy" => "EASY CLEAR",
         "Normal" => "CLEAR",
         "Hard" => "HARD CLEAR",
-        "ExHard" => "EX HARD CLEAR",
+        "ExHard" | "HazardClear" => "EX HARD CLEAR",
         "FullCombo" | "Perfect" | "Max" => "FULL COMBO",
         _ => bail!("Bokutachi: no playable clear lamp"),
     })

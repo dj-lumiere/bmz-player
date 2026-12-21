@@ -81,6 +81,11 @@ impl MelodiaGrade {
     }
 }
 
+/// The least score that reaches a border of `percent` of `max_score`, rounded up.
+pub fn border_score(percent: u32, max_score: u32) -> u32 {
+    (u64::from(max_score) * u64::from(percent)).div_ceil(100).min(u64::from(u32::MAX)) as u32
+}
+
 /// The score of a judge in the Melodia rule.
 pub const fn judge_score(judge: bmz_core::judge::Judge) -> u32 {
     use bmz_core::judge::Judge;

@@ -39,11 +39,25 @@ fn accuracy_millionths(state: &SkinDrawState) -> u64 {
     u64::from(state.ex_score) * 1_000_000 / max
 }
 
-/// The score the pacemaker aims at now: the border of the grade above the current one.
+/// The score the pacemaker aims at now. With a target chosen, that target's score over the notes
+/// judged so far. Without one, the border of the grade above the current one.
 fn target_score_now(state: &SkinDrawState) -> i64 {
+    if let Some(target) = state.target_ex_score {
+        let total = u64::from(state.total_notes.max(1));
+        let notes = u64::from(graded_notes(state).min(state.total_notes.max(1)));
+        return (u64::from(target) * notes).div_ceil(total) as i64;
+    }
     let border = u64::from(melodia_grade(state).next().border_percent());
     let max = u64::from(max_score_of(graded_notes(state)));
     (max * border).div_ceil(100) as i64
+}
+
+/// The grade the pacemaker aims at: the grade of the chosen target, else the one above the play.
+fn target_grade(state: &SkinDrawState) -> MelodiaGrade {
+    match state.target_ex_score {
+        Some(target) => MelodiaGrade::from_score(target, max_score_of(state.total_notes)),
+        None => melodia_grade(state).next(),
+    }
 }
 
 fn best_score_now(state: &SkinDrawState) -> Option<i64> {
@@ -96,7 +110,7 @@ pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Opt
         }
         40320 => Some(i64::from(state.ex_score) - target_score_now(state)),
         40321 => Some(best_score_now(state).map_or(0, |best| i64::from(state.ex_score) - best)),
-        40322 => Some(melodia_grade(state).next().index() as i64),
+        40322 => Some(target_grade(state).index() as i64),
         40323 => Some(target_score_now(state)),
         40324 => Some(best_score_now(state).unwrap_or(0)),
         40325 => Some(melodia_grade(state).index() as i64),
@@ -198,6 +212,19 @@ mod tests {
         assert_eq!(melodia_number(40324, &state), Some(0));
         let state = SkinDrawState { best_ex_score: Some(2400), ..state };
         assert_eq!(melodia_number(40321, &state), Some(150));
+    }
+
+    #[test]
+    fn a_chosen_target_drives_the_pacemaker_ids() {
+        // 10 notes, target 2250 (AA+ rounded up is 2550, AA is 2400, so pick AA at 2400).
+        let base = state(1200, 5, 10);
+        let state = SkinDrawState { target_ex_score: Some(2400), ..base };
+        // Half the notes judged, so half the target.
+        assert_eq!(melodia_number(40323, &state), Some(1200));
+        assert_eq!(melodia_number(40320, &state), Some(0));
+        assert_eq!(melodia_number(40322, &state), Some(MelodiaGrade::Aa.index() as i64));
+        let graph = melodia_graph(40330, &state).unwrap();
+        assert!((graph - 0.4).abs() < 1e-6, "{graph}");
     }
 
     #[test]

@@ -17,14 +17,14 @@ fn judge_of(outcome: &JudgeOutcome) -> Judge {
 #[test]
 fn window_edges_are_inclusive() {
     let cases = [
-        (25_000, Judge::PGreat),
-        (25_001, Judge::Great),
+        (30_000, Judge::PGreat),
+        (30_001, Judge::Great),
         (80_000, Judge::Great),
         (80_001, Judge::Good),
         (130_000, Judge::Good),
         (130_001, Judge::Bad),
         (180_000, Judge::Bad),
-        (-25_000, Judge::PGreat),
+        (-30_000, Judge::PGreat),
         (-80_000, Judge::Great),
         (-130_000, Judge::Good),
         (-180_000, Judge::Bad),
@@ -288,16 +288,23 @@ fn ranked_and_playback_rate_windows_keep_the_melodia_widths() {
     let window = engine.core.window_set.note;
     assert_eq!(
         (window.pgreat_us, window.great_us, window.good_us, window.bad_slow_us),
-        (37_500, 120_000, 195_000, 270_000)
+        (45_000, 120_000, 195_000, 270_000)
     );
-    // A VERY HARD rank at normal speed.
-    let mut engine = melodia();
-    engine.set_ranked_window_set(base, 33, RuleMode::Melodia, KeyMode::K7, 100);
-    assert_eq!(engine.core.window_set.note.pgreat_us, 15_000);
-    // The ranked windows still judge a press with the Melodia edges.
-    let chart = chart_with_tap(TimeUs(1_000_000));
-    let outcome = engine.process_input(&chart, press_at(TimeUs(1_015_000)));
-    assert_eq!(judge_of(&outcome), Judge::PGreat);
+    // Every rank gives the same single judge, COOL up to 30 ms and GREAT just after.
+    for percent in [0, 33, 67, 100, 133, 167, 300] {
+        for (offset, expected) in [
+            (30_000, Judge::PGreat),
+            (30_001, Judge::Great),
+            (-30_000, Judge::PGreat),
+            (-30_001, Judge::Great),
+        ] {
+            let mut engine = melodia();
+            engine.set_ranked_window_set(base, percent, RuleMode::Melodia, KeyMode::K7, 100);
+            let chart = chart_with_tap(TimeUs(1_000_000));
+            let outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000 + offset)));
+            assert_eq!(judge_of(&outcome), expected, "rank {percent} offset {offset}");
+        }
+    }
 }
 
 #[test]

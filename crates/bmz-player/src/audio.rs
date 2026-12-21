@@ -560,13 +560,14 @@ pub fn open_prepared_play_audio(
     let seek_chart = Arc::clone(&session.chart);
     let seek_best_lamp = session.conditional.best_lamp;
     session.audio_clock = audio.clock();
-    let effective_target = ResolvedTarget::for_prepared_chart(
+    let effective_target = ResolvedTarget::for_prepared_chart_for_rule(
         prepared.resolved_target.as_ref(),
         prepared.target_option.for_rule(session.rule_mode),
         crate::select_options::TargetOption::score_notes_for_rule(
             session.scored_total_notes,
             session.rule_mode,
         ),
+        session.rule_mode,
     );
 
     Ok(RunningPlaySession {

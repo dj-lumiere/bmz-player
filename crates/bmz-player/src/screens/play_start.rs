@@ -669,12 +669,13 @@ fn resolve_local_play_target(running: &mut RunningPlaySession) {
     // best_ex_score自体はskin表示とFIRST_PLAY判定のため保持する。
     let target_best = if running.score_save_disabled { None } else { running.best_ex_score };
     let rule_mode = running.score_key.rule_mode;
-    running.effective_target = running.target_option.for_rule(rule_mode).resolve_local_target(
+    running.effective_target = running.target_option.for_rule(rule_mode).resolve_local_target_for_rule(
         crate::select_options::TargetOption::score_notes_for_rule(
             running.session.scored_total_notes,
             rule_mode,
         ),
         target_best,
+        rule_mode,
     );
 }
 

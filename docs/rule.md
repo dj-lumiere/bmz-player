@@ -339,8 +339,8 @@ NO_GOODで18／40／40ms、NO_GREATで18／18／18msです。
 
 Melodia は Melodia プレイヤーの判定とゲージに合わせたルールです。スコアとリプレイは `rule_mode = Melodia` で保存し、どのIRにも送りません。LR2と同じく比較対象のルールには加えられません。
 
-- 判定幅は COOL / GREAT / GOOD / BAD = ±25 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
-  判定ランクは COOL だけを動かします (`10 + 15 × DEFEXRANK / 100` ms。VERY HARD 15、HARD 20、NORMAL 25、EASY 30、VERY EASY 35 ms で、GREAT を超えません)。`#RANK 0..4` は DEFEXRANK 33 / 67 / 100 / 133 / 167 として扱います。
+- 判定幅は COOL / GREAT / GOOD / BAD = ±30 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
+  判定は単一です。`#RANK`, `#DEFEXRANK`, `#EXRANK`, bmsonの`judge_rank`, PMSの既定値、Practiceの判定ランク上書きはすべて無視し、どの譜面でも同じ窓を使います。スキンの判定ランク表示(選択肢180-184など)は譜面の宣言値のままで、表示だけです。再生速度による窓の換算は他のルールと同じです。
 - 押した時に ±180 ms 以内に未判定のノーツがなければ EMPTY (空POOR) です。ノーツは残り、+180 ms を過ぎると MISS になります。押した時は一番早い未判定ノーツを判定します。
 - コンボは COOL / GREAT で増え、GOOD は変わらず、BAD / MISS で切れます。EMPTY は変えません。
 - ゲージはすべてサバイバルで 100% から始まり、0% で失敗します。A-EZ は 0% になっても最後まで続きますが、0% のままで FAILED です。通常のプレイは HAZARD から始まり、自動で EX-HARD、HARD、NORMAL、EASY、A-EZ の順に下がります (全ゲージを最初から並行して計算し、今のゲージが尽きたら生きている一番上のゲージを表示します)。ゲージ、GAS、GAS の下限の設定は Melodia では固定です。練習は選んだ1つのゲージのままで、下がりません。コースは Melodia では遊べません。
@@ -354,6 +354,7 @@ Melodia は Melodia プレイヤーの判定とゲージに合わせたルール
   胴体ゲージは始端の判定から終端まで時間で積分します。離している間は BAD ダメージの2倍/秒で減り (A-EZ 1.5、EZ 3、NM 6、HD 10、EXH 20 %/s)、押している間は 0.08/秒 (COOL の半分) で増えます。30% の線をまたぐときは時間を区切って計算し、0 になった瞬間に失敗します。HAZARD は終端の100 ms前より早く離した瞬間に失敗し、tick の BAD でも失敗します。
 - ランプは EXCELLENT (MAX) > PERFECT > NO BREAK (FULL COMBO、tick の BAD も破ります) > ゲージ別 (EXHARD / HARD / CLEAR / EASY / ASSIST EASY) > FAILED です。
 - スコアは COOL 300 / GREAT 150 / GOOD 41 で、最大は 300 × N、精度は スコア / 最大です。N は通常ノート 1、LN 1、CN 2、HCN 2 で、tick と EMPTY は入りません。保存する値もスキンの SCORE / RATE も、Melodia ではこのスコアと精度です (`ScoreState::ex_score()` が Melodia スコアを返します)。
+- ターゲットは等級の境界を使います。RANK_A 70%、RANK_AA- 75%、RANK_AA 80%、RANK_AAA- 85%、RANK_AAA 90%、RANK_MAX- 95%、MAX 100% で、スコアは 境界 × 300N を切り上げた整数です。RANK_NEXT は自己ベストの上にある次の等級 (E 30% からの全等級、+ 等級を含む) を狙い、IR / ライバルのターゲットも同じく次の等級を狙います。SCORE の目標値 (151、153) とペースメーカー 40320-40324 / 40330 もこのターゲットに従います。
 - 等級は精度で決めます。S は全ノート COOL、AAA+ 95%、AAA 90%、AA+ 85%、AA 80%、A+ 75%、A 70%、B 60%、C 50%、D 40%、E 30%、それ未満は F です。beatoraja スキンの等級枠 (AAA から F の8枠) には S / AAA+ / AAA を AAA、AA+ / AA を AA、A+ / A を A として出します。
 - 選曲画面の各行の RATE と等級、リザルトの最高記録等級、スクリーンショット名の `{rank}` も Melodia スコア (1ノート 300) で計算します。`{melodia_score}` は Melodia のときだけ値が入ります。
 - 40301 (直近の判定) は MISS と EMPTY も含みます。40400-40412 (直近の誤差) は COOL / GREAT / GOOD / BAD だけを数えます。

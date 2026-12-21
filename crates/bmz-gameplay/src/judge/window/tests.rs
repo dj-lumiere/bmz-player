@@ -530,12 +530,12 @@ fn legacy_rank_without_customization_uses_the_rank_table() {
 }
 
 #[test]
-fn melodia_rank_moves_only_the_cool_window() {
+fn melodia_has_one_judge_for_every_rank() {
     use bmz_chart::model::{JudgeRankKind, JudgeRankSpec};
     let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
-    // VERY HARD 15, HARD 20, NORMAL 25, EASY 30, VERY EASY 35 ms.
+    // Every rank percent gives the same COOL 30 ms.
     for (percent, cool) in
-        [(33, 15_000), (67, 20_000), (100, 25_000), (133, 30_000), (167, 35_000)]
+        [(0, 30_000), (33, 30_000), (67, 30_000), (100, 30_000), (133, 30_000), (167, 30_000), (400, 30_000)]
     {
         let ranked = judge_windows_for_rule_mode_and_keymode(
             base,

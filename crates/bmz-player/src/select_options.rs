@@ -48,10 +48,27 @@ impl ResolvedTarget {
         option: TargetOption,
         total_notes: u32,
     ) -> Option<Self> {
+        Self::for_prepared_chart_for_rule(
+            resolved,
+            option,
+            total_notes,
+            bmz_gameplay::rule::RuleMode::Beatoraja,
+        )
+    }
+
+    /// `for_prepared_chart` for a rule. `total_notes` is the count the rule scores over.
+    pub(crate) fn for_prepared_chart_for_rule(
+        resolved: Option<&Self>,
+        option: TargetOption,
+        total_notes: u32,
+        rule_mode: bmz_gameplay::rule::RuleMode,
+    ) -> Option<Self> {
         resolved
             .cloned()
             .or_else(|| {
-                option.target_ex_score(total_notes).map(|score| Self::from_setting(option, score))
+                option
+                    .target_ex_score_for_rule(total_notes, rule_mode)
+                    .map(|score| Self::from_setting(option, score))
             })
             .or_else(|| Self::ranking_fallback(option, 0))
     }
@@ -94,10 +111,11 @@ impl ResolvedTarget {
             bmz_gameplay::rule::RuleMode::Beatoraja
         };
         let option = option.for_rule(rule_mode);
-        let target = Self::for_prepared_chart(
+        let target = Self::for_prepared_chart_for_rule(
             resolved,
             option,
             TargetOption::score_notes_for_rule(snapshot.total_notes, rule_mode),
+            rule_mode,
         );
         Self::apply_to_snapshot(target.as_ref(), snapshot);
         if target.is_none() {
@@ -348,6 +366,70 @@ impl TargetOption {
         } else {
             total_notes
         }
+    }
+
+    /// The accuracy border a named target uses under the Melodia rule, in percent.
+    /// The seven named targets walk the grade borders from A up to MAX.
+    fn fixed_melodia_percent(self) -> Option<u32> {
+        use bmz_gameplay::grade::MelodiaGrade;
+        let grade = match self {
+            Self::RankA => MelodiaGrade::A,
+            Self::RankAaMinus => MelodiaGrade::APlus,
+            Self::RankAa => MelodiaGrade::Aa,
+            Self::RankAaaMinus => MelodiaGrade::AaPlus,
+            Self::RankAaa => MelodiaGrade::Aaa,
+            Self::RankMaxMinus => MelodiaGrade::AaaPlus,
+            Self::Max => MelodiaGrade::S,
+            _ => return None,
+        };
+        Some(grade.border_percent())
+    }
+
+    /// `target_ex_score` for a rule. `total_notes` is the count the rule scores over, so the most
+    /// a chart gives is 2 a note, or 300 a note under Melodia (see `score_notes_for_rule`).
+    pub fn target_ex_score_for_rule(
+        self,
+        total_notes: u32,
+        rule_mode: bmz_gameplay::rule::RuleMode,
+    ) -> Option<u32> {
+        if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+            let max = total_notes.saturating_mul(2);
+            self.fixed_melodia_percent()
+                .map(|percent| bmz_gameplay::grade::border_score(percent, max))
+        } else {
+            self.target_ex_score(total_notes)
+        }
+    }
+
+    /// The next Melodia grade border above `current`, up to the most. Every grade counts.
+    pub fn melodia_next_score(total_notes: u32, current: u32) -> u32 {
+        let max = total_notes.saturating_mul(2);
+        bmz_gameplay::grade::MelodiaGrade::ALL
+            .iter()
+            .rev()
+            .filter(|grade| grade.border_percent() > 0)
+            .map(|grade| bmz_gameplay::grade::border_score(grade.border_percent(), max))
+            .find(|&border| current < border)
+            .unwrap_or(max)
+    }
+
+    /// `resolve_local_target` for a rule.
+    pub(crate) fn resolve_local_target_for_rule(
+        self,
+        total_notes: u32,
+        local_best_ex_score: Option<u32>,
+        rule_mode: bmz_gameplay::rule::RuleMode,
+    ) -> Option<ResolvedTarget> {
+        if rule_mode != bmz_gameplay::rule::RuleMode::Melodia {
+            return self.resolve_local_target(total_notes, local_best_ex_score);
+        }
+        let score = match self {
+            Self::RankNext => {
+                Some(Self::melodia_next_score(total_notes, local_best_ex_score.unwrap_or(0)))
+            }
+            _ => self.target_ex_score_for_rule(total_notes, rule_mode),
+        };
+        score.map(|score| ResolvedTarget::from_setting(self, score))
     }
 
     pub fn target_ex_score(self, total_notes: u32) -> Option<u32> {
@@ -651,13 +733,30 @@ mod tests {
                 .target_ex_score(TargetOption::score_notes_for_rule(1000, RuleMode::Beatoraja)),
             Some(2000)
         );
-        // RANK_AAA is 16/18 of the most.
-        assert_eq!(TargetOption::RankAaa.target_ex_score(notes(900)), Some(240_000));
-        // The next rank over the local best, on the Melodia scale.
+        // The named targets use the Melodia borders, rounded up to a whole score.
+        let at = |option: TargetOption| option.target_ex_score_for_rule(notes(900), RuleMode::Melodia);
+        assert_eq!(at(TargetOption::RankAaa), Some(243_000));
+        assert_eq!(at(TargetOption::RankAa), Some(216_000));
+        assert_eq!(at(TargetOption::RankA), Some(189_000));
+        assert_eq!(at(TargetOption::RankAaMinus), Some(202_500));
+        assert_eq!(at(TargetOption::RankAaaMinus), Some(229_500));
+        assert_eq!(at(TargetOption::RankMaxMinus), Some(256_500));
+        assert_eq!(at(TargetOption::Max), Some(270_000));
+        // 333 notes: 90% of 99_900 is 89_910 and 75% of 99_900 is 74_925.
         assert_eq!(
-            TargetOption::RankNext.target_ex_score_with_best(notes(900), Some(180_000)),
-            Some(195_000)
+            TargetOption::RankAaa.target_ex_score_for_rule(notes(333), RuleMode::Melodia),
+            Some(89_910)
         );
+        // The next grade over the local best counts the plus grades: AA is 80%, then AA+ 85%.
+        let next = |best| {
+            TargetOption::RankNext
+                .resolve_local_target_for_rule(notes(900), Some(best), RuleMode::Melodia)
+                .map(|target| target.ex_score)
+        };
+        assert_eq!(next(216_000), Some(229_500));
+        assert_eq!(next(215_999), Some(216_000));
+        assert_eq!(next(0), Some(81_000));
+        assert_eq!(next(270_000), Some(270_000));
         // IR and rival targets cannot resolve in the Melodia rule: they aim at the next rank.
         for option in [
             TargetOption::IrTop,

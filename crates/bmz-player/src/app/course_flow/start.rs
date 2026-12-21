@@ -133,6 +133,9 @@ impl WinitApp {
         }
         let ln_policy_setting = self.boot.profile_config.play.ln_mode_policy;
         let rule_mode = self.boot.profile_config.play.rule_mode;
+        if !rule_mode.plays_courses() {
+            bail!("the {} rule does not play courses", rule_mode.display_name());
+        }
         let metadata_started_at = Instant::now();
         let library_snapshot = course_play_metrics_from_library_metadata(
             &self.boot.library_db,

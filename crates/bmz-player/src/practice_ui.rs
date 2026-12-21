@@ -113,7 +113,7 @@ pub fn build_practice_panel(
             egui::ComboBox::from_id_salt("practice_gauge")
                 .selected_text(gauge_label(text, practice.property.gauge))
                 .show_ui(ui, |ui| {
-                    for gauge in practice_gauges() {
+                    for &gauge in practice.rules.gauge_choices() {
                         ui.selectable_value(&mut selected_gauge, gauge, gauge_label(text, gauge));
                     }
                 });
@@ -283,11 +283,10 @@ fn format_time_ms(ms: u32) -> String {
 }
 
 fn dx_rule_label(rules: PracticeRuleContext) -> &'static str {
+    if rules.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        return "Melodia";
+    }
     if rules.key_mode == bmz_core::lane::KeyMode::K9 { "POP (DX)" } else { "IIDX (DX)" }
-}
-
-fn practice_gauges() -> [PracticeGaugeType; 9] {
-    PracticeGaugeType::VALUES
 }
 
 fn gauge_label(text: Localizer, gauge: PracticeGaugeType) -> String {
@@ -477,7 +476,7 @@ mod tests {
             for key in keys {
                 assert_ne!(text.text(key), key, "{} is missing {key}", locale.code());
             }
-            for gauge in practice_gauges() {
+            for gauge in PracticeGaugeType::VALUES {
                 assert!(!gauge_label(text, gauge).starts_with("practice-"));
             }
             for arrange in ArrangeOption::VALUES {

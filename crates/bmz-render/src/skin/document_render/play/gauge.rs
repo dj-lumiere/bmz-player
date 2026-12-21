@@ -79,6 +79,7 @@ macro_rules! skin_document_render_play_gauge_methods {
                     (state.gauge, state.gauge_max, state.gauge_border, state.gauge_type)
                 };
             let max = max.max(1.0);
+            let border = melodia_gauge_bar_border(state.rule_mode_index, gauge_type, border, max);
             let notes = skin_gauge_notes_count(value, parts, max);
             let animation = skin_gauge_animation_index(gauge_def, state);
             let exgauge = skin_gauge_node_base(gauge_type);

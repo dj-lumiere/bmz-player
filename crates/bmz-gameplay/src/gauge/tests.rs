@@ -1261,3 +1261,68 @@ fn melodia_assist_easy_at_zero_stays_failed_and_the_play_goes_on() {
         bmz_core::clear::ClearType::Failed
     );
 }
+
+fn melodia_gas(selected: GaugeType, mode: GaugeAutoShiftMode, bottom: GaugeType) -> GaugeState {
+    let mut state = GaugeState::new_with_auto_shift_property_and_rule_mode_and_keymode(
+        selected,
+        mode,
+        gauge_total_for_chart_and_rule_mode(None, 500, RuleMode::Melodia),
+        500,
+        GaugeProperty::SevenKeys,
+        RuleMode::Melodia,
+        KeyMode::K7,
+    );
+    state.set_bottom_shiftable_gauge(bottom);
+    state
+}
+
+#[test]
+fn melodia_assist_easy_clear_is_assist_easy_and_the_other_rules_keep_light_assist() {
+    let melodia = melodia_gauge(GaugeType::AssistEasy, 500);
+    assert_eq!(melodia.current_clear_type(), Some(ClearType::AssistEasy));
+    let beatoraja = GaugeState::new(GaugeType::AssistEasy, 260.0, 500);
+    assert_eq!(beatoraja.current_clear_type(), Some(ClearType::LightAssistEasy));
+}
+
+#[test]
+fn melodia_hard_to_groove_shifts_to_the_next_lower_gauge_until_the_bottom() {
+    let mut state = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::HardToGroove, GaugeType::Easy);
+    // HAZARD fails on the first MISS, and EX-HARD takes it over (not NORMAL).
+    state.apply_judge(Judge::Poor, 1.0);
+    assert_eq!(state.selected, GaugeType::ExHard);
+    assert!(!state.current_closes_play_on_zero());
+    // EX-HARD ends after 6 MISSes in all, then HARD, NORMAL and EASY follow in order.
+    for _ in 0..5 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.selected, GaugeType::Hard);
+    for _ in 0..10 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.selected, GaugeType::Normal);
+    for _ in 0..25 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    // EASY is the bottom: the play stays on it, at 0%.
+    assert_eq!(state.selected, GaugeType::Easy);
+    for _ in 0..100 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.selected, GaugeType::Easy);
+    assert_eq!(melodia_value(&state, GaugeType::Easy), 0.0);
+}
+
+#[test]
+fn melodia_best_clear_follows_the_highest_living_gauge_and_its_lamp() {
+    let mut state = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy);
+    state.apply_judge(Judge::Poor, 1.0);
+    assert_eq!(state.selected, GaugeType::ExHard);
+    assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::ExHard);
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::ExHard));
+    // Many misses leave only A-EZ alive, and its lamp is ASSIST EASY.
+    for _ in 0..40 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::AssistEasy);
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::AssistEasy));
+}

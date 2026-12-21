@@ -241,7 +241,7 @@ impl PracticeRuleContext {
     }
 
     pub fn set_gauge_category(self, property: &mut PracticeProperty, category: GaugeProperty) {
-        if self.is_dx() {
+        if self.is_dx() || self.rule_mode == RuleMode::Melodia {
             return;
         }
         let previous = self.gauge_category(property);
@@ -255,7 +255,24 @@ impl PracticeRuleContext {
     }
 
     pub fn field_is_fixed(self, field: usize) -> bool {
-        self.is_dx() && matches!(field, 3 | 5 | 6)
+        (self.is_dx() && matches!(field, 3 | 5 | 6))
+            || (self.rule_mode == RuleMode::Melodia && field == 3)
+    }
+
+    /// The gauges a practice can pick. Melodia has the six survival gauges and no course gauges.
+    pub fn gauge_choices(self) -> &'static [PracticeGaugeType] {
+        if self.rule_mode == RuleMode::Melodia {
+            &PracticeGaugeType::VALUES[..6]
+        } else {
+            &PracticeGaugeType::VALUES
+        }
+    }
+
+    /// A gauge the rule does not offer (a saved course gauge, say) becomes NORMAL.
+    pub fn normalize_gauge(self, property: &mut PracticeProperty) {
+        if !self.gauge_choices().contains(&property.gauge) {
+            property.gauge = PracticeGaugeType::Normal;
+        }
     }
 }
 
@@ -426,8 +443,9 @@ pub fn practice_chart_zero_time(property: &PracticeProperty, skin_playstart_us: 
 pub fn clamp_practice_property(
     property: &mut PracticeProperty,
     chart: &PlayableChart,
-    _rules: PracticeRuleContext,
+    rules: PracticeRuleContext,
 ) {
+    rules.normalize_gauge(property);
     let max_end = default_end_time_ms(chart);
     property.start_time_ms = property.start_time_ms.min(max_end.saturating_sub(3000));
     property.end_time_ms =
@@ -547,7 +565,7 @@ pub fn adjust_practice_selected_field(
         ),
         2 => {
             let mut gauge = property.gauge;
-            cycle_gauge(&mut gauge, increment);
+            cycle_gauge(&mut gauge, increment, rules.gauge_choices());
             rules.set_gauge(property, gauge);
         }
         3 => {
@@ -596,10 +614,10 @@ fn adjust_u32(value: &mut u32, delta: i32, min: u32, max: u32) {
     *value = (i64::from(*value) + i64::from(delta)).clamp(i64::from(min), i64::from(max)) as u32;
 }
 
-fn cycle_gauge(value: &mut PracticeGaugeType, increment: bool) {
-    let index = PracticeGaugeType::VALUES.iter().position(|item| item == value).unwrap_or(0);
-    let len = PracticeGaugeType::VALUES.len();
-    *value = PracticeGaugeType::VALUES[(index + if increment { 1 } else { len - 1 }) % len];
+fn cycle_gauge(value: &mut PracticeGaugeType, increment: bool, choices: &[PracticeGaugeType]) {
+    let index = choices.iter().position(|item| item == value).unwrap_or(0);
+    let len = choices.len();
+    *value = choices[(index + if increment { 1 } else { len - 1 }) % len];
 }
 
 pub const PRACTICE_GAUGE_CATEGORIES: [GaugeProperty; 5] = [
@@ -1365,5 +1383,27 @@ mod melodia_practice_tests {
             assert_eq!(property.start_gauge, 100, "{gauge:?}");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn melodia_practice_offers_only_the_six_gauges_and_drops_course_gauges() {
+        let rules = PracticeRuleContext { rule_mode: RuleMode::Melodia, key_mode: KeyMode::K7 };
+        assert_eq!(rules.gauge_choices().len(), 6);
+        assert!(!rules.gauge_choices().contains(&PracticeGaugeType::ExClass));
+        let mut gauge = PracticeGaugeType::Hazard;
+        cycle_gauge(&mut gauge, true, rules.gauge_choices());
+        assert_eq!(gauge, PracticeGaugeType::AssistEasy);
+        cycle_gauge(&mut gauge, false, rules.gauge_choices());
+        assert_eq!(gauge, PracticeGaugeType::Hazard);
+        let mut property =
+            PracticeProperty { gauge: PracticeGaugeType::ExHardClass, ..Default::default() };
+        rules.normalize_gauge(&mut property);
+        assert_eq!(property.gauge, PracticeGaugeType::Normal);
+        // The other rules keep all nine, and the gauge category is not a Melodia setting.
+        let beatoraja =
+            PracticeRuleContext { rule_mode: RuleMode::Beatoraja, key_mode: KeyMode::K7 };
+        assert_eq!(beatoraja.gauge_choices().len(), 9);
+        assert!(rules.field_is_fixed(3) && !rules.field_is_fixed(5));
+        assert!(!RuleMode::Melodia.plays_courses() && RuleMode::Dx.plays_courses());
     }
 }

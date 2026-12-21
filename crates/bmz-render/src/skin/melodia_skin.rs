@@ -64,6 +64,19 @@ fn recent_offsets(state: &SkinDrawState) -> impl Iterator<Item = i64> + '_ {
     })
 }
 
+/// The border the gauge bar picks its two images by (below and above the clear line).
+/// Melodia has no clear line, so A-EZ, EZ and NM draw their base colour over the whole bar
+/// (every part counts as below the border). HARD, EX-HARD and HAZARD keep their one colour, as
+/// their border is 0 in every rule.
+pub(in crate::skin) fn melodia_gauge_bar_border(
+    rule_mode_index: usize,
+    gauge_type: i32,
+    border: f32,
+    max: f32,
+) -> f32 {
+    if rule_mode_index == 4 && (0..=2).contains(&gauge_type) { max + 1.0 } else { border }
+}
+
 /// Melodia number ids: 40301, 40320-40326, 40340, 40341, 40400-40412.
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
@@ -245,5 +258,40 @@ mod tests {
             state.last_judge = Some(judge);
             assert_eq!(melodia_number(40301, &state), Some(id));
         }
+    }
+
+    #[test]
+    fn melodia_draws_a_ez_ez_and_nm_in_their_base_colour_over_the_whole_bar() {
+        // 12 nodes: the beatoraja layout of one gauge type is 6 logical slots, the odd one is the
+        // image below the border and the even one the image above it.
+        let node = |rule: usize, gauge_type: i32, part: i32| {
+            let border = melodia_gauge_bar_border(rule, gauge_type, 0.0, 100.0);
+            skin_gauge_sprite_node_index(
+                skin_gauge_node_base(gauge_type),
+                part,
+                50,
+                0,
+                border,
+                part as f32 * 100.0 / 50.0,
+                36,
+                0,
+            ) % 2
+        };
+        for gauge_type in 0..=2 {
+            for part in 1..=50 {
+                assert_eq!(node(4, gauge_type, part), 1, "melodia type {gauge_type} part {part}");
+                // The other rules keep the border 0 of this test: the image above it.
+                assert_eq!(node(0, gauge_type, part), 0);
+            }
+        }
+        // HARD, EX-HARD and HAZARD are not changed by the rule.
+        for gauge_type in 3..=5 {
+            assert_eq!(
+                melodia_gauge_bar_border(4, gauge_type, 0.0, 100.0),
+                melodia_gauge_bar_border(0, gauge_type, 0.0, 100.0)
+            );
+        }
+        // A rule with a real clear line keeps it.
+        assert_eq!(melodia_gauge_bar_border(0, 2, 80.0, 100.0), 80.0);
     }
 }

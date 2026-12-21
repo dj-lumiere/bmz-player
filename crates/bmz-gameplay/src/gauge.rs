@@ -526,6 +526,19 @@ impl GaugeState {
     fn auto_shift_if_needed(&mut self) {
         match self.auto_shift_mode {
             GaugeAutoShiftMode::Off | GaugeAutoShiftMode::Continue => {}
+            GaugeAutoShiftMode::HardToGroove if self.current().definition.melodia => {
+                // Melodia: a gauge that ended the play hands it to the next lower gauge, down to
+                // the bottom shiftable gauge. A-EZ is the last one and plays on at 0%.
+                let bottom = auto_shift_result_rank(self.bottom_shiftable_gauge);
+                while self.current().value <= self.current().definition.min
+                    && auto_shift_result_rank(self.selected) > bottom
+                    && !is_course_gauge(self.selected)
+                {
+                    self.selected = auto_shift_gauge_for_rank(
+                        auto_shift_result_rank(self.selected) - 1,
+                    );
+                }
+            }
             GaugeAutoShiftMode::HardToGroove => {
                 if self.current().value <= self.current().definition.min
                     && gauge_closes_play_on_zero(self.selected)

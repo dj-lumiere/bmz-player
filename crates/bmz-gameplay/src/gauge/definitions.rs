@@ -53,6 +53,10 @@ pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
             // HAZARD fails on the first BAD or MISS.
             GaugeType::Hazard => (100.0, 100.0),
         };
+        // Melodia has no LIGHT ASSIST EASY: an A-EZ clear is ASSIST EASY.
+        if definition.gauge_type == GaugeType::AssistEasy {
+            definition.clear_type = Some(ClearType::AssistEasy);
+        }
         definition.modifier = GaugeModifier::Melodia;
         definition.min = 0.0;
         definition.max = 100.0;

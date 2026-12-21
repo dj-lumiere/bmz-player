@@ -370,7 +370,10 @@ pub(super) fn upsert_score_best(
 ) -> Result<()> {
     let judges = &record.score.judges;
     let ghost = encode_beatoraja_ghost(&record.score.ghost)?;
-    let clear_increment = u32::from(is_counted_clear(record.clear_type));
+    // A rescored row re-judges an old play, so it adds no play or clear count.
+    let counts_play = record.source_kind != ScoreSourceKind::Rescored;
+    let play_increment = u32::from(counts_play);
+    let clear_increment = u32::from(counts_play && is_counted_clear(record.clear_type));
     let bp = score_record_best_bp(record);
     let cb = score_record_best_cb(record);
     let rule_mode = record_rule_mode(record);
@@ -440,7 +443,7 @@ pub(super) fn upsert_score_best(
             ghost,
             record.device_type.as_str(),
             history_id,
-            1_u32,
+            play_increment,
             clear_increment,
         ],
     )?;
@@ -451,7 +454,7 @@ pub(super) fn upsert_score_best(
     let chart_sha256 = hash_to_hex(&record.chart_sha256);
     conn.execute(
         "UPDATE score_best
-         SET play_count = play_count + 1,
+         SET play_count = play_count + ?6,
              clear_count = clear_count + ?2
          WHERE chart_sha256 = ?1 AND ln_policy = ?3 AND double_option = ?4
            AND rule_mode = ?5",
@@ -461,6 +464,7 @@ pub(super) fn upsert_score_best(
             record.ln_policy.as_str(),
             record.double_option.as_str(),
             rule_mode.as_str(),
+            play_increment,
         ],
     )?;
 

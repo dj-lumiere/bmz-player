@@ -175,7 +175,10 @@ impl ScoreDatabase {
         }
         if mode != ScoreInsertMode::HistoryOnly {
             upsert_score_best(tx, record, history_id)?;
-            update_player_stats(tx, record)?;
+            // Rescored rows are not new plays, so player stats stay as they were.
+            if record.source_kind != ScoreSourceKind::Rescored {
+                update_player_stats(tx, record)?;
+            }
         }
         Ok(history_id)
     }

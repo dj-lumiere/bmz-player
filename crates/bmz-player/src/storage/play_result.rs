@@ -142,6 +142,19 @@ pub fn store_play_result(
     )
 }
 
+/// The gauge a saved replay names. A Melodia play starts on HAZARD and shifts down by itself,
+/// so the replay records that start instead of the gauge the play ended on.
+fn replay_gauge_type(
+    rule_mode: bmz_gameplay::rule::RuleMode,
+    final_gauge: bmz_core::clear::GaugeType,
+) -> bmz_core::clear::GaugeType {
+    if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        bmz_core::clear::GaugeType::Hazard
+    } else {
+        final_gauge
+    }
+}
+
 /// `store_play_result` for a history row of another source (a rescored replay).
 pub fn store_play_result_as(
     score_db: &mut ScoreDatabase,
@@ -189,7 +202,7 @@ pub fn store_play_result_as(
         .with_s_random_schemes(request.s_random_scheme, request.s_random_scheme_2p)
         .with_playback_metadata(
             request.applied_double_option,
-            result.gauge_type,
+            replay_gauge_type(rule_mode, result.gauge_type),
             request.h_random_threshold_ms,
         )
         .with_freq_semitones(freq_semitones);

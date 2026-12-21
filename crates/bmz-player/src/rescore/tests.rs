@@ -223,6 +223,39 @@ fn the_best_only_moves_up() {
 }
 
 #[test]
+fn a_rescore_does_not_raise_any_play_count() {
+    let mut fixture = Fixture::new(CHART);
+    let first = fixture.replay("first", &[Some(0), Some(50), None, None]);
+    let second = fixture.replay("second", &[Some(0), Some(0), Some(0), Some(0)]);
+    fixture.add_slot(&first);
+    fixture.add_slot(&ReplaySlotRecord { slot: 3, ..second });
+    let summary = fixture.rescore();
+    assert_eq!(summary.rescored, 2, "{summary:?}");
+    let conn = fixture.score_db.conn();
+    let (plays, clears): (i64, i64) = conn
+        .query_row(
+            "SELECT COALESCE(SUM(play_count), 0), COALESCE(SUM(clear_count), 0) FROM score_best",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((plays, clears), (0, 0));
+    let (stat_plays, stat_clears, playtime): (i64, i64, i64) = conn
+        .query_row(
+            "SELECT COALESCE(SUM(play_count), 0), COALESCE(SUM(clear_count), 0),
+                    COALESCE(SUM(playtime_seconds), 0) FROM player_stats",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!((stat_plays, stat_clears, playtime), (0, 0, 0));
+    assert_eq!(fixture.score_db.daily_player_stats_between(0, i64::MAX).unwrap().play_count, 0);
+    // The best and the lamp still moved.
+    let best = fixture.score_db.best_scores_for_charts(&[fixture.melodia_key()]).unwrap().remove(0);
+    assert_eq!(best.ex_score, 1200);
+}
+
+#[test]
 fn replays_that_cannot_be_rescored_are_skipped_with_a_reason() {
     let mut fixture = Fixture::new(CHART);
     // A chart the library does not know.

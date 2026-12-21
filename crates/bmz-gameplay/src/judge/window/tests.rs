@@ -528,3 +528,44 @@ fn legacy_rank_without_customization_uses_the_rank_table() {
         assert_eq!(window.note.empty_poor_fast_us, 1_000_000);
     }
 }
+
+#[test]
+fn melodia_rank_moves_only_the_cool_window() {
+    use bmz_chart::model::{JudgeRankKind, JudgeRankSpec};
+    let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    // VERY HARD 15, HARD 22.5, NORMAL 30, EASY 37.5, VERY EASY 45 ms.
+    for (percent, cool) in
+        [(33, 14_925), (67, 22_575), (100, 30_000), (133, 37_425), (167, 45_075)]
+    {
+        let ranked = judge_windows_for_rule_mode_and_keymode(
+            base,
+            percent,
+            RuleMode::Melodia,
+            KeyMode::K7,
+        );
+        for window in [ranked.note, ranked.scratch] {
+            assert_eq!(window.pgreat_us, cool, "percent {percent}");
+            assert_eq!(window.great_us, 80_000);
+            assert_eq!(window.good_us, 130_000);
+            assert_eq!(window.bad_slow_us, 180_000);
+        }
+        assert_eq!(ranked.long_note_end, base.long_note_end);
+    }
+    let rank = |value| {
+        judge_rank_spec_to_percent_optional_for_keymode_and_rule_mode(
+            Some(JudgeRankSpec { value, kind: JudgeRankKind::BmsRank }),
+            KeyMode::K7,
+            RuleMode::Melodia,
+        )
+    };
+    assert_eq!([rank(0), rank(1), rank(2), rank(3), rank(4)], [33, 67, 100, 133, 167]);
+    let defex = Some(JudgeRankSpec { value: 120, kind: JudgeRankKind::DefExRank });
+    assert_eq!(
+        judge_rank_spec_to_percent_optional_for_keymode_and_rule_mode(
+            defex,
+            KeyMode::K7,
+            RuleMode::Melodia
+        ),
+        120
+    );
+}

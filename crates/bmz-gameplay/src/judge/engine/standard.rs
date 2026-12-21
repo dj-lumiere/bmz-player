@@ -9,6 +9,7 @@ pub enum StandardRule {
     Beatoraja,
     Lr2Oraja,
     Dx,
+    Melodia,
 }
 
 impl StandardRule {
@@ -17,6 +18,7 @@ impl StandardRule {
             Self::Beatoraja => RuleMode::Beatoraja,
             Self::Lr2Oraja => RuleMode::Lr2Oraja,
             Self::Dx => RuleMode::Dx,
+            Self::Melodia => RuleMode::Melodia,
         }
     }
 
@@ -89,7 +91,9 @@ impl StandardJudge {
         let start = notes.partition_point(|note| note.time.0 < earliest);
         for note in &notes[start..] {
             let delta = input_time.0 - note.time.0;
-            if delta <= -scan_fast {
+            // Melodia's BAD edge is inclusive on the early side too.
+            let fast_limit = if self.rule == StandardRule::Melodia { scan_fast + 1 } else { scan_fast };
+            if delta <= -fast_limit {
                 break;
             }
             if !is_press_reference_note(note) {

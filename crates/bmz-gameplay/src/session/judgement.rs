@@ -363,6 +363,11 @@ pub(super) fn apply_mine_hit(
     damage: f64,
     at: Option<GaugeDeathPoint>,
 ) {
+    if rule_mode == RuleMode::Melodia {
+        // Melodia ignores the chart's damage: a mine costs what a BAD costs.
+        gauge.apply_melodia_mine_at(at);
+        return;
+    }
     gauge.apply_mine_at(damage, at);
     if rule_mode == RuleMode::Lr2
         && let Some(score) = score

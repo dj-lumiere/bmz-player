@@ -28,6 +28,7 @@ pub fn gauge_definitions_for_rule_mode_and_keymode(
         RuleMode::Lr2Oraja if property == GaugeProperty::Lr2 => lr2oraja_gauge_definitions(),
         RuleMode::Lr2Oraja => gauge_definitions_for(property),
         RuleMode::Lr2 => legacy_gauge_definitions(),
+        RuleMode::Melodia => melodia_gauge_definitions(),
         RuleMode::Dx => {
             if key_mode == KeyMode::K9 {
                 dx_pop_gauge_definition_table().to_vec()
@@ -36,6 +37,32 @@ pub fn gauge_definitions_for_rule_mode_and_keymode(
             }
         }
     }
+}
+
+/// Melodia gauges: all survival, start at 100% and fail at 0%. BAD and MISS damage follows
+/// the gauge type and a gain is COOL a, GREAT 2a/3, GOOD a/3. EMPTY never moves the gauge.
+pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
+    let mut definitions = gauge_definition_table(GaugeProperty::SevenKeys).to_vec();
+    for definition in &mut definitions {
+        let (bad, miss) = match definition.gauge_type {
+            GaugeType::AssistEasy => (0.75, 1.25),
+            GaugeType::Easy => (1.5, 2.5),
+            GaugeType::Normal | GaugeType::Class => (3.0, 5.0),
+            GaugeType::Hard | GaugeType::ExClass => (5.0, 9.0),
+            GaugeType::ExHard | GaugeType::ExHardClass => (10.0, 18.0),
+            // HAZARD fails on the first BAD or MISS.
+            GaugeType::Hazard => (100.0, 100.0),
+        };
+        definition.modifier = GaugeModifier::Melodia;
+        definition.min = 0.0;
+        definition.max = 100.0;
+        definition.init = 100.0;
+        definition.border = 0.0;
+        definition.death = 0.0;
+        definition.values = [1.0, 2.0 / 3.0, 1.0 / 3.0, -bad, -miss, 0.0];
+        definition.guts = &[];
+    }
+    definitions
 }
 
 pub(super) fn lr2oraja_gauge_definitions() -> Vec<GaugeDefinition> {

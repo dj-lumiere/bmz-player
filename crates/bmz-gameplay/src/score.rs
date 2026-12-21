@@ -126,6 +126,8 @@ pub struct ScoreState {
     /// beatoraja 互換 ghost。各スコア対象ノーツの判定 bucket を 1 byte で保持する。
     pub ghost: Vec<u8>,
     pub empty_poor_breaks_combo: bool,
+    /// Melodia: a GOOD keeps the combo and the lamp counts BAD / MISS as a break.
+    pub melodia: bool,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.
     pub lane_scores: Option<Box<[LaneScore; LANE_COUNT]>>,
 }
@@ -141,6 +143,7 @@ impl ScoreState {
     pub fn for_rule_mode(key_mode: KeyMode, rule_mode: RuleMode) -> Self {
         Self {
             empty_poor_breaks_combo: empty_poor_breaks_combo_for_rule_mode(key_mode, rule_mode),
+            melodia: rule_mode == RuleMode::Melodia,
             lane_scores: Some(Box::new([LaneScore::default(); LANE_COUNT])),
             ..Default::default()
         }
@@ -174,6 +177,7 @@ impl ScoreState {
         self.increment_judge(event.judge, side);
 
         match event.judge {
+            Judge::Good if self.melodia => {}
             Judge::PGreat | Judge::Great | Judge::Good => {
                 self.combo += 1;
                 self.max_combo = self.max_combo.max(self.combo);
@@ -258,7 +262,7 @@ pub fn empty_poor_breaks_combo_for_rule_mode(key_mode: KeyMode, rule_mode: RuleM
     match rule_mode {
         RuleMode::Beatoraja => matches!(key_mode, KeyMode::K5 | KeyMode::K10 | KeyMode::K9),
         RuleMode::Dx => key_mode == KeyMode::K9,
-        RuleMode::Lr2Oraja | RuleMode::Lr2 => false,
+        RuleMode::Lr2Oraja | RuleMode::Lr2 | RuleMode::Melodia => false,
     }
 }
 
@@ -278,7 +282,8 @@ pub fn compute_clear_type(failed_state: bool, score: &ScoreState, gauge: &GaugeS
         return ClearType::Failed;
     }
 
-    if score.past_notes == score.combo {
+    // Melodia: a GOOD does not add to the combo, so no BAD / MISS decides the lamps.
+    if if score.melodia { score.cb() == 0 } else { score.past_notes == score.combo } {
         return full_combo_clear_type(score);
     }
 
@@ -432,5 +437,47 @@ mod tests {
         assert!(!empty_poor_breaks_combo_for_rule_mode(KeyMode::K5, RuleMode::Lr2Oraja));
         assert!(empty_poor_breaks_combo_for_rule_mode(KeyMode::K9, RuleMode::Dx));
         assert!(!empty_poor_breaks_combo_for_rule_mode(KeyMode::K7, RuleMode::Dx));
+    }
+
+    #[test]
+    fn melodia_combo_adds_on_cool_and_great_keeps_on_good_and_empty_breaks_on_bad() {
+        let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
+        score.apply(&event(Judge::Great, TimingSide::Slow, Some(NoteId(2))));
+        score.apply(&event(Judge::Good, TimingSide::Slow, Some(NoteId(3))));
+        score.apply(&event(Judge::EmptyPoor, TimingSide::Slow, None));
+        assert_eq!(score.combo, 2);
+        score.apply(&event(Judge::Bad, TimingSide::Slow, Some(NoteId(4))));
+        assert_eq!(score.combo, 0);
+        assert_eq!(score.max_combo, 2);
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(5))));
+        score.apply(&event(Judge::Poor, TimingSide::Slow, Some(NoteId(6))));
+        assert_eq!(score.combo, 0);
+    }
+
+    #[test]
+    fn melodia_lamps_follow_the_worst_judgement() {
+        let play = |judges: &[Judge]| {
+            let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+            for (i, judge) in judges.iter().enumerate() {
+                score.apply(&event(*judge, TimingSide::Slow, Some(NoteId(i as u32))));
+            }
+            score.apply(&event(Judge::EmptyPoor, TimingSide::Slow, None));
+            let gauge = GaugeState::new_with_property_and_rule_mode(
+                bmz_core::clear::GaugeType::Normal,
+                260.0,
+                judges.len() as u32,
+                crate::gauge::GaugeProperty::SevenKeys,
+                RuleMode::Melodia,
+            );
+            compute_clear_type_for_rule(RuleMode::Melodia, judges.len() as u32, false, &score, &gauge)
+        };
+        use Judge::*;
+        assert_eq!(play(&[PGreat, PGreat]), ClearType::Max);
+        assert_eq!(play(&[PGreat, Great]), ClearType::Perfect);
+        assert_eq!(play(&[PGreat, Good]), ClearType::FullCombo);
+        assert_eq!(play(&[PGreat, Bad]), ClearType::Normal);
+        assert_eq!(play(&[PGreat, Poor]), ClearType::Normal);
     }
 }

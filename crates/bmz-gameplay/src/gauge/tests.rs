@@ -1067,3 +1067,122 @@ fn legacy_potion_recovery_survives_the_next_judgement() {
     assert!((hp - 30.4).abs() < 1e-6, "{hp}");
     assert_eq!(gauge.current().value, hp as f32);
 }
+
+fn melodia_gauge(selected: GaugeType, total_notes: u32) -> GaugeState {
+    GaugeState::new_with_property_and_rule_mode(
+        selected,
+        gauge_total_for_chart_and_rule_mode(None, total_notes, RuleMode::Melodia),
+        total_notes,
+        GaugeProperty::SevenKeys,
+        RuleMode::Melodia,
+    )
+}
+
+fn melodia_value(state: &GaugeState, kind: GaugeType) -> f32 {
+    state.gauge(kind).unwrap().value
+}
+
+#[test]
+fn melodia_total_follows_the_iidx_formula() {
+    assert_eq!(gauge_total_for_chart_and_rule_mode(None, 100, RuleMode::Melodia), 260.0);
+    assert_eq!(gauge_total_for_chart_and_rule_mode(Some(300.0), 100, RuleMode::Melodia), 300.0);
+    let dense = gauge_total_for_chart_and_rule_mode(None, 2000, RuleMode::Melodia);
+    assert!((dense - 7.605 * 2000.0 / (0.01 * 2000.0 + 6.5)).abs() < 1e-9);
+}
+
+#[test]
+fn melodia_gauges_start_full_and_take_the_damage_table() {
+    let cases = [
+        (GaugeType::AssistEasy, 0.75, 1.25),
+        (GaugeType::Easy, 1.5, 2.5),
+        (GaugeType::Normal, 3.0, 5.0),
+        (GaugeType::Hard, 5.0, 9.0),
+        (GaugeType::ExHard, 10.0, 18.0),
+    ];
+    for (kind, bad, miss) in cases {
+        let mut state = melodia_gauge(kind, 1000);
+        assert_eq!(melodia_value(&state, kind), 100.0);
+        state.apply_judge(Judge::Bad, 1.0);
+        assert!((melodia_value(&state, kind) - (100.0 - bad)).abs() < 1e-4, "{kind:?} bad");
+        state.apply_judge(Judge::Poor, 1.0);
+        assert!((melodia_value(&state, kind) - (100.0 - bad - miss)).abs() < 1e-4, "{kind:?} miss");
+    }
+}
+
+#[test]
+fn melodia_hazard_fails_on_bad_or_miss() {
+    for judge in [Judge::Bad, Judge::Poor] {
+        let mut state = melodia_gauge(GaugeType::Hazard, 1000);
+        state.apply_judge(judge, 1.0);
+        assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
+        assert!(!state.gauge(GaugeType::Hazard).unwrap().is_qualified());
+    }
+}
+
+#[test]
+fn melodia_recovery_is_a_per_note_capped_at_one_percent() {
+    // 100 notes under TOTAL 260 would give 2.6 percent a note, capped at 1.
+    let mut state = melodia_gauge(GaugeType::Normal, 100);
+    state.apply_judge(Judge::Poor, 1.0);
+    let after_miss = melodia_value(&state, GaugeType::Normal);
+    state.apply_judge(Judge::PGreat, 1.0);
+    assert!((melodia_value(&state, GaugeType::Normal) - after_miss - 1.0).abs() < 1e-4);
+    state.apply_judge(Judge::Great, 1.0);
+    state.apply_judge(Judge::Good, 1.0);
+    assert!((melodia_value(&state, GaugeType::Normal) - (after_miss + 1.0 + 2.0 / 3.0 + 1.0 / 3.0)).abs() < 1e-4);
+
+    // 3000 notes: TOTAL / notes is below 1, so a is TOTAL / notes.
+    let total = gauge_total_for_chart_and_rule_mode(None, 3000, RuleMode::Melodia);
+    let a = (total / 3000.0) as f32;
+    assert!(a < 1.0);
+    let mut state = melodia_gauge(GaugeType::Normal, 3000);
+    state.apply_judge(Judge::Poor, 1.0);
+    let before = melodia_value(&state, GaugeType::Normal);
+    state.apply_judge(Judge::PGreat, 1.0);
+    assert!((melodia_value(&state, GaugeType::Normal) - before - a).abs() < 1e-4);
+}
+
+#[test]
+fn melodia_empty_never_changes_the_gauge() {
+    let mut state = melodia_gauge(GaugeType::ExHard, 500);
+    state.apply_judge(Judge::EmptyPoor, 1.0);
+    assert_eq!(melodia_value(&state, GaugeType::ExHard), 100.0);
+}
+
+#[test]
+fn melodia_zero_closes_play_except_assist_easy() {
+    let mut state = melodia_gauge(GaugeType::Normal, 500);
+    assert!(!state.current_closes_play_on_zero());
+    for _ in 0..20 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(melodia_value(&state, GaugeType::Normal), 0.0);
+    assert!(state.current_closes_play_on_zero());
+
+    let mut assist = melodia_gauge(GaugeType::AssistEasy, 500);
+    for _ in 0..200 {
+        assist.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(melodia_value(&assist, GaugeType::AssistEasy), 0.0);
+    assert!(!assist.current_closes_play_on_zero());
+}
+
+#[test]
+fn melodia_mine_costs_the_bad_damage_and_hazard_loses_ten() {
+    let mut state = melodia_gauge(GaugeType::Normal, 500);
+    state.apply_melodia_mine_at(None);
+    assert!((melodia_value(&state, GaugeType::Normal) - 97.0).abs() < 1e-4);
+    assert!((melodia_value(&state, GaugeType::ExHard) - 90.0).abs() < 1e-4);
+    assert!((melodia_value(&state, GaugeType::Hazard) - 90.0).abs() < 1e-4);
+    assert!((melodia_value(&state, GaugeType::AssistEasy) - 99.25).abs() < 1e-4);
+}
+
+#[test]
+fn melodia_hcn_ticks_do_not_move_the_gauge_yet() {
+    let mut state = melodia_gauge(GaugeType::Normal, 500);
+    state.apply_judge(Judge::Poor, 1.0);
+    let before = melodia_value(&state, GaugeType::Normal);
+    state.apply_hcn_hold();
+    state.apply_hcn_drain();
+    assert_eq!(melodia_value(&state, GaugeType::Normal), before);
+}

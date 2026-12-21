@@ -64,6 +64,8 @@ pub enum GaugeModifier {
     ModifyDamage,
     Iidx,
     Pop,
+    /// Melodia: a gain is `min(TOTAL / notes, 1.0)` percent times its weight.
+    Melodia,
 }
 
 #[repr(u8)]
@@ -102,6 +104,8 @@ pub struct GaugeRuntimeDefinition {
     pub death: f32,
     pub values: [f32; 6],
     pub guts: &'static [(f32, f32)],
+    /// Melodia survival gauge: zero ends the play (except A-EZ) and HCN ticks do not move it.
+    pub melodia: bool,
     /// LR2 only: OpenLR2's double-precision gauge arithmetic.
     pub legacy: Option<LegacyGaugeRule>,
 }
@@ -380,7 +384,9 @@ impl GaugeState {
     pub fn current_closes_play_on_zero(&self) -> bool {
         self.current().value <= self.current().definition.min
             && self.auto_shift_mode == GaugeAutoShiftMode::Off
-            && gauge_closes_play_on_zero(self.current().definition.gauge_type)
+            && ((self.current().definition.melodia
+                && self.current().definition.gauge_type != GaugeType::AssistEasy)
+                || gauge_closes_play_on_zero(self.current().definition.gauge_type))
     }
 
     pub fn result_gauge(&self) -> &SingleGaugeState {
@@ -429,6 +435,18 @@ impl GaugeState {
         self.update_gauges(at, |gauge| gauge.apply_mine(damage));
     }
 
+    /// A Melodia mine: damage equal to the gauge's own BAD, or 10% on HAZARD.
+    pub(crate) fn apply_melodia_mine_at(&mut self, at: Option<GaugeDeathPoint>) {
+        self.update_gauges(at, |gauge| {
+            let damage = if gauge.definition.gauge_type == GaugeType::Hazard {
+                10.0
+            } else {
+                -f64::from(gauge.definition.values[GaugeJudgeIndex::Bd as usize])
+            };
+            gauge.apply_mine(damage);
+        });
+    }
+
     /// Direct recovery affects every living gauge; it cannot revive a failed gauge.
     pub fn apply_potion(&mut self, recovery: f64) {
         for gauge in &mut self.gauges {
@@ -439,6 +457,10 @@ impl GaugeState {
     /// HCN 押下中のゲージ増加 1 tick。beatoraja `JudgeManager` は
     /// `mpassingcount` が +200ms を超えるたびに GREAT を rate 0.5 で適用する。
     pub fn apply_hcn_hold(&mut self) {
+        // TODO(melodia phase 2): HCN ticks and the time-based body drain.
+        if self.gauges.first().is_some_and(|gauge| gauge.definition.melodia) {
+            return;
+        }
         self.apply_judge(Judge::Great, 0.5);
     }
 
@@ -449,6 +471,9 @@ impl GaugeState {
     }
 
     pub(crate) fn apply_hcn_drain_at(&mut self, at: Option<GaugeDeathPoint>) {
+        if self.gauges.first().is_some_and(|gauge| gauge.definition.melodia) {
+            return;
+        }
         self.apply_judge_at(Judge::Bad, 0.5, at);
     }
 

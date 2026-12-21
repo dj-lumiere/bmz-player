@@ -8,10 +8,12 @@ pub enum RuleMode {
     Lr2Oraja,
     Dx,
     Lr2,
+    /// Melodia: its own windows, all-survival gauges and combo rule.
+    Melodia,
 }
 
 impl RuleMode {
-    pub const ALL: [Self; 3] = [Self::Beatoraja, Self::Lr2Oraja, Self::Dx];
+    pub const ALL: [Self; 4] = [Self::Beatoraja, Self::Lr2Oraja, Self::Dx, Self::Melodia];
 
     pub const fn display_name(self) -> &'static str {
         match self {
@@ -19,6 +21,7 @@ impl RuleMode {
             Self::Lr2Oraja => "LR2oraja",
             Self::Dx => "DX",
             Self::Lr2 => "LR2",
+            Self::Melodia => "Melodia",
         }
     }
 
@@ -28,6 +31,7 @@ impl RuleMode {
             Self::Lr2Oraja => "Lr2Oraja",
             Self::Dx => "Dx",
             Self::Lr2 => "Lr2",
+            Self::Melodia => "Melodia",
         }
     }
 
@@ -37,6 +41,7 @@ impl RuleMode {
             "Lr2Oraja" => Some(Self::Lr2Oraja),
             "Dx" => Some(Self::Dx),
             "Lr2" => Some(Self::Lr2),
+            "Melodia" => Some(Self::Melodia),
             _ => None,
         }
     }

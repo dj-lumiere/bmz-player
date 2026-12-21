@@ -558,6 +558,7 @@ mod tests {
                     death: 0.0,
                     values: [0.0; 6],
                     guts: &[],
+                    melodia: false,
                     legacy: None,
                 },
                 value,

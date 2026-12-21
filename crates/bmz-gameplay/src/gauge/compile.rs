@@ -40,6 +40,7 @@ pub(super) fn compile_gauge_definition_for_rule(
         death: base.death,
         values,
         guts: base.guts,
+        melodia: rule_mode == RuleMode::Melodia,
         legacy: (rule_mode == RuleMode::Lr2)
             .then(|| legacy_gauge_rule(base.gauge_type, total, total_notes))
             .flatten(),
@@ -146,6 +147,13 @@ pub(super) fn apply_modifier(
         GaugeModifier::Iidx => {
             if value > 0.0 && total_notes > 0 {
                 value * iidx_total_value(total_notes) / total_notes as f32
+            } else {
+                value
+            }
+        }
+        GaugeModifier::Melodia => {
+            if value > 0.0 && total_notes > 0 {
+                value * (total as f32 / total_notes as f32).min(1.0)
             } else {
                 value
             }

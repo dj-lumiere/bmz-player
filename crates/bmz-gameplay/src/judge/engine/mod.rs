@@ -50,6 +50,7 @@ impl RuleJudge {
             RuleMode::Beatoraja => Self::Standard(StandardJudge::new(StandardRule::Beatoraja)),
             RuleMode::Lr2Oraja => Self::Standard(StandardJudge::new(StandardRule::Lr2Oraja)),
             RuleMode::Dx => Self::Standard(StandardJudge::new(StandardRule::Dx)),
+            RuleMode::Melodia => Self::Standard(StandardJudge::new(StandardRule::Melodia)),
             RuleMode::Lr2 => Self::Legacy(Box::new(LegacyJudge::new())),
         }
     }
@@ -125,6 +126,9 @@ impl JudgeEngine {
         algorithm: JudgeAlgorithm,
         key_mode: KeyMode,
     ) -> Self {
+        // Melodia always judges the earliest unjudged note in range.
+        let algorithm =
+            if rule_mode == RuleMode::Melodia { JudgeAlgorithm::Lowest } else { algorithm };
         Self {
             core: JudgeCore::new(
                 window_set,
@@ -478,6 +482,7 @@ impl JudgeEngine {
         let is_legacy = self.rule.is_legacy();
         let mut outcome = self.core.advance_hln_in(chart, now, lane_filter.filter(|_| is_legacy));
         let is_beatoraja = self.rule_mode() == RuleMode::Beatoraja;
+        let is_melodia = self.rule_mode() == RuleMode::Melodia;
 
         let lanes = lane_filter
             .as_ref()
@@ -580,6 +585,29 @@ impl JudgeEngine {
                         }
                     }
                     LongNoteMode::Cn | LongNoteMode::Hcn => {
+                        if is_melodia
+                            && judge_time >= active.end.end_time
+                        {
+                            // Held to the end: the end is a COOL at its own time.
+                            lane_state.active_long = None;
+                            self.core.judged_notes.insert(active.end.end_note_id, Judge::PGreat);
+                            outcome.events.push(JudgementEvent {
+                                note_id: Some(active.end.end_note_id),
+                                lane,
+                                judge: Judge::PGreat,
+                                side: TimingSide::Fast,
+                                delta: TimeUs(0),
+                                time: now,
+                                affects_score: true,
+                                advances_score: true,
+                            });
+                            outcome.keysounds.push(KeySoundEvent {
+                                note_id: active.end.end_note_id,
+                                time: now,
+                                trigger: KeySoundTrigger::NoteJudged,
+                            });
+                            continue;
+                        }
                         // beatoraja uses the normal note BAD-late boundary for
                         // an unreleased CN/HCN tail. The long-end window is only
                         // used when an actual Release input occurs.
@@ -867,6 +895,10 @@ impl JudgeEngine {
             }
         };
         let Some(candidate) = candidate else {
+            if self.rule_mode() == RuleMode::Melodia {
+                // A press with no unjudged note in range is an EMPTY. It counts but never moves the gauge.
+                return melodia_empty_press(input);
+            }
             return JudgeOutcome::default();
         };
         self.apply_press_candidate(chart, input, event_time, windows, candidate)

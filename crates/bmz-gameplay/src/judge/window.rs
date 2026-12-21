@@ -37,6 +37,7 @@ pub fn judge_rank_to_percent_for_rule_mode(rank: i32, rule_mode: RuleMode) -> i3
     match rule_mode {
         RuleMode::Lr2Oraja | RuleMode::Lr2 => lr2oraja_judge_rank_to_percent(rank),
         RuleMode::Beatoraja | RuleMode::Dx => judge_rank_to_percent(rank),
+        RuleMode::Melodia => melodia_rank_to_percent(rank),
     }
 }
 
@@ -46,6 +47,7 @@ pub fn judge_rank_to_percent_optional_for_rule_mode(rank: Option<i32>, rule_mode
             rank.map(lr2oraja_judge_rank_to_percent).unwrap_or(75)
         }
         RuleMode::Beatoraja | RuleMode::Dx => judge_rank_to_percent_optional(rank),
+        RuleMode::Melodia => rank.map(melodia_rank_to_percent).unwrap_or(100),
     }
 }
 
@@ -64,6 +66,7 @@ pub fn judge_rank_spec_to_percent_optional_for_keymode_and_rule_mode(
     match rule_mode {
         RuleMode::Lr2Oraja | RuleMode::Lr2 => lr2oraja_judge_rank_spec_to_percent(spec),
         RuleMode::Beatoraja | RuleMode::Dx => beatoraja_judge_rank_spec_to_percent(spec, key_mode),
+        RuleMode::Melodia => melodia_judge_rank_spec_to_percent(spec),
     }
 }
 
@@ -212,6 +215,7 @@ pub fn judge_window_for_rule_mode_and_keymode(
         RuleMode::Lr2Oraja => lr2oraja_judge_window_for_rank(base, percent),
         RuleMode::Lr2 => legacy_window(percent),
         RuleMode::Dx => base,
+        RuleMode::Melodia => melodia_ranked_window(base, percent),
     }
 }
 
@@ -243,12 +247,26 @@ impl JudgeWindowRates {
         if rule_mode == RuleMode::Lr2 {
             return self.apply(legacy_judge_windows(percent));
         }
+        if rule_mode == RuleMode::Melodia {
+            // The rank moves only the COOL width. The long note end windows stay fixed.
+            let press = self.apply(JudgeWindows {
+                note: melodia_ranked_window(base.note, percent),
+                scratch: melodia_ranked_window(base.scratch, percent),
+                ..base
+            });
+            return JudgeWindows {
+                long_note_end: base.long_note_end,
+                long_scratch_end: base.long_scratch_end,
+                ..press
+            };
+        }
         let ranked = |window| match rule_mode {
             RuleMode::Beatoraja => beatoraja_ranked_window(window, percent, key_mode),
             RuleMode::Lr2Oraja => lr2oraja_judge_window_for_rank(window, percent),
             // LR2 は上で `legacy_judge_windows` に分けている。
             RuleMode::Lr2 => window,
             RuleMode::Dx => window,
+            RuleMode::Melodia => window,
         };
         // The 5K BSS table has a raw GOOD narrower than GREAT. Nest the bands only after both rates.
         self.apply(JudgeWindows {
@@ -287,6 +305,7 @@ pub const fn note_judge_window_for_rule_mode(
         RuleMode::Beatoraja => beatoraja_note_judge_window_for_keymode(key_mode),
         RuleMode::Lr2Oraja => lr2oraja_note_judge_window(),
         RuleMode::Lr2 => legacy_window(75),
+        RuleMode::Melodia => melodia_note_judge_window(),
         // PMS 5K/9K はどちらも K9 として取り込まれる。beatoraja 5K (K5) は IIDX 判定。
         RuleMode::Dx => match key_mode {
             KeyMode::K9 => dx_pop_note_judge_window(),
@@ -303,6 +322,7 @@ pub const fn judge_windows_for_keymode_and_rule_mode(
         RuleMode::Beatoraja => beatoraja_judge_windows_for_keymode(key_mode),
         RuleMode::Lr2Oraja => lr2oraja_judge_windows(),
         RuleMode::Lr2 => legacy_judge_windows(75),
+        RuleMode::Melodia => melodia_judge_windows(),
         RuleMode::Dx => match key_mode {
             KeyMode::K9 => dx_pop_judge_windows(),
             _ => dx_judge_windows(),
@@ -833,7 +853,10 @@ pub fn judge_percent_at_time_for_keymode(
         // DX MODE uses JudgeProperty.IIDX with fixed windows; rank headers/events are ignored.
         return 100;
     }
-    if matches!(rule_mode, RuleMode::Beatoraja | RuleMode::Lr2Oraja | RuleMode::Lr2) {
+    if matches!(
+        rule_mode,
+        RuleMode::Beatoraja | RuleMode::Lr2Oraja | RuleMode::Lr2 | RuleMode::Melodia
+    ) {
         // Compatibility: beatoraja/LR2oraja keep #EXRANK/A0 out of the runtime rank path.
         // BMZ still imports those events, but does not apply them to compatible modes.
         return percent;
@@ -980,6 +1003,65 @@ fn apply_band_rates(window: JudgeWindow, rates: [u16; 3]) -> JudgeWindow {
         fast_bands: (fast != slow).then_some(fast),
         ..window
     }
+}
+
+/// Melodia note window: COOL 30, GREAT 80, GOOD 130, BAD 180 ms. A press outside it is an EMPTY.
+pub const fn melodia_note_judge_window() -> JudgeWindow {
+    JudgeWindow::symmetric(30_000, 80_000, 130_000, 180_000, 0, 0)
+}
+
+/// Melodia long note ends: held until 100 ms before the end is a COOL, an earlier release is a BAD.
+pub const fn melodia_judge_windows() -> JudgeWindows {
+    const UNBOUNDED_US: i64 = 1 << 40;
+    const END: JudgeWindow = JudgeWindow {
+        pgreat_us: UNBOUNDED_US,
+        great_us: UNBOUNDED_US,
+        good_us: UNBOUNDED_US,
+        bad_fast_us: UNBOUNDED_US,
+        bad_slow_us: 180_000,
+        empty_poor_fast_us: 0,
+        empty_poor_slow_us: 0,
+        fast_bands: Some([100_000, 100_000, 100_000]),
+    };
+    JudgeWindows {
+        note: melodia_note_judge_window(),
+        scratch: melodia_note_judge_window(),
+        long_note_end: END,
+        long_scratch_end: END,
+        long_note_end_fast: None,
+        long_scratch_end_fast: None,
+        long_note_release_margin_us: 0,
+        long_scratch_release_margin_us: 0,
+    }
+}
+
+/// Rank percent of a BMS `#RANK`. 100 is NORMAL, the DEFEXRANK scale of Melodia.
+fn melodia_rank_to_percent(rank: i32) -> i32 {
+    match rank {
+        0 => 33,
+        1 => 67,
+        2 => 100,
+        3 => 133,
+        4 => 167,
+        _ => 100,
+    }
+}
+
+fn melodia_judge_rank_spec_to_percent(spec: Option<JudgeRankSpec>) -> i32 {
+    match spec {
+        None => 100,
+        Some(JudgeRankSpec { value, kind: JudgeRankKind::BmsRank }) => {
+            melodia_rank_to_percent(value)
+        }
+        Some(JudgeRankSpec { value, .. }) if value > 0 => value,
+        Some(_) => 100,
+    }
+}
+
+/// COOL = 7.5 ms + 22.5 ms x percent / 100, never wider than GREAT.
+fn melodia_ranked_window(base: JudgeWindow, percent: i32) -> JudgeWindow {
+    let cool = 7_500 + 22_500 * i64::from(percent.max(0)) / 100;
+    JudgeWindow { pgreat_us: cool.min(base.great_us), fast_bands: None, ..base }
 }
 
 #[cfg(test)]

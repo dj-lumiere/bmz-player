@@ -194,3 +194,20 @@ pub(super) fn empty_poor(
         ..Default::default()
     }
 }
+
+/// The EMPTY of a Melodia press that found no note in range.
+pub(super) fn melodia_empty_press(input: InputEvent) -> JudgeOutcome {
+    JudgeOutcome {
+        events: vec![JudgementEvent {
+            note_id: None,
+            lane: input.lane,
+            judge: Judge::EmptyPoor,
+            side: TimingSide::Fast,
+            delta: TimeUs(0),
+            time: input.time,
+            affects_score: true,
+            advances_score: false,
+        }],
+        ..Default::default()
+    }
+}

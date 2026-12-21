@@ -248,6 +248,8 @@ mod legacy_cap;
 mod legacy_ln;
 #[path = "tests/legacy_mine.rs"]
 mod legacy_mine;
+#[path = "tests/melodia.rs"]
+mod melodia;
 #[path = "tests/mine.rs"]
 mod mine;
 #[path = "tests/miss_keysound.rs"]

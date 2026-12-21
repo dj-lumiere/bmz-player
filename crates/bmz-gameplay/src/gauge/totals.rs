@@ -44,6 +44,10 @@ pub fn gauge_total_for_chart_and_rule_mode(
     metadata_total.filter(|total| *total > 0.0).unwrap_or_else(|| match rule_mode {
         RuleMode::Beatoraja | RuleMode::Dx => default_gauge_total(total_notes),
         RuleMode::Lr2Oraja | RuleMode::Lr2 => lr2oraja_default_gauge_total(total_notes),
+        RuleMode::Melodia => {
+            let notes = total_notes as f64;
+            (7.605 * notes / (0.01 * notes + 6.5)).max(260.0)
+        }
     })
 }
 

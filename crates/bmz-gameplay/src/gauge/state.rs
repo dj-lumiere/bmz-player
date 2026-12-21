@@ -143,6 +143,45 @@ impl SingleGaugeState {
         self.value = if !rule.floor_two && hp < 2.0 { self.definition.min } else { hp as f32 };
     }
 
+    /// A Melodia HCN body over `duration_us`. Held, it recovers 0.5 a per second. Released, it drains
+    /// twice the BAD damage per second, and HAZARD does not drain (it failed at the release).
+    /// Returns the microseconds into the span at which the gauge reached 0.
+    pub(super) fn apply_melodia_body(&mut self, increase: bool, duration_us: i64) -> Option<i64> {
+        let seconds = duration_us as f64 / 1_000_000.0;
+        if increase {
+            let gain = f64::from(self.definition.values[GaugeJudgeIndex::Pg as usize])
+                * super::HCN_HOLD_RECOVERY_PER_SECOND
+                * seconds;
+            if gain > 0.0 && self.value > 0.0 && self.value < self.definition.max {
+                self.value = (f64::from(self.value) + gain).min(f64::from(self.definition.max)) as f32;
+            }
+            return None;
+        }
+        if self.definition.gauge_type == GaugeType::Hazard || self.value <= 0.0 {
+            return None;
+        }
+        let per_second = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize])
+            * super::HCN_RELEASE_DRAIN_PER_SECOND;
+        if per_second <= 0.0 {
+            return None;
+        }
+        let after = f64::from(self.value) - per_second * seconds;
+        if after <= 0.0 {
+            let at = (f64::from(self.value) / per_second * 1_000_000.0) as i64;
+            self.value = self.definition.min;
+            return Some(at.clamp(0, duration_us));
+        }
+        self.value = after as f32;
+        None
+    }
+
+    /// HAZARD only: a break fails it at once.
+    pub(super) fn fail_hazard(&mut self) {
+        if self.definition.gauge_type == GaugeType::Hazard && self.value > 0.0 {
+            self.value = self.definition.min;
+        }
+    }
+
     /// Mine 用の直接減算（beatoraja は `Gauge.addValue(-damage)` 相当）。
     /// 通常の `apply` と違って guts 補正を入れず、min..=max にだけクランプする。
     pub fn apply_mine(&mut self, damage: f64) {

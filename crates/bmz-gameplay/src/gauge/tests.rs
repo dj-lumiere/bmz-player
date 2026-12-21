@@ -1178,11 +1178,86 @@ fn melodia_mine_costs_the_bad_damage_and_hazard_loses_ten() {
 }
 
 #[test]
-fn melodia_hcn_ticks_do_not_move_the_gauge_yet() {
+fn the_old_hcn_ticks_do_not_move_a_melodia_gauge() {
     let mut state = melodia_gauge(GaugeType::Normal, 500);
     state.apply_judge(Judge::Poor, 1.0);
     let before = melodia_value(&state, GaugeType::Normal);
     state.apply_hcn_hold();
     state.apply_hcn_drain();
     assert_eq!(melodia_value(&state, GaugeType::Normal), before);
+}
+
+#[test]
+fn melodia_hcn_body_drains_twice_the_bad_damage_per_second_and_recovers_half_a() {
+    // BAD damage per gauge: A-EZ 0.75, EZ 1.5, NM 3, HD 5, EXH 10. The drain is twice that a second.
+    for (kind, per_second) in [
+        (GaugeType::AssistEasy, 1.5),
+        (GaugeType::Easy, 3.0),
+        (GaugeType::Normal, 6.0),
+        (GaugeType::Hard, 10.0),
+        (GaugeType::ExHard, 20.0),
+    ] {
+        let mut state = melodia_gauge(kind, 500);
+        assert_eq!(state.apply_melodia_body_at(false, 500_000, None), None);
+        let expected = 100.0 - per_second / 2.0;
+        assert!((melodia_value(&state, kind) - expected as f32).abs() < 1e-3, "{kind:?}");
+    }
+    // 500 notes: a = 0.52 percent, so a held second gives 0.26.
+    let mut state = melodia_gauge(GaugeType::Normal, 500);
+    state.apply_judge(Judge::Poor, 1.0);
+    let before = melodia_value(&state, GaugeType::Normal);
+    state.apply_melodia_body_at(true, 1_000_000, None);
+    let a = (gauge_total_for_chart_and_rule_mode(None, 500, RuleMode::Melodia) / 500.0).min(1.0);
+    assert!((f64::from(melodia_value(&state, GaugeType::Normal) - before) - a * 0.5).abs() < 1e-4);
+}
+
+#[test]
+fn melodia_hcn_body_fails_at_the_exact_moment_it_reaches_zero() {
+    // NM drains 6 percent a second, so 100 percent lasts 16.666 s.
+    let mut state = melodia_gauge(GaugeType::Normal, 500);
+    let at = state.apply_melodia_body_at(false, 20_000_000, None).expect("reaches 0");
+    assert!((at - 16_666_666).abs() <= 1, "{at}");
+    assert_eq!(melodia_value(&state, GaugeType::Normal), 0.0);
+    assert!(state.current_closes_play_on_zero());
+    // A-EZ stays at 0 and does not close the play.
+    let mut assist = melodia_gauge(GaugeType::AssistEasy, 500);
+    assist.apply_melodia_body_at(false, 100_000_000, None);
+    assert_eq!(melodia_value(&assist, GaugeType::AssistEasy), 0.0);
+    assert!(!assist.current_closes_play_on_zero());
+}
+
+#[test]
+fn melodia_hazard_does_not_drain_but_fails_on_a_break() {
+    let mut state = melodia_gauge(GaugeType::Hazard, 500);
+    state.apply_melodia_body_at(false, 50_000_000, None);
+    assert_eq!(melodia_value(&state, GaugeType::Hazard), 100.0);
+    state.fail_melodia_hazard_at(None);
+    assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
+    // The other gauges are not touched by a HAZARD break.
+    let mut other = melodia_gauge(GaugeType::Normal, 500);
+    other.fail_melodia_hazard_at(None);
+    assert_eq!(melodia_value(&other, GaugeType::Normal), 100.0);
+}
+
+#[test]
+fn melodia_assist_easy_at_zero_stays_failed_and_the_play_goes_on() {
+    let mut state = melodia_gauge(GaugeType::AssistEasy, 500);
+    for _ in 0..200 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(melodia_value(&state, GaugeType::AssistEasy), 0.0);
+    // The play is not closed, but later COOLs do not lift the gauge.
+    assert!(!state.current_closes_play_on_zero());
+    for _ in 0..5 {
+        state.apply_judge(Judge::PGreat, 1.0);
+    }
+    assert_eq!(melodia_value(&state, GaugeType::AssistEasy), 0.0);
+    let mut score = crate::score::ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    score.past_notes = 205;
+    score.judges.slow_poor = 200;
+    score.judges.slow_pgreat = 5;
+    assert_eq!(
+        crate::score::compute_clear_type_for_rule(RuleMode::Melodia, 205, false, &score, &state),
+        bmz_core::clear::ClearType::Failed
+    );
 }

@@ -268,6 +268,19 @@ pub struct HoldGaugeEvent {
     pub lane: Lane,
     pub time: TimeUs,
     pub increase: bool,
+    /// Set by the Melodia HCN. The other rules leave it `None`.
+    pub melodia: Option<MelodiaHold>,
+}
+
+/// What a Melodia HCN does to the score and the gauge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MelodiaHold {
+    /// `duration_us` of body time that ended at the event time, held when `increase`.
+    Body { duration_us: i64 },
+    /// A 1/4 beat tick. It counts for the combo and the lamps only.
+    Tick { held: bool },
+    /// The key was let go more than 100 ms before the end. HAZARD fails.
+    EarlyRelease,
 }
 
 #[derive(Debug, Clone, Copy)]

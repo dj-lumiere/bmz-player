@@ -263,7 +263,7 @@ fn hcn_ticks(
         if let Some(next_at) = at.0.checked_add(INTERVAL_US).map(TimeUs).filter(|&t| t <= now) {
             next.push(Reverse((next_at, lane, held)));
         }
-        Some(HoldGaugeEvent { time: at, lane: Lane::ALL[lane], increase: held })
+        Some(HoldGaugeEvent { time: at, lane: Lane::ALL[lane], increase: held, melodia: None })
     })
 }
 

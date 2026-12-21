@@ -128,6 +128,9 @@ pub struct ScoreState {
     pub empty_poor_breaks_combo: bool,
     /// Melodia: a GOOD keeps the combo and the lamp counts BAD / MISS as a break.
     pub melodia: bool,
+    /// Melodia HCN ticks. They count only for the combo and the lamps.
+    pub tick_cool: u32,
+    pub tick_bad: u32,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.
     pub lane_scores: Option<Box<[LaneScore; LANE_COUNT]>>,
 }
@@ -201,7 +204,41 @@ impl ScoreState {
         self.judges.fast_empty_poor += 1;
     }
 
+    /// The score of a judged note in the Melodia rule: 300 / 150 / 41.
+    pub fn melodia_score(&self) -> u32 {
+        use crate::grade::{COOL_SCORE, GOOD_SCORE, GREAT_SCORE};
+        (self.judges.fast_pgreat + self.judges.slow_pgreat) * COOL_SCORE
+            + (self.judges.fast_great + self.judges.slow_great) * GREAT_SCORE
+            + (self.judges.fast_good + self.judges.slow_good) * GOOD_SCORE
+    }
+
+    /// The most a play can score over `notes`: 2 per note in EX score, 300 in Melodia.
+    pub fn max_score(&self, notes: u32) -> u32 {
+        notes.saturating_mul(if self.melodia { crate::grade::COOL_SCORE } else { 2 })
+    }
+
+    /// The Melodia grade of the notes judged so far.
+    pub fn melodia_grade(&self) -> crate::grade::MelodiaGrade {
+        crate::grade::MelodiaGrade::from_score(self.melodia_score(), self.max_score(self.past_notes))
+    }
+
+    /// A HCN tick: held is a COOL, released a BAD. Combo and lamps only.
+    pub fn apply_tick(&mut self, held: bool) {
+        if held {
+            self.tick_cool += 1;
+            self.combo += 1;
+            self.max_combo = self.max_combo.max(self.combo);
+        } else {
+            self.tick_bad += 1;
+            self.combo = 0;
+        }
+    }
+
+    /// The score the play shows: the EX score, or the 300 / 150 / 41 score in Melodia.
     pub fn ex_score(&self) -> u32 {
+        if self.melodia {
+            return self.melodia_score();
+        }
         (self.judges.fast_pgreat + self.judges.slow_pgreat) * 2
             + self.judges.fast_great
             + self.judges.slow_great
@@ -237,7 +274,7 @@ impl ScoreState {
     }
 
     pub fn ex_score_rate(&self, total_notes: u32) -> f32 {
-        if total_notes == 0 { 1.0 } else { self.ex_score() as f32 / (total_notes * 2) as f32 }
+        if total_notes == 0 { 1.0 } else { self.ex_score() as f32 / self.max_score(total_notes) as f32 }
     }
 
     fn increment_judge(&mut self, judge: Judge, side: TimingSide) {
@@ -283,7 +320,7 @@ pub fn compute_clear_type(failed_state: bool, score: &ScoreState, gauge: &GaugeS
     }
 
     // Melodia: a GOOD does not add to the combo, so no BAD / MISS decides the lamps.
-    if if score.melodia { score.cb() == 0 } else { score.past_notes == score.combo } {
+    if if score.melodia { score.cb() == 0 && score.tick_bad == 0 } else { score.past_notes == score.combo } {
         return full_combo_clear_type(score);
     }
 
@@ -479,5 +516,53 @@ mod tests {
         assert_eq!(play(&[PGreat, Good]), ClearType::FullCombo);
         assert_eq!(play(&[PGreat, Bad]), ClearType::Normal);
         assert_eq!(play(&[PGreat, Poor]), ClearType::Normal);
+    }
+
+    #[test]
+    fn melodia_score_is_300_150_41_and_ticks_only_move_the_combo() {
+        let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
+        score.apply(&event(Judge::Great, TimingSide::Slow, Some(NoteId(2))));
+        score.apply(&event(Judge::Good, TimingSide::Slow, Some(NoteId(3))));
+        score.apply(&event(Judge::Bad, TimingSide::Slow, Some(NoteId(4))));
+        score.apply(&event(Judge::EmptyPoor, TimingSide::Slow, None));
+        assert_eq!(score.melodia_score(), 300 + 150 + 41);
+        assert_eq!(score.ex_score(), 491);
+        assert_eq!(score.max_score(4), 1200);
+        assert!((score.ex_score_rate(4) - 491.0 / 1200.0).abs() < 1e-6);
+        score.apply_tick(true);
+        score.apply_tick(true);
+        assert_eq!((score.combo, score.tick_cool), (2, 2));
+        score.apply_tick(false);
+        assert_eq!((score.combo, score.tick_bad), (0, 1));
+        // Ticks do not change the score or the notes processed.
+        assert_eq!((score.melodia_score(), score.past_notes), (491, 4));
+    }
+
+    #[test]
+    fn melodia_tick_bad_breaks_the_lamps() {
+        let gauge = GaugeState::new_with_property_and_rule_mode(
+            bmz_core::clear::GaugeType::Normal,
+            260.0,
+            2,
+            crate::gauge::GaugeProperty::SevenKeys,
+            RuleMode::Melodia,
+        );
+        let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(2))));
+        score.apply_tick(true);
+        let lamp = |score: &ScoreState| compute_clear_type_for_rule(RuleMode::Melodia, 2, false, score, &gauge);
+        assert_eq!(lamp(&score), ClearType::Max);
+        score.apply_tick(false);
+        assert_eq!(lamp(&score), ClearType::Normal);
+    }
+
+    #[test]
+    fn the_other_rules_keep_the_ex_score() {
+        let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Beatoraja);
+        score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
+        assert_eq!(score.ex_score(), 2);
+        assert_eq!(score.max_score(10), 20);
     }
 }

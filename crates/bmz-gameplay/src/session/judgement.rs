@@ -80,6 +80,11 @@ pub(super) fn apply_judge_outcome_with_display_time(
                         display_time,
                     );
                 }
+                Effect::Hold(event) if event.melodia.is_some() => {
+                    if !session.display_only_lane_mask[event.lane.index()] {
+                        apply_melodia_hold(session, event);
+                    }
+                }
                 Effect::Hold(event) => {
                     #[cfg(test)]
                     super::hcn::hold_log::push(super::hcn::hold_log::Owner::Primary, &event);
@@ -411,6 +416,53 @@ fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) 
             session.course_combo_carry_active = false;
         }
         Judge::EmptyPoor => {}
+    }
+}
+
+/// A Melodia HCN tick, body span or early release.
+fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::HoldGaugeEvent) {
+    use crate::judge::model::MelodiaHold;
+    let Some(hold) = event.melodia else {
+        return;
+    };
+    let previous = session.gauge.current().value;
+    let mut failed_at = event.time;
+    match hold {
+        MelodiaHold::Tick { held } => {
+            session.score.apply_tick(held);
+            if !held {
+                let at = Some(GaugeDeathPoint {
+                    time: event.time,
+                    past_notes: session.score.past_notes,
+                });
+                session.gauge.fail_melodia_hazard_at(at);
+            }
+        }
+        MelodiaHold::EarlyRelease => {
+            let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
+            session.gauge.fail_melodia_hazard_at(at);
+        }
+        MelodiaHold::Body { duration_us } => {
+            let start = event.time.0 - duration_us;
+            let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
+            if let Some(offset) =
+                session.gauge.apply_melodia_body_at(event.increase, duration_us, at)
+            {
+                failed_at = TimeUs(start + offset);
+            }
+        }
+    }
+    let current = session.gauge.current();
+    update_gauge_increase_timer_state(
+        &mut session.gauge_increase_started_at,
+        previous,
+        current.value,
+        current.definition.max,
+        event.time,
+    );
+    update_failed_state_from_gauge(session);
+    if session.state == PlayState::Failed {
+        session.scoring_closed_at.get_or_insert(failed_at);
     }
 }
 

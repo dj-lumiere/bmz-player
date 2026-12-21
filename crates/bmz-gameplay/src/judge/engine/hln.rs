@@ -312,6 +312,7 @@ impl JudgeCore {
                             lane: pair.lane,
                             time: TimeUs(time),
                             increase: body.held,
+                            melodia: None,
                         });
                     }
                 }

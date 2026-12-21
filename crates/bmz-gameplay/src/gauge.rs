@@ -93,6 +93,11 @@ pub struct GaugeDefinition {
     pub guts: &'static [(f32, f32)],
 }
 
+/// A held Melodia HCN body recovers this many `a` per second.
+pub(crate) const HCN_HOLD_RECOVERY_PER_SECOND: f64 = 0.5;
+/// A released Melodia HCN body drains this many BAD damages per second.
+pub(crate) const HCN_RELEASE_DRAIN_PER_SECOND: f64 = 2.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct GaugeRuntimeDefinition {
     pub gauge_type: GaugeType,
@@ -445,6 +450,30 @@ impl GaugeState {
             };
             gauge.apply_mine(damage);
         });
+    }
+
+    /// A Melodia HCN body span. Returns when the current gauge reached 0, in microseconds
+    /// from the span start.
+    pub(crate) fn apply_melodia_body_at(
+        &mut self,
+        increase: bool,
+        duration_us: i64,
+        at: Option<GaugeDeathPoint>,
+    ) -> Option<i64> {
+        let selected = self.selected;
+        let zero_at = std::cell::Cell::new(None);
+        self.update_gauges(at, |gauge| {
+            let reached = gauge.apply_melodia_body(increase, duration_us);
+            if gauge.definition.gauge_type == selected {
+                zero_at.set(reached);
+            }
+        });
+        zero_at.get()
+    }
+
+    /// A Melodia HCN tick BAD or an early HCN release: HAZARD fails.
+    pub(crate) fn fail_melodia_hazard_at(&mut self, at: Option<GaugeDeathPoint>) {
+        self.update_gauges(at, SingleGaugeState::fail_hazard);
     }
 
     /// Direct recovery affects every living gauge; it cannot revive a failed gauge.

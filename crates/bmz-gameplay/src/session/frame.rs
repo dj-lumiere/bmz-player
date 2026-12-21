@@ -1397,6 +1397,7 @@ pub(super) fn apply_battle_opponent_outcome(
                         combo: opponent.score.combo,
                     });
                 }
+                Effect::Hold(event) if event.melodia.is_some() => {}
                 Effect::Hold(event) if event.increase => opponent.gauge.apply_hcn_hold(),
                 Effect::Hold(_) => opponent.gauge.apply_hcn_drain(),
                 Effect::Mine(event) => {

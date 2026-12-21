@@ -21,6 +21,7 @@ mod hln;
 mod kaleid;
 mod legacy;
 mod long;
+mod melodia_hcn;
 mod standard;
 
 pub use chart_index::ChartIndex;
@@ -78,6 +79,7 @@ impl RuleJudge {
 pub struct JudgeEngine {
     pub core: JudgeCore,
     rule: RuleJudge,
+    melodia_hcn: melodia_hcn::MelodiaHcn,
 }
 
 impl JudgeEngine {
@@ -87,6 +89,7 @@ impl JudgeEngine {
 
     pub fn rebind_chart(&mut self, old: &PlayableChart, new: &PlayableChart) {
         self.core.rebind_chart(old, new);
+        self.melodia_hcn.reset();
         if let RuleJudge::Legacy(legacy) = &mut self.rule {
             legacy.rebind_chart();
         }
@@ -136,6 +139,7 @@ impl JudgeEngine {
                 bad_judge_vanish_for_keymode_and_rule_mode(key_mode, rule_mode),
             ),
             rule: RuleJudge::new(rule_mode),
+            melodia_hcn: Default::default(),
         }
     }
 
@@ -229,6 +233,10 @@ impl JudgeEngine {
     ) -> JudgeOutcome {
         self.core.mark_free_zone_input(chart, input);
         let mut outcome = self.advance_before_hold_edge(chart, input);
+        let melodia = self.is_melodia();
+        if melodia {
+            self.melodia_hcn_advance(chart, input.time, &mut outcome);
+        }
         let timed_input = InputEvent { time: judge_time, ..input };
         // An LR2 AUTO edge judges its note directly, apart from the paths
         // a manual press takes.
@@ -289,6 +297,9 @@ impl JudgeEngine {
             input_outcome.stamp_judgement_time(input.time);
         }
         self.core.update_hln_input(chart, input, &mut input_outcome, self.rule.is_legacy(), false);
+        if melodia {
+            self.melodia_hcn_input(input, &mut input_outcome);
+        }
         outcome.press_judgement_note = input_outcome.press_judgement_note;
         append_outcome(&mut outcome, input_outcome);
         self.finish_outcome(chart, outcome, (!self.rule.is_legacy()).then_some(input.time))
@@ -311,6 +322,9 @@ impl JudgeEngine {
         mut outcome: JudgeOutcome,
         settle_at: Option<TimeUs>,
     ) -> JudgeOutcome {
+        if self.is_melodia() {
+            self.melodia_hcn_observe(&mut outcome);
+        }
         self.core.filter_free_zone_outcome(chart, &mut outcome);
         if let Some(now) = settle_at {
             self.core.settle_free_zones(chart, now, &mut outcome);
@@ -481,6 +495,9 @@ impl JudgeEngine {
     ) -> JudgeOutcome {
         let is_legacy = self.rule.is_legacy();
         let mut outcome = self.core.advance_hln_in(chart, now, lane_filter.filter(|_| is_legacy));
+        if self.is_melodia() {
+            self.melodia_hcn_advance(chart, now, &mut outcome);
+        }
         let is_beatoraja = self.rule_mode() == RuleMode::Beatoraja;
         let is_melodia = self.rule_mode() == RuleMode::Melodia;
 
@@ -726,6 +743,7 @@ impl JudgeEngine {
 
     pub fn is_exhausted(&self, chart: &PlayableChart) -> bool {
         self.core.hln.is_exhausted()
+            && self.melodia_hcn.is_idle()
             && self.core.orphan_charge_ends.iter().all(BTreeSet::is_empty)
             && chart
                 .metadata
@@ -884,6 +902,10 @@ impl JudgeEngine {
 
         if self.core.blocks_press(input.lane) {
             // update_hln_input cancels the pending release on the pair itself.
+            return JudgeOutcome { consumed_input: true, ..Default::default() };
+        }
+        if self.is_melodia() && self.melodia_hcn_blocks_press(chart, input.lane, input.time) {
+            // A press on a running HCN only grabs it again.
             return JudgeOutcome { consumed_input: true, ..Default::default() };
         }
         let windows =

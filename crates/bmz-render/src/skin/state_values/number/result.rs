@@ -370,6 +370,15 @@ pub(in crate::skin) fn judge_rate_int(count: u32, total_notes: u32) -> Option<i6
     Some(count as i64 * 100 / total_notes as i64)
 }
 
+/// The judge counts the miss numbers use. The Melodia rule leaves the EMPTY out of them.
+pub(in crate::skin) fn miss_judge_counts(state: &SkinDrawState) -> DisplayJudgeCounts {
+    let mut counts = state.judge_counts;
+    if state.score_per_note == 300 {
+        counts.empty_poor = 0;
+    }
+    counts
+}
+
 pub(in crate::skin) fn poor_plus_miss(counts: DisplayJudgeCounts) -> u32 {
     counts.poor.saturating_add(counts.empty_poor)
 }

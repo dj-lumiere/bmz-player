@@ -668,8 +668,14 @@ fn resolve_local_play_target(running: &mut RunningPlaySession) {
     // 既存挙動どおり、保存無効プレイではMyBestターゲットの解決にDB値を使わない。
     // best_ex_score自体はskin表示とFIRST_PLAY判定のため保持する。
     let target_best = if running.score_save_disabled { None } else { running.best_ex_score };
-    running.effective_target =
-        running.target_option.resolve_local_target(running.session.scored_total_notes, target_best);
+    let rule_mode = running.score_key.rule_mode;
+    running.effective_target = running.target_option.for_rule(rule_mode).resolve_local_target(
+        crate::select_options::TargetOption::score_notes_for_rule(
+            running.session.scored_total_notes,
+            rule_mode,
+        ),
+        target_best,
+    );
 }
 
 pub fn start_running_play_session_for_chart_with_winit_input(

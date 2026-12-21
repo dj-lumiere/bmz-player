@@ -624,8 +624,8 @@ pub(in crate::skin) fn skin_number_with_window(
         425 | 427 if state.select_screen => state.select_cb.map(|count| count as i64).or(Some(0)),
         425 | 427 if state.result_failed.is_some() => Some(current_cb(state) as i64),
         425 => Some((state.judge_counts.bad + state.judge_counts.poor) as i64),
-        426 => Some(poor_plus_miss(state.judge_counts) as i64),
-        427 => Some(bad_plus_poor_plus_miss(state.judge_counts) as i64),
+        426 => Some(poor_plus_miss(miss_judge_counts(state)) as i64),
+        427 => Some(bad_plus_poor_plus_miss(miss_judge_counts(state)) as i64),
         ref_id if random_lane_ref_slot(ref_id).is_some() => {
             skin_random_lane_ref_number(ref_id, state)
         }

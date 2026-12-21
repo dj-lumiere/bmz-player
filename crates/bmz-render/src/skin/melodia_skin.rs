@@ -315,4 +315,34 @@ mod tests {
             assert!(test_skin_op(1240, &[], &state(4, gauge_type)));
         }
     }
+
+    #[test]
+    fn the_melodia_miss_count_leaves_the_empty_out() {
+        let counts = crate::snapshot::DisplayJudgeCounts {
+            bad: 16,
+            poor: 19,
+            empty_poor: 82,
+            ..Default::default()
+        };
+        let melodia = SkinDrawState { score_per_note: 300, judge_counts: counts, ..Default::default() };
+        assert_eq!(skin_state_number(427, &melodia), Some(35));
+        assert_eq!(skin_state_number(426, &melodia), Some(19));
+        assert_eq!(skin_state_number(76, &melodia), Some(35));
+        let other = SkinDrawState { judge_counts: counts, ..Default::default() };
+        assert_eq!(skin_state_number(427, &other), Some(117));
+    }
+
+    #[test]
+    fn the_clock_numbers_21_to_26_carry_the_time_of_day_in_every_scene() {
+        for (play_screen, select_screen) in [(false, false), (true, false), (false, true)] {
+            let state = SkinDrawState { play_screen, select_screen, ..Default::default() };
+            let value = |id| skin_state_number(id, &state).unwrap_or(-1);
+            assert!(value(21) >= 2024, "year");
+            assert!((1..=12).contains(&value(22)));
+            assert!((1..=31).contains(&value(23)));
+            assert!((0..24).contains(&value(24)));
+            assert!((0..60).contains(&value(25)));
+            assert!((0..60).contains(&value(26)));
+        }
+    }
 }

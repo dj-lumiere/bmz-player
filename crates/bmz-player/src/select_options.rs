@@ -88,7 +88,17 @@ impl ResolvedTarget {
         option: TargetOption,
         snapshot: &mut bmz_render::snapshot::RenderSnapshot,
     ) {
-        let target = Self::for_prepared_chart(resolved, option, snapshot.total_notes);
+        let rule_mode = if snapshot.rule_mode_index == 4 {
+            bmz_gameplay::rule::RuleMode::Melodia
+        } else {
+            bmz_gameplay::rule::RuleMode::Beatoraja
+        };
+        let option = option.for_rule(rule_mode);
+        let target = Self::for_prepared_chart(
+            resolved,
+            option,
+            TargetOption::score_notes_for_rule(snapshot.total_notes, rule_mode),
+        );
         Self::apply_to_snapshot(target.as_ref(), snapshot);
         if target.is_none() {
             snapshot.effective_target_name = Self::prepared_chart_name(resolved, option);
@@ -316,6 +326,27 @@ impl TargetOption {
             | Self::RivalTop
             | Self::RivalNext
             | Self::RivalIndex(_) => None,
+        }
+    }
+
+    /// The target setting a rule can resolve. The Melodia rule has no IR and no rivals, so a
+    /// ranking target there aims at the next rank of the local best instead.
+    pub fn for_rule(self, rule_mode: bmz_gameplay::rule::RuleMode) -> Self {
+        if rule_mode == bmz_gameplay::rule::RuleMode::Melodia && self.uses_ir_ranking() {
+            Self::RankNext
+        } else {
+            self
+        }
+    }
+
+    /// The note count the rank targets are measured over. The ranks are fractions of the best
+    /// score, 2 a note in the EX score and 300 a note in the Melodia rule, which is 150 times
+    /// the EX note count of 2.
+    pub fn score_notes_for_rule(total_notes: u32, rule_mode: bmz_gameplay::rule::RuleMode) -> u32 {
+        if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+            total_notes.saturating_mul(150)
+        } else {
+            total_notes
         }
     }
 
@@ -609,6 +640,40 @@ mod rival_target_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn melodia_targets_are_on_the_300_scale_and_ranking_targets_fall_back_to_the_next_rank() {
+        use bmz_gameplay::rule::RuleMode;
+        let notes = |total| TargetOption::score_notes_for_rule(total, RuleMode::Melodia);
+        // MAX is 300 a note, and the other rules keep 2 a note.
+        assert_eq!(TargetOption::Max.target_ex_score(notes(1000)), Some(300_000));
+        assert_eq!(
+            TargetOption::Max
+                .target_ex_score(TargetOption::score_notes_for_rule(1000, RuleMode::Beatoraja)),
+            Some(2000)
+        );
+        // RANK_AAA is 16/18 of the most.
+        assert_eq!(TargetOption::RankAaa.target_ex_score(notes(900)), Some(240_000));
+        // The next rank over the local best, on the Melodia scale.
+        assert_eq!(
+            TargetOption::RankNext.target_ex_score_with_best(notes(900), Some(180_000)),
+            Some(195_000)
+        );
+        // IR and rival targets cannot resolve in the Melodia rule: they aim at the next rank.
+        for option in [
+            TargetOption::IrTop,
+            TargetOption::IrNext,
+            TargetOption::RivalTop,
+            TargetOption::RivalNext,
+            TargetOption::RivalIndex(1),
+        ] {
+            assert_eq!(option.for_rule(RuleMode::Melodia), TargetOption::RankNext);
+            assert_eq!(option.for_rule(RuleMode::Beatoraja), option);
+        }
+        // A fixed target and NONE are not changed.
+        assert_eq!(TargetOption::None.for_rule(RuleMode::Melodia), TargetOption::None);
+        assert_eq!(TargetOption::Max.for_rule(RuleMode::Melodia), TargetOption::Max);
+    }
+
     use super::*;
 
     #[test]
@@ -777,4 +842,5 @@ impl SessionMode {
     pub const fn score_save_enabled(self) -> bool {
         matches!(self, Self::Normal | Self::GBattle)
     }
+
 }

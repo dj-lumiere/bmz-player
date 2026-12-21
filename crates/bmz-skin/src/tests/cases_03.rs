@@ -412,6 +412,38 @@ fn lua_skin_main_state_player_name_is_available_during_load() {
 }
 
 #[test]
+fn lua_skin_main_state_current_time_numbers_are_available_during_load() {
+    let root = unique_test_dir("bmz-skin-lua-time");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(
+        root.join("select.luaskin"),
+        r#"
+            local main_state = require("main_state")
+            local now = os.date("*t")
+            return {
+                type = 5,
+                text = {
+                    { id = "clock", constantText = main_state.number(24) .. ":" .. main_state.number(25) .. ":" .. main_state.number(26) },
+                    { id = "local", constantText = now.hour .. ":" .. now.min .. ":" .. now.sec },
+                },
+            }
+            "#,
+    )
+    .unwrap();
+    let loaded =
+        load_lua_skin_value(&root.join("select.luaskin"), &BTreeMap::new(), &BTreeMap::new())
+            .unwrap();
+    let clock = loaded.value["text"][0]["constantText"].as_str().unwrap_or_default().to_string();
+    let local = loaded.value["text"][1]["constantText"].as_str().unwrap_or_default().to_string();
+    let parse = |text: &str| -> Vec<i32> { text.split(':').filter_map(|v| v.parse().ok()).collect() };
+    let (clock, local) = (parse(&clock), parse(&local));
+    assert_eq!(clock.len(), 3, "{clock:?}");
+    // The hour is the local hour (the two reads can straddle a second, so compare by hour).
+    assert!(clock[0] == local[0] || (clock[0] + 1) % 24 == local[0], "{clock:?} {local:?}");
+    assert!((0..24).contains(&clock[0]) && (0..60).contains(&clock[1]) && (0..60).contains(&clock[2]));
+}
+
+#[test]
 fn lua_skin_main_state_current_date_numbers_are_available_during_load() {
     let root = unique_test_dir("bmz-skin-lua-date");
     fs::create_dir_all(&root).unwrap();

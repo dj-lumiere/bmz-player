@@ -64,6 +64,10 @@ pub(super) fn lua_runtime_stub_number(ref_id: i32) -> i32 {
         21 => now.year,
         22 => now.month as i32,
         23 => now.day as i32,
+        // The clock numbers too: hour, minute and second of the local Calendar.
+        24 => now.hour as i32,
+        25 => now.minute as i32,
+        26 => now.second as i32,
         243..=249 => i32::MIN,
         _ => 0,
     }

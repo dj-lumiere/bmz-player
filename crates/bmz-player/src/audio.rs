@@ -562,8 +562,11 @@ pub fn open_prepared_play_audio(
     session.audio_clock = audio.clock();
     let effective_target = ResolvedTarget::for_prepared_chart(
         prepared.resolved_target.as_ref(),
-        prepared.target_option,
-        session.scored_total_notes,
+        prepared.target_option.for_rule(session.rule_mode),
+        crate::select_options::TargetOption::score_notes_for_rule(
+            session.scored_total_notes,
+            session.rule_mode,
+        ),
     );
 
     Ok(RunningPlaySession {

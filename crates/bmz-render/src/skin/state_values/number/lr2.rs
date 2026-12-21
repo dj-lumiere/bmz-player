@@ -111,7 +111,7 @@ pub(in crate::skin) fn lr2_number(id: i32, state: &SkinDrawState) -> Option<i64>
         }
         109 => Some(lr2_next_rank_diff(ex, i64::from(state.total_notes) * i64::from(state.score_per_note))),
         // LR2 counts empty POOR into POOR.
-        114 => Some(i64::from(poor_plus_miss(counts))),
+        114 => Some(i64::from(poor_plus_miss(miss_judge_counts(state)))),
         _ => None,
     }
 }

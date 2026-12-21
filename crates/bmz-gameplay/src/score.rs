@@ -173,6 +173,7 @@ impl ScoreState {
             Judge::PGreat => lane.ex_score += 2,
             Judge::Great => lane.ex_score += 1,
             Judge::Good => {}
+            Judge::EmptyPoor if self.melodia => {}
             Judge::Bad | Judge::Poor | Judge::EmptyPoor => lane.bp += 1,
         }
 
@@ -252,7 +253,11 @@ impl ScoreState {
         self.judges.fast_good + self.judges.slow_good
     }
 
+    /// The break count. An EMPTY counts in every rule but Melodia, where only BAD and MISS do.
     pub fn bp(&self) -> u32 {
+        if self.melodia {
+            return self.cb();
+        }
         self.judges.fast_bad
             + self.judges.slow_bad
             + self.judges.fast_poor
@@ -564,5 +569,26 @@ mod tests {
         score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
         assert_eq!(score.ex_score(), 2);
         assert_eq!(score.max_score(10), 20);
+    }
+
+    #[test]
+    fn melodia_break_count_is_bad_plus_miss_and_leaves_the_empty_out() {
+        let mut melodia = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+        let mut beatoraja = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Beatoraja);
+        for score in [&mut melodia, &mut beatoraja] {
+            for _ in 0..16 {
+                score.apply(&event(Judge::Bad, TimingSide::Slow, Some(NoteId(1))));
+            }
+            for _ in 0..19 {
+                score.apply(&event(Judge::Poor, TimingSide::Slow, Some(NoteId(2))));
+            }
+            for _ in 0..82 {
+                score.apply(&event(Judge::EmptyPoor, TimingSide::Slow, None));
+            }
+        }
+        assert_eq!((melodia.bp(), melodia.cb()), (35, 35));
+        assert_eq!(beatoraja.bp(), 117);
+        assert_eq!(melodia.lane_score(Lane::Key1).bp, 35);
+        assert_eq!(melodia.bp_with_unprocessed_notes(40), 35 + 40 - 35);
     }
 }

@@ -18,7 +18,7 @@ pub(in crate::skin) fn ir_ranking_score_and_max(
     }
     let score = ir_ranking_entry(&state.ir_ranking, slot - 1)?.ex_score?;
     let max_score = i64::from(
-        state.select_total_notes.max(state.total_notes).checked_mul(state.score_per_note)?,
+        state.max_score_any(),
     );
     Some((score, max_score))
 }
@@ -135,7 +135,7 @@ impl ScoreGradeFacts {
         }
         let score = i64::from(ex_score).clamp(0, max_score);
         let mut borders = [0_i64; SCORE_GRADE_LABELS.len()];
-        if per_note == 300 {
+        if bmz_core::score::is_melodia_per_note(per_note) {
             for (slot, percent) in [30_i64, 40, 50, 60, 70, 80, 90].into_iter().enumerate() {
                 borders[slot + 1] = div_ceil(max_score * percent, 100);
             }
@@ -194,13 +194,11 @@ pub(in crate::skin) fn score_grade_facts(state: &SkinDrawState) -> Option<ScoreG
         return None;
     }
     if state.select_screen {
-        ScoreGradeFacts::new_scaled(
-            state.select_ex_score.unwrap_or_default(),
-            state.select_total_notes,
-            state.score_per_note,
-        )
+        let (notes, per_note) = state.basis_select();
+        ScoreGradeFacts::new_scaled(state.select_ex_score.unwrap_or_default(), notes, per_note)
     } else {
-        ScoreGradeFacts::new_scaled(state.ex_score, state.total_notes, state.score_per_note)
+        let (notes, per_note) = state.basis_play();
+        ScoreGradeFacts::new_scaled(state.ex_score, notes, per_note)
     }
 }
 
@@ -216,8 +214,7 @@ pub(in crate::skin) fn wmii_next_rank_diff_with_max_minus(
     include_max_minus: bool,
 ) -> Option<i64> {
     let ex_score = i64::from(state.ex_score);
-    let total_notes = i64::from(state.total_notes);
-    let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
+    let max_score = i64::from(state.max_score_play());
     if max_score <= 0 {
         return None;
     }
@@ -266,8 +263,7 @@ pub(in crate::skin) fn wmii_next_rank_stage_with_max_minus(
     include_max_minus: bool,
 ) -> Option<i32> {
     let ex_score = i64::from(state.ex_score);
-    let total_notes = i64::from(state.total_notes);
-    let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
+    let max_score = i64::from(state.max_score_play());
     if max_score <= 0 {
         return None;
     }
@@ -420,8 +416,9 @@ pub(in crate::skin) fn current_score_rate_notes(state: &SkinDrawState) -> Option
 pub(in crate::skin) fn current_score_rate_value(state: &SkinDrawState) -> f32 {
     match current_score_rate_notes(state) {
         Some(0) => 1.0,
-        Some(notes) => {
-            state.ex_score as f32 / notes.saturating_mul(state.score_per_note).max(1) as f32
+        Some(_) => {
+            let (notes, per_note) = state.basis_judged();
+            state.ex_score as f32 / notes.saturating_mul(per_note).max(1) as f32
         }
         None => 0.0,
     }
@@ -430,7 +427,10 @@ pub(in crate::skin) fn current_score_rate_value(state: &SkinDrawState) -> f32 {
 pub(in crate::skin) fn current_score_rate_parts(state: &SkinDrawState) -> (u32, u32) {
     match current_score_rate_notes(state) {
         Some(0) => (100, 0),
-        Some(notes) => score_rate_parts_scaled(state.ex_score, notes, state.score_per_note),
+        Some(_) => {
+            let (notes, per_note) = state.basis_judged();
+            score_rate_parts_scaled(state.ex_score, notes, per_note)
+        }
         None => (0, 0),
     }
 }

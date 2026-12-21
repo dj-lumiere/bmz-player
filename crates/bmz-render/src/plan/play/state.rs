@@ -161,6 +161,7 @@ pub(in crate::plan) fn build_play_skin_state(
         score_per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
         melodia_max_score: snapshot.melodia_max_score,
         melodia_judged_max: snapshot.melodia_judged_max,
+        melodia_ticks: snapshot.melodia_ticks,
         total_notes: snapshot.total_notes,
         select_chart_total_gauge: snapshot.chart_total_gauge,
         past_notes: snapshot.past_notes,

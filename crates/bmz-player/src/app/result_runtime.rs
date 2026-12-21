@@ -63,9 +63,16 @@ pub(super) fn course_result_summary_for_skin(course: &CourseResultSummary) -> Re
         }
     });
 
+    // The course max is the sum of the stages' exact maxes.
+    let melodia = course.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
+    let melodia_max_score =
+        course.entry_summaries.iter().map(|summary| summary.melodia_max_score).sum::<u32>();
+    let melodia_ticks =
+        course.entry_summaries.iter().map(|summary| summary.melodia_ticks).sum::<u32>();
     ResultSummary {
-        melodia: false,
-        melodia_max_score: 0,
+        melodia,
+        melodia_max_score,
+        melodia_ticks,
         clear_type: course.final_clear_type,
         chart_md5: last.and_then(|summary| summary.chart_md5),
         chart_sha256: last.and_then(|summary| summary.chart_sha256),
@@ -363,6 +370,7 @@ pub(super) fn debug_boot_result_summary() -> ResultSummary {
     ResultSummary {
         melodia: false,
         melodia_max_score: 0,
+        melodia_ticks: 0,
         clear_type: ClearType::Failed,
         chart_md5: None,
         chart_sha256: None,

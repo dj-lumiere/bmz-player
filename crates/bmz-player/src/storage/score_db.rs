@@ -501,6 +501,10 @@ pub struct BestScoreSummary {
     pub device_type: InputDeviceKind,
     pub played_at: i64,
     pub replay_path: String,
+    /// Melodia: the most the chart scores, when it has been recorded.
+    pub melodia_max_score: Option<u32>,
+    /// Melodia: the long note ticks of the chart, when recorded.
+    pub melodia_ticks: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

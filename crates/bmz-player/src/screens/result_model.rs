@@ -28,6 +28,8 @@ pub struct ResultSummary {
     pub melodia: bool,
     /// Melodia: the most the whole chart scores, 0 when unknown.
     pub melodia_max_score: u32,
+    /// Melodia: the long note ticks of the chart.
+    pub melodia_ticks: u32,
     pub chart_md5: Option<[u8; 16]>,
     pub chart_sha256: Option<[u8; 32]>,
     /// This saved attempt's time, not the previous best. None for unsaved modes.
@@ -191,6 +193,7 @@ impl ResultSummary {
         Self {
             melodia: result.score.melodia,
             melodia_max_score: result.score.melodia_max,
+            melodia_ticks: result.score.melodia_ticks,
             clear_type: result.clear_type,
             chart_md5: Some(chart.identity.file_md5),
             chart_sha256: Some(chart.identity.file_sha256),

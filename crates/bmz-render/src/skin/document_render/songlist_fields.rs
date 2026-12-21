@@ -32,7 +32,8 @@ fn field_value(
     if !row.numeric_score_available && field != Rivalscorerank {
         return None;
     }
-    let grade = || ScoreGradeFacts::new_scaled(row.ex_score?, row.total_notes, per_note);
+    let (row_notes, row_per_note) = row_basis(row, per_note);
+    let grade = || ScoreGradeFacts::new_scaled(row.ex_score?, row_notes, row_per_note);
     Some(match field {
         Scorerank => FieldValue::Rank(grade()?.current_index),
         Nextrank => FieldValue::Rank(grade()?.next_index),
@@ -44,7 +45,7 @@ fn field_value(
             if row.total_notes == 0 {
                 return None;
             }
-            FieldValue::Rate(row.ex_score?, row.total_notes, per_note)
+            FieldValue::Rate(row.ex_score?, row_notes, row_per_note)
         }
         Minbp => FieldValue::Number(i64::from(row.bp?)),
         Mincb => FieldValue::Number(i64::from(row.cb?)),
@@ -54,7 +55,7 @@ fn field_value(
                 return None;
             }
             FieldValue::Rank(
-                ScoreGradeFacts::new_scaled(row.rival_ex_score?, row.total_notes, per_note)?.current_index,
+                ScoreGradeFacts::new_scaled(row.rival_ex_score?, row_notes, row_per_note)?.current_index,
             )
         }
         Rivaldiff => {
@@ -281,4 +282,14 @@ pub(super) fn render_fields(
         }
     }
     items
+}
+
+/// (notes, score per note) of a row that multiply to its maximum score, in units of 100 when the
+/// Melodia maximum of the chart is known.
+fn row_basis(row: &crate::scene::SelectRowSnapshot, per_note: u32) -> (u32, u32) {
+    if row.melodia_max_score > 0 && row.melodia_max_score % 100 == 0 {
+        (row.melodia_max_score / 100, 100)
+    } else {
+        (row.total_notes, per_note)
+    }
 }

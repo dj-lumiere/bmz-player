@@ -93,6 +93,7 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         rule_mode_index: crate::skin_extension::rule_mode_index(profile.play.rule_mode),
         melodia_max_score: summary.melodia_max_score,
         melodia_judged_max: summary.melodia_max_score,
+        melodia_ticks: summary.melodia_ticks,
         ln_score_policy_index: Default::default(),
         result_gauge_graph_type: summary.gauge_type as i32,
         result_panel: Default::default(),

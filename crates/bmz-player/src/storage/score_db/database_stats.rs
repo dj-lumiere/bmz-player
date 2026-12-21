@@ -211,6 +211,53 @@ impl ScoreDatabase {
     }
 
     /// Combine local play history, full imported calendar days and dated best updates.
+    /// Remembers the most a chart scores under the Melodia rule.
+    pub fn record_melodia_chart_max(
+        &self,
+        chart_sha256: &[u8; 32],
+        max_score: u32,
+        ticks: u32,
+    ) -> Result<()> {
+        if max_score == 0 {
+            return Ok(());
+        }
+        self.conn.execute(
+            "INSERT INTO melodia_chart_max (chart_sha256, max_score, ticks) VALUES (?1, ?2, ?3)
+             ON CONFLICT(chart_sha256) DO UPDATE SET
+                max_score = excluded.max_score, ticks = excluded.ticks",
+            params![hash_to_hex(chart_sha256), max_score, ticks],
+        )?;
+        Ok(())
+    }
+
+    /// The most a chart scores under the Melodia rule, when it is recorded.
+    pub fn melodia_chart_max(&self, chart_sha256: &[u8; 32]) -> Result<Option<(u32, u32)>> {
+        use rusqlite::OptionalExtension;
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT max_score, ticks FROM melodia_chart_max WHERE chart_sha256 = ?1",
+                [hash_to_hex(chart_sha256)],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    /// The Melodia scored charts that have no recorded maximum.
+    pub fn melodia_charts_without_max(&self) -> Result<Vec<[u8; 32]>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT b.chart_sha256 FROM score_best b
+             WHERE b.rule_mode = 'Melodia'
+               AND NOT EXISTS (SELECT 1 FROM melodia_chart_max m WHERE m.chart_sha256 = b.chart_sha256)",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(hex_to_hash::<32>(&row?)?);
+        }
+        Ok(out)
+    }
+
     pub fn daily_player_stats_between(
         &self,
         start_at: i64,

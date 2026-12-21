@@ -368,6 +368,8 @@ pub(super) fn best_score_with_replay(ex_score: u32, replay_path: &str) -> BestSc
         device_type: bmz_core::input::InputDeviceKind::Keyboard,
         played_at: 1,
         replay_path: replay_path.to_string(),
+        melodia_max_score: None,
+        melodia_ticks: None,
     }
 }
 

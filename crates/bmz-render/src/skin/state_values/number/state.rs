@@ -187,8 +187,8 @@ pub(in crate::skin) fn skin_number_with_window(
         92 => Some(i64::from(state.displayed_bpm(state.main_bpm) as i32)),
         100 => Some(skin_point_score(state) as i64),
         71 | 101 | 171 => Some(state.ex_score as i64),
-        72 => Some(state.total_notes as i64 * i64::from(state.score_per_note)),
-        74 | 106 => Some(state.total_notes.max(state.select_total_notes) as i64),
+        72 => Some(i64::from(state.max_score_play())),
+        74 | 106 => Some(i64::from(state.total_notes_shown().max(state.select_notes_shown()))),
         333 => Some(player_stat_u64(player_total_play_notes(&state.player_stats))),
         350 if state.select_screen => Some(select_chart_normal_notes(state) as i64),
         351 if state.select_screen => Some(state.select_chart_long_notes as i64),
@@ -235,11 +235,11 @@ pub(in crate::skin) fn skin_number_with_window(
         82 | 112 => Some(state.judge_counts.good as i64),
         83 | 113 => Some(state.judge_counts.bad as i64),
         84 | 114 => Some(state.judge_counts.poor as i64),
-        85 => judge_rate_int(state.judge_counts.pgreat, state.total_notes),
-        86 => judge_rate_int(state.judge_counts.great, state.total_notes),
-        87 => judge_rate_int(state.judge_counts.good, state.total_notes),
-        88 => judge_rate_int(state.judge_counts.bad, state.total_notes),
-        89 => judge_rate_int(state.judge_counts.poor, state.total_notes),
+        85 => judge_rate_int(state.judge_counts.pgreat, state.total_notes_shown()),
+        86 => judge_rate_int(state.judge_counts.great, state.total_notes_shown()),
+        87 => judge_rate_int(state.judge_counts.good, state.total_notes_shown()),
+        88 => judge_rate_int(state.judge_counts.bad, state.total_notes_shown()),
+        89 => judge_rate_int(state.judge_counts.poor, state.total_notes_shown()),
         102 => Some(current_score_rate_parts(state).0 as i64),
         103 => Some(current_score_rate_parts(state).1 as i64),
         SKIN_REF_BMZ_JUDGMENT_RATIO_INTEGER | SKIN_REF_BMZ_JUDGMENT_RATIO_FRACTION => {
@@ -260,8 +260,8 @@ pub(in crate::skin) fn skin_number_with_window(
                 hundredths % 100
             })
         }
-        115 | 155 => Some(score_rate_parts(state.ex_score, state.total_notes).0 as i64),
-        116 | 156 => Some(score_rate_parts(state.ex_score, state.total_notes).1 as i64),
+        115 | 155 => Some({ let (n, p) = state.basis_play(); score_rate_parts_scaled(state.ex_score, n, p).0 as i64 }),
+        116 | 156 => Some({ let (n, p) = state.basis_play(); score_rate_parts_scaled(state.ex_score, n, p).1 as i64 }),
         104 => Some(state.combo as i64),
         107 => Some(state.gauge.floor() as i64),
         SKIN_REF_BMZ_RECENT_TIMING..=SKIN_REF_BMZ_RECENT_STDDEV_FRACTION => {
@@ -556,7 +556,7 @@ pub(in crate::skin) fn skin_number_with_window(
             }
         }
         285..=289 => {
-            let notes = state.select_total_notes.max(state.total_notes);
+            let notes = state.select_notes_shown().max(state.total_notes_shown());
             let count = state.rival_judge_counts?[(ref_id - 285) as usize];
             (notes > 0).then_some(i64::from(count) * 100 / i64::from(notes))
         }
@@ -566,12 +566,12 @@ pub(in crate::skin) fn skin_number_with_window(
         // NUMBER_TARGET_SCORE / NUMBER_TARGET_SCORE2は進行度に関係なく最終ターゲットを返す。
         121 | 151 => state.target_ex_score.map(i64::from),
         122 | 123 | 135 | 136 | 157 | 158 => {
-            state.target_ex_score.map(|target| score_rate_parts(target, state.total_notes)).map(
+            state.target_ex_score.map(|target| { let (n, p) = state.basis_play(); score_rate_parts_scaled(target, n, p) }).map(
                 |parts| (if matches!(ref_id, 122 | 135 | 157) { parts.0 } else { parts.1 }) as i64,
             )
         }
         183 | 184 => result_mybest_ex_score_display(state).map(|best| {
-            let parts = score_rate_parts(best, state.total_notes);
+            let parts = { let (n, p) = state.basis_play(); score_rate_parts_scaled(best, n, p) };
             (if ref_id == 183 { parts.0 } else { parts.1 }) as i64
         }),
         400 => state.judge_rank.map(|rank| rank as i64),

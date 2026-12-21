@@ -405,6 +405,8 @@ fn select_chart_snapshot(
             chart.map_or(0, |chart| chart.judge_percent(context.profile.play.rule_mode)),
         ),
         total_notes: scored_total_notes,
+        melodia_max_score: score.and_then(|score| score.melodia_max_score).unwrap_or(0),
+        melodia_ticks: score.and_then(|score| score.melodia_ticks).unwrap_or(0),
         initial_bpm: chart.map(|chart| chart.initial_bpm).unwrap_or(0.0),
         min_bpm: chart.map(|chart| chart.min_bpm).unwrap_or(0.0),
         max_bpm: chart.map(|chart| chart.max_bpm).unwrap_or(0.0),

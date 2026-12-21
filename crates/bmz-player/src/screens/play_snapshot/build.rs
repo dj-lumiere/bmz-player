@@ -351,7 +351,9 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
             session.scored_total_notes,
             session.rule_mode,
         ) as f32,
-        past_notes: session.score.past_notes,
+        // Under Melodia the ticks judged so far count as judgements too.
+        past_notes: session.score.past_notes
+            + if session.score.melodia { session.score.tick_cool + session.score.tick_bad } else { 0 },
         judge_counts: display_judge_counts(session),
         fast_slow_counts: display_fast_slow_counts(session),
         gauge: session.gauge.current().value,
@@ -466,6 +468,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         rule_mode_index: crate::skin_extension::rule_mode_index(session.rule_mode),
         melodia_max_score: session.score.melodia_max,
         melodia_judged_max: session.score.melodia_judged_max,
+        melodia_ticks: session.score.melodia_ticks,
         ln_score_policy_index: None,
         practice_mode: false,
         practice_preview: false,

@@ -133,9 +133,25 @@ fn screenshot_fields<'a>(
                 result: Some(ScreenshotResult {
                     clear: snapshot.clear_type,
                     ex_score: snapshot.ex_score,
-                    notes: snapshot.total_notes,
+                    // Under Melodia the exact maximum is given in units of 100.
+                    notes: if snapshot.rule_mode_index == 4
+                        && snapshot.melodia_max_score > 0
+                        && snapshot.melodia_max_score % 100 == 0
+                    {
+                        snapshot.melodia_max_score / 100
+                    } else {
+                        snapshot.total_notes
+                    },
                     rate: snapshot.ex_score_rate,
-                    per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
+                    per_note: if snapshot.rule_mode_index == 4 {
+                        if snapshot.melodia_max_score > 0 && snapshot.melodia_max_score % 100 == 0 {
+                            100
+                        } else {
+                            300
+                        }
+                    } else {
+                        2
+                    },
                 }),
                 ..Default::default()
             };

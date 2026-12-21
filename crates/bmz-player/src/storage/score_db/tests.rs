@@ -210,6 +210,42 @@ fn the_best_lamp_ranks_hazard_clear_between_exhard_and_no_break() {
 }
 
 #[test]
+fn the_melodia_chart_maximum_is_stored_and_reaches_the_best_score() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let mut melodia = record(1_000, ClearType::Normal);
+    melodia.rule_mode = "Melodia".into();
+    db.insert_score(&melodia).unwrap();
+    let key = ScoreKey::with_options(
+        [7; 32],
+        LnScorePolicy::ForceLn,
+        DoubleOptionScoreBucket::Off,
+        bmz_gameplay::rule::RuleMode::Melodia,
+    );
+    // No maximum yet: the chart is listed for the backfill.
+    assert_eq!(db.best_scores_for_charts(&[key]).unwrap()[0].melodia_max_score, None);
+    assert_eq!(db.melodia_charts_without_max().unwrap(), vec![[7; 32]]);
+    db.record_melodia_chart_max(&[7; 32], 2_500, 4).unwrap();
+    let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
+    assert_eq!((best.melodia_max_score, best.melodia_ticks), (Some(2_500), Some(4)));
+    assert_eq!(db.melodia_chart_max(&[7; 32]).unwrap(), Some((2_500, 4)));
+    assert!(db.melodia_charts_without_max().unwrap().is_empty());
+    // Another rule's score of the same chart does not read it.
+    let mut other = record(10, ClearType::Normal);
+    other.rule_mode = "Beatoraja".into();
+    db.insert_score(&other).unwrap();
+    let other_key = ScoreKey::with_options(
+        [7; 32],
+        LnScorePolicy::ForceLn,
+        DoubleOptionScoreBucket::Off,
+        bmz_gameplay::rule::RuleMode::Beatoraja,
+    );
+    assert_eq!(db.best_scores_for_charts(&[other_key]).unwrap()[0].melodia_max_score, None);
+}
+
+#[test]
 fn bokutachi_pms_device_best_excludes_external_imports_and_downloads() {
     let mut conn = Connection::open_in_memory().unwrap();
     configure_connection(&conn).unwrap();

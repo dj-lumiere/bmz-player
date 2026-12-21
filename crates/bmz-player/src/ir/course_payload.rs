@@ -723,6 +723,7 @@ mod tests {
         ResultSummary {
             melodia: false,
             melodia_max_score: 0,
+            melodia_ticks: 0,
             last_played_at: None,
             chart_md5: None,
             chart_sha256: None,

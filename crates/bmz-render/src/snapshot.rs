@@ -595,6 +595,8 @@ pub struct RenderSnapshot {
     pub melodia_max_score: u32,
     /// Melodia: the most the notes and parts judged so far could have scored.
     pub melodia_judged_max: u32,
+    /// Melodia: the long note ticks of the chart, which count as judgements.
+    pub melodia_ticks: u32,
     /// BMZ extension: normalized LN policy index stored in the score key.
     pub ln_score_policy_index: Option<usize>,
     /// プラクティス再生中かどうか。beatoraja OPTION_PRACTICE (1080) 用。

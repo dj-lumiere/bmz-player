@@ -88,7 +88,7 @@ pub(super) fn difficulty_code_from_label(label: &str) -> i64 {
 }
 
 pub(super) fn score_target_timer_elapsed_ms(timer_id: i32, state: &SkinDrawState) -> Option<i32> {
-    let max = state.total_notes.saturating_mul(state.score_per_note);
+    let max = state.max_score_play();
     let threshold = match timer_id {
         348 => rank_threshold(max, 18), // RANK A
         349 => rank_threshold(max, 21), // RANK AA
@@ -558,8 +558,8 @@ pub(super) fn select_small_rank_op_matches(op: i32, state: &SkinDrawState) -> bo
     if !select_rank_available(state) {
         return false;
     }
-    let (ex_score, total_notes) = current_rank_inputs(state);
-    let max_score = total_notes.saturating_mul(state.score_per_note);
+    let (ex_score, total_notes, per_note) = current_rank_inputs(state);
+    let max_score = total_notes.saturating_mul(per_note);
     if max_score == 0 || ex_score.is_none() {
         return false;
     }

@@ -109,6 +109,66 @@ impl RescoreSummary {
     }
 }
 
+/// Records the most each Melodia scored chart gives, for the charts that have none yet, so that
+/// the select screen can rate their scores. A chart that cannot be loaded is left out. Returns
+/// how many charts were recorded.
+pub fn backfill_melodia_chart_max(ctx: &mut RescoreContext<'_>) -> Result<u32> {
+    let mut done = 0;
+    for sha in ctx.score_db.melodia_charts_without_max()? {
+        let Some(chart) = ctx.library.preferred_chart_metadata(sha)?.into_iter().next() else {
+            continue;
+        };
+        let mut profile = ctx.profile.clone();
+        profile.play.rule_mode = RuleMode::Melodia;
+        if let Some(key_mode) = KeyMode::from_str_opt(&chart.chart.mode) {
+            profile.activate_play_mode(key_mode);
+        }
+        let mut options = crate::app::offline_play_options(&profile);
+        options.rule_mode = RuleMode::Melodia;
+        let Ok(prepared) = prepare_play_chart(ctx.library, chart.chart.chart_id, &options, false)
+        else {
+            continue;
+        };
+        let notes = bmz_gameplay::score::scored_note_count(&prepared.chart);
+        let max = bmz_gameplay::score::melodia_max_score(&prepared.chart, notes);
+        let ticks = bmz_gameplay::judge::engine::melodia_long_parts(&prepared.chart).1;
+        ctx.score_db.record_melodia_chart_max(&sha, max, ticks)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
+/// Starts the chart maximum backfill on its own thread, for a profile that plays Melodia.
+pub fn spawn_melodia_max_backfill(
+    library_db_path: PathBuf,
+    profile_paths: ProfilePaths,
+    profile: ProfileConfig,
+) {
+    if profile.play.rule_mode != RuleMode::Melodia {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("melodia-max".to_string()).spawn(move || {
+        let result = (|| -> Result<u32> {
+            let library = LibraryDatabase::open(&library_db_path)?;
+            let mut score_db = ScoreDatabase::open(&profile_paths.score_db)?;
+            let mut ctx = RescoreContext {
+                library: &library,
+                score_db: &mut score_db,
+                paths: &profile_paths,
+                profile: &profile,
+            };
+            backfill_melodia_chart_max(&mut ctx)
+        })();
+        match result {
+            Ok(count) if count > 0 => tracing::info!(count, "recorded Melodia chart maxima"),
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(error = %format!("{error:#}"), "Melodia chart maxima backfill failed")
+            }
+        }
+    });
+}
+
 /// The key modes Melodia plays.
 pub fn melodia_plays(key_mode: KeyMode) -> bool {
     matches!(
@@ -151,6 +211,10 @@ pub fn rescore_all(
     cancel: &AtomicBool,
     mut progress: impl FnMut(u32, u32),
 ) -> Result<RescoreSummary> {
+    // Scores of earlier Melodia plays need the chart's maximum on the select screen.
+    if let Err(error) = backfill_melodia_chart_max(ctx) {
+        tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
+    }
     let slots = ctx.score_db.replay_slots_except_rule(RuleMode::Melodia)?;
     // One replay file can sit in several slots.
     let mut seen = std::collections::HashSet::new();

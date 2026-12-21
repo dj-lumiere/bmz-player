@@ -261,7 +261,7 @@ pub(in crate::skin) fn skin_state_float_number(ref_id: i32, state: &SkinDrawStat
         110..=115 => Some(graph_value(ref_id, state)),
         140..=145 | 147 => Some(if state.select_screen { graph_value(ref_id, state) } else { 0.0 }),
         285..=289 => {
-            let notes = state.select_total_notes.max(state.total_notes);
+            let notes = state.select_notes_shown().max(state.total_notes_shown());
             let count = state.rival_judge_counts?[usize::try_from(ref_id - 285).ok()?];
             (notes > 0).then_some(count as f32 / notes as f32)
         }

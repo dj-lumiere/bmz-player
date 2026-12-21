@@ -136,7 +136,7 @@ pub(super) fn lr2_option(id: i32, state: &SkinDrawState) -> bool {
         }),
         // Rank of the score just played.
         340..=347 => {
-            lr2_rank(i64::from(state.ex_score), state.total_notes, state.score_per_note).is_some_and(|rank| match id {
+            lr2_rank(i64::from(state.ex_score), state.basis_play().0, state.basis_play().1).is_some_and(|rank| match id {
                 340 => rank >= 8,
                 347 => rank <= 1,
                 _ => rank == i64::from(348 - id),
@@ -175,7 +175,7 @@ fn lr2_select_rank(state: &SkinDrawState) -> Option<i64> {
     if lr2_select_clear(state)? < 1 {
         return None;
     }
-    lr2_rank(i64::from(state.select_ex_score?), state.select_total_notes, state.score_per_note)
+    lr2_rank(i64::from(state.select_ex_score?), state.basis_select().0, state.basis_select().1)
 }
 
 fn lr2_same_folder_slot(
@@ -200,7 +200,7 @@ fn lr2_rival_rank(state: &SkinDrawState) -> Option<i64> {
     if lr2_rival_clear(state)? < 1 {
         return None;
     }
-    lr2_rank(state.rival_ex_score?, state.select_total_notes, state.score_per_note)
+    lr2_rank(state.rival_ex_score?, state.basis_select().0, state.basis_select().1)
 }
 
 /// LR2's `CheckClearLampChallenge`: 0 no clear, 1 EASY, 2 NORMAL, 3 HARD, 4 FULLCOMBO.
@@ -235,9 +235,9 @@ fn lr2_clear_lamp_challenge(state: &SkinDrawState) -> i64 {
 
 /// LR2's rank index `EX * 9 / max`: 8 or more is AAA, 1 or less is F.
 fn lr2_rank(ex: i64, total_notes: u32, per_note: u32) -> Option<i64> {
-    if per_note == 300 {
+    if bmz_core::score::is_melodia_per_note(per_note) {
         // The Melodia rank slot (0 AAA ... 7 F) as an LR2 rank (8 AAA ... 1 F).
-        let slot = bmz_core::score::melodia_rank_index(ex.max(0) as u32, total_notes)?;
+        let slot = bmz_core::score::melodia_rank_index_scaled(ex.max(0) as u32, total_notes, per_note)?;
         return Some(8 - slot as i64);
     }
     (total_notes > 0).then(|| ex * 9 / (i64::from(total_notes) * 2))

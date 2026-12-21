@@ -192,9 +192,10 @@ pub(super) fn build_result_skin_draw_state(
         score_per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
         melodia_max_score: snapshot.melodia_max_score,
         melodia_judged_max: snapshot.melodia_judged_max,
+        melodia_ticks: snapshot.melodia_ticks,
         total_notes: snapshot.total_notes,
         result_lane_scores: snapshot.lane_scores,
-        past_notes: snapshot.total_notes,
+        past_notes: snapshot.total_notes.saturating_add(snapshot.melodia_ticks),
         total_duration_ms: snapshot.note_display_duration_ms.unwrap_or(snapshot.duration_ms),
         duration_green_ms: snapshot
             .note_display_duration_ms

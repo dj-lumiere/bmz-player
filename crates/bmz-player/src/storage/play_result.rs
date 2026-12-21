@@ -249,6 +249,14 @@ pub fn store_play_result_as(
     );
     record.clear_type = request.mode.stored_clear_type(result.clear_type);
     record.freq_semitones = Some(freq_semitones);
+    // The select screen needs the most the chart scores to rate a Melodia score.
+    if rule_mode == bmz_gameplay::rule::RuleMode::Melodia && result.score.melodia_max > 0 {
+        score_db.record_melodia_chart_max(
+            &result.chart_sha256,
+            result.score.melodia_max,
+            result.score.melodia_ticks,
+        )?;
+    }
     let score_history_id = if request.update_score {
         score_db.insert_play_score(
             &record,

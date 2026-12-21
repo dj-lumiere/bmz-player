@@ -179,6 +179,8 @@ fn a_replay_scores_under_the_melodia_windows_and_gauges() {
     assert_eq!(best.bp, 1);
     // HAZARD takes one MISS and survives: the lamp is HAZARD CLEAR.
     assert_eq!(best.clear_type, "HazardClear");
+    // A rescored row records the chart's maximum: four notes, no long notes.
+    assert_eq!(best.melodia_max_score, Some(1_200));
     // The Beatoraja slot is untouched and the new row is marked as rescored.
     assert_eq!(fixture.rescored_rows(), 1);
     let melodia_slots = fixture.score_db.replay_slots_for_chart(fixture.melodia_key()).unwrap();

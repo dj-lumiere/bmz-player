@@ -724,6 +724,11 @@ fn build_rule_session(
         .then(|| result_wait_end_time(&chart));
     let melodia_max = (rule_mode == RuleMode::Melodia)
         .then(|| bmz_gameplay::score::melodia_max_score(&chart, scored_total_notes));
+    let melodia_ticks = if rule_mode == RuleMode::Melodia {
+        bmz_gameplay::judge::engine::melodia_long_parts(&chart).1
+    } else {
+        0
+    };
     let mut session = GameSession {
         comparisons: Vec::new(),
         comparison_only: false,
@@ -748,6 +753,7 @@ fn build_rule_session(
             let mut score = ScoreState::for_rule_mode(primary_key_mode, rule_mode);
             if let Some(max) = melodia_max {
                 score.melodia_max = max;
+                score.melodia_ticks = melodia_ticks;
             }
             score
         },

@@ -308,6 +308,18 @@ impl ScoreDatabase {
             let placeholders =
                 std::iter::repeat_n("(?, ?, ?, ?)", chunk.len()).collect::<Vec<_>>().join(", ");
             let eligible_prior = eligible_prior_condition(&self.conn);
+            // A database that has not reached the Melodia migration has no maximum table.
+            let melodia_columns = if crate::storage::migration::table_exists(
+                &self.conn,
+                "melodia_chart_max",
+            )? {
+                "(SELECT m.max_score FROM melodia_chart_max m
+                  WHERE m.chart_sha256 = b.chart_sha256 AND b.rule_mode = 'Melodia'),
+                 (SELECT m.ticks FROM melodia_chart_max m
+                  WHERE m.chart_sha256 = b.chart_sha256 AND b.rule_mode = 'Melodia')"
+            } else {
+                "NULL, NULL"
+            };
             let sql = format!(
                 "SELECT
                     b.chart_sha256,
@@ -351,7 +363,8 @@ impl ScoreDatabase {
                           AND CASE prior.rule_mode WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
                               WHEN 'Dx' THEN 'Dx' WHEN 'Lr2' THEN 'Lr2' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END = b.rule_mode
                           {eligible_prior}
-                    ) END
+                    ) END,
+                    {melodia_columns}
                 FROM score_best b {count_join}
                 LEFT JOIN score_history h ON h.id = b.best_score_history_id
                 WHERE (b.chart_sha256, b.ln_policy, b.double_option, b.rule_mode)

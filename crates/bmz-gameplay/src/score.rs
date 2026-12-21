@@ -140,6 +140,8 @@ pub struct ScoreState {
     pub melodia_judged_max: u32,
     /// Melodia: the most the whole chart gives. 0 until the session knows the chart.
     pub melodia_max: u32,
+    /// Melodia: the long note ticks of the whole chart.
+    pub melodia_ticks: u32,
     /// Melodia: the assisted gauge ran out, so no later judgement adds anything.
     pub frozen: bool,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.

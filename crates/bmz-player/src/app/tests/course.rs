@@ -83,6 +83,7 @@ fn course_result_summary_for_skin_uses_aggregate_course_values() {
         ResultSummary {
             melodia: false,
             melodia_max_score: 0,
+            melodia_ticks: 0,
             last_played_at: None,
             chart_md5: None,
             chart_sha256: None,
@@ -289,6 +290,16 @@ fn course_result_summary_for_skin_uses_aggregate_course_values() {
     course.entry_summaries[0].cb = 2;
     course.entry_summaries[1].bp = 30;
     course.entry_summaries[1].cb = 30;
+    // A Melodia course max is the sum of the stages' exact maxes.
+    let mut melodia_course = course.clone();
+    melodia_course.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+    melodia_course.entry_summaries[0].melodia_max_score = 1_200;
+    melodia_course.entry_summaries[0].melodia_ticks = 8;
+    melodia_course.entry_summaries[1].melodia_max_score = 2_400;
+    melodia_course.entry_summaries[1].melodia_ticks = 4;
+    let melodia_summary = course_result_summary_for_skin(&melodia_course);
+    assert!(melodia_summary.melodia);
+    assert_eq!((melodia_summary.melodia_max_score, melodia_summary.melodia_ticks), (3_600, 12));
     let mut summary = course_result_summary_for_skin(&course);
     assert_eq!(summary.chart_md5, Some([2; 16]));
     assert_eq!(summary.chart_sha256, Some([3; 32]));

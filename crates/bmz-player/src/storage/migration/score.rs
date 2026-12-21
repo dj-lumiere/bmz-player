@@ -1458,4 +1458,15 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
             "ALTER TABLE course_scores ADD COLUMN freq_semitones INTEGER;",
         ],
     },
+    // The most a chart scores under the Melodia rule (long note ends and ticks are worth 100).
+    Migration {
+        version: 51,
+        statements: &[
+            "CREATE TABLE IF NOT EXISTS melodia_chart_max (
+                chart_sha256 TEXT PRIMARY KEY,
+                max_score INTEGER NOT NULL,
+                ticks INTEGER NOT NULL DEFAULT 0
+             );",
+        ],
+    },
 ];

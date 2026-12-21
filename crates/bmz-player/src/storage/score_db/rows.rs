@@ -69,6 +69,8 @@ pub(super) fn best_score_summary_from_row(
         device_type: device_type_from_row(row, 25)?,
         played_at: row.get(26)?,
         replay_path: row.get(27)?,
+        melodia_max_score: row.get::<_, Option<u32>>(32)?,
+        melodia_ticks: row.get::<_, Option<u32>>(33)?,
     })
 }
 

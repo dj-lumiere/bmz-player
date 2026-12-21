@@ -452,6 +452,9 @@ pub struct SelectRowSnapshot {
     /// 現在の曲の判定倍率（%）。SongData.judge と同じく変換済み。
     pub judge_rank: Option<i32>,
     pub total_notes: u32,
+    /// Melodia: the most the chart scores and its long note ticks, 0 when unknown.
+    pub melodia_max_score: u32,
+    pub melodia_ticks: u32,
     pub initial_bpm: f64,
     pub min_bpm: f64,
     pub max_bpm: f64,
@@ -575,6 +578,8 @@ impl Default for SelectRowSnapshot {
             show_level: true,
             judge_rank: None,
             total_notes: 0,
+            melodia_max_score: 0,
+            melodia_ticks: 0,
             initial_bpm: 0.0,
             min_bpm: 0.0,
             max_bpm: 0.0,

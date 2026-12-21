@@ -114,6 +114,11 @@ pub struct SkinDrawState {
     pub melodia_max_score: u32,
     /// Melodia: the most the notes and parts judged so far could have scored.
     pub melodia_judged_max: u32,
+    /// Melodia: the long note ticks of the chart. The total notes skins see are notes + ticks.
+    pub melodia_ticks: u32,
+    /// Melodia: the selected row's exact max score and ticks, 0 when unknown.
+    pub select_melodia_max_score: u32,
+    pub select_melodia_ticks: u32,
     pub total_notes: u32,
     pub lane_note_counts: [Option<u32>; LANE_COUNT],
     pub result_lane_scores: [Option<crate::scene::ResultLaneScore>; LANE_COUNT],
@@ -545,6 +550,72 @@ pub struct SkinDrawState {
 }
 
 impl SkinDrawState {
+    /// The most the chart scores in play and result: the exact maximum under Melodia (long note
+    /// ends and ticks are worth 100), else the notes times the score of a note.
+    pub(in crate::skin) fn max_score_play(&self) -> u32 {
+        if self.melodia_max_score > 0 {
+            self.melodia_max_score
+        } else {
+            self.total_notes.saturating_mul(self.score_per_note)
+        }
+    }
+
+    /// The same for the selected row of the select screen.
+    pub(in crate::skin) fn max_score_select(&self) -> u32 {
+        if self.select_melodia_max_score > 0 {
+            self.select_melodia_max_score
+        } else {
+            self.select_total_notes.saturating_mul(self.score_per_note)
+        }
+    }
+
+    /// The larger of the two, for the values that read the selected row or the played chart.
+    pub(in crate::skin) fn max_score_any(&self) -> u32 {
+        self.max_score_select().max(self.max_score_play())
+    }
+
+    /// The most the judged notes and parts could have scored so far.
+    pub(in crate::skin) fn max_score_judged(&self) -> u32 {
+        if self.melodia_max_score > 0 {
+            self.melodia_judged_max
+        } else {
+            self.past_notes.saturating_mul(self.score_per_note)
+        }
+    }
+
+    /// (notes, score per note) that multiply to the exact maximum, in units of 100 when the
+    /// Melodia maximum is known. The rank and rate helpers take this pair.
+    pub(in crate::skin) fn basis_for_max(&self, max_score: u32, notes: u32) -> (u32, u32) {
+        if self.melodia_max_score > 0 || self.select_melodia_max_score > 0 {
+            if max_score % 100 == 0 && max_score > 0 {
+                return (max_score / 100, 100);
+            }
+        }
+        (notes, self.score_per_note)
+    }
+
+    pub(in crate::skin) fn basis_play(&self) -> (u32, u32) {
+        self.basis_for_max(self.max_score_play(), self.total_notes)
+    }
+
+    pub(in crate::skin) fn basis_select(&self) -> (u32, u32) {
+        self.basis_for_max(self.max_score_select(), self.select_total_notes)
+    }
+
+    pub(in crate::skin) fn basis_judged(&self) -> (u32, u32) {
+        self.basis_for_max(self.max_score_judged(), self.past_notes)
+    }
+
+    /// The selected row's notes as skins see them: notes and, under Melodia, ticks.
+    pub(in crate::skin) fn select_notes_shown(&self) -> u32 {
+        self.select_total_notes.saturating_add(self.select_melodia_ticks)
+    }
+
+    /// The total notes skins see: notes, and under Melodia the long note ticks too.
+    pub(in crate::skin) fn total_notes_shown(&self) -> u32 {
+        self.total_notes.saturating_add(self.melodia_ticks)
+    }
+
     pub(in crate::skin) fn displayed_rule_mode_index(&self) -> usize {
         self.skin_attempt.display_rule_index.unwrap_or(self.rule_mode_index)
     }
@@ -635,6 +706,9 @@ impl Default for SkinDrawState {
             score_per_note: 2,
             melodia_max_score: 0,
             melodia_judged_max: 0,
+            melodia_ticks: 0,
+            select_melodia_max_score: 0,
+            select_melodia_ticks: 0,
             total_notes: 0,
             lane_note_counts: [None; LANE_COUNT],
             result_lane_scores: [None; LANE_COUNT],

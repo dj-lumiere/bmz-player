@@ -11,7 +11,7 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
         SKIN_REF_BMZ_EXIT_HOLD_PERCENT => state.exit_hold.progress(),
         110 => {
             // BARGRAPH_SCORERATE: ex_score / max_ex_score
-            let max = (state.total_notes * state.score_per_note) as f32;
+            let max = state.max_score_play() as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         111 => current_score_rate_value(state),
@@ -34,19 +34,18 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
         }
         147 => {
             // BARGRAPH_RATE_EXSCORE: ex_score so far / (past_notes * 2)
-            let notes = if state.select_screen {
-                state.select_total_notes.max(state.total_notes)
+            let max = if state.select_screen {
+                state.max_score_any() as f32
             } else {
-                state.past_notes
+                state.max_score_judged() as f32
             };
-            let max = (notes * state.score_per_note) as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         // BARGRAPH_BESTSCORERATE_NOW (112): best score at current progress / max_ex_score.
         // When a beatoraja ghost is available, use its per-note progression instead of a
         // linear projection from the final best score.
         112 => {
-            let max = (state.total_notes * state.score_per_note) as f32;
+            let max = state.max_score_play() as f32;
             if max > 0.0 {
                 projected_best_score_at_progress(state).unwrap_or(0) as f32 / max
             } else {
@@ -55,27 +54,28 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
         }
         // BARGRAPH_BESTSCORERATE (113): best_ex_score / (total_notes * 2)
         113 => {
-            let max = (state.total_notes * state.score_per_note) as f32;
+            let max = state.max_score_play() as f32;
             if max > 0.0 { result_mybest_ex_score(state).unwrap_or(0) as f32 / max } else { 0.0 }
         }
         // BARGRAPH_TARGETSCORERATE_NOW (114): target_ex_score * past_notes / (total_notes^2 * 2)
         114 => {
-            let max = (state.total_notes as f64).powi(2) * f64::from(state.score_per_note);
+            let max = f64::from(state.max_score_play());
             if max > 0.0 {
-                (state.target_ex_score.unwrap_or(0) as f64 * state.past_notes as f64 / max) as f32
+                // The target at the current progress over the whole maximum.
+                let judged = f64::from(state.max_score_judged());
+                (state.target_ex_score.unwrap_or(0) as f64 * judged / max / max) as f32
             } else {
                 0.0
             }
         }
         // BARGRAPH_TARGETSCORERATE (115): target_ex_score / (total_notes * 2)
         115 => {
-            let max = (state.total_notes * state.score_per_note) as f32;
+            let max = state.max_score_play() as f32;
             if max > 0.0 { state.target_ex_score.unwrap_or(0) as f32 / max } else { 0.0 }
         }
         -1 => (state.select_clear_index as f32 / 10.0).clamp(0.0, 1.0),
         -2 => {
-            let total_notes = state.select_total_notes.max(state.total_notes);
-            let max = (total_notes * state.score_per_note) as f32;
+            let max = state.max_score_any() as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         // BARGRAPH_LEVEL_BEGINNER..INSANE: same-folder level over the level bar limit.
@@ -200,9 +200,9 @@ pub(super) fn fast_slow_breakdown_height(ref_id: i32, state: &SkinDrawState) -> 
 
 fn select_or_total_notes(state: &SkinDrawState) -> u32 {
     if state.select_screen {
-        state.select_total_notes.max(state.total_notes)
+        state.select_notes_shown().max(state.total_notes_shown())
     } else {
-        state.total_notes
+        state.total_notes_shown()
     }
 }
 

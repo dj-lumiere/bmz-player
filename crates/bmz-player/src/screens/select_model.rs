@@ -369,7 +369,13 @@ impl SelectFolderSummary {
             .filter(|score| score.numeric_score_available)
             .and_then(|score| {
                 let per_note = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia { 300 } else { 2 };
-                bmz_core::score::score_rank_index_scaled(score.ex_score, total_notes, per_note)
+                // The exact Melodia maximum, in units of 100, when the chart's is known.
+                match score.melodia_max_score.filter(|max| *max > 0 && max % 100 == 0) {
+                    Some(max) if rule_mode == bmz_gameplay::rule::RuleMode::Melodia => {
+                        bmz_core::score::score_rank_index_scaled(score.ex_score, max / 100, 100)
+                    }
+                    _ => bmz_core::score::score_rank_index_scaled(score.ex_score, total_notes, per_note),
+                }
             })
             .map_or(0, |rank| 8 - rank);
         self.score_rank_counts[score_index] += 1;

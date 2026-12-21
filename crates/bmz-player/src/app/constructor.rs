@@ -31,6 +31,12 @@ impl WinitApp {
             }));
         }
         let mut boot = boot;
+        // Melodia scores need the chart's maximum on the select screen.
+        crate::rescore::spawn_melodia_max_backfill(
+            boot.app_paths.library_db.clone(),
+            boot.profile_paths.clone(),
+            boot.profile_config.clone(),
+        );
         let viewer_mode = options.viewer_play;
         if let Some(cli_renderer) = &options.renderer {
             tracing::info!(?cli_renderer, "overriding renderer backend via CLI option");

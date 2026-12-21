@@ -694,6 +694,8 @@ macro_rules! skin_document_render_select_render_methods {
                 select_is_folder: selected_row.is_some_and(|row| row.is_folder),
                 select_in_library: selected_row.is_none_or(|row| row.in_library),
                 select_total_notes: selected_row.map(|row| row.total_notes).unwrap_or(0),
+                select_melodia_max_score: selected_row.map_or(0, |row| row.melodia_max_score),
+                select_melodia_ticks: selected_row.map_or(0, |row| row.melodia_ticks),
                 select_chart_normal_notes: selected_row
                     .map(|row| row.chart_normal_notes)
                     .unwrap_or(0),

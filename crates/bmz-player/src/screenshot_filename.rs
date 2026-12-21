@@ -279,7 +279,7 @@ pub(crate) fn filename_stem(
     let template = template_body(template);
     let template = if template.is_empty() { scene.default_template() } else { template };
     let result = fields.result.as_ref();
-    let clear = result.map_or("", |score| clear_label_for(score.clear, score.per_note == 300));
+    let clear = result.map_or("", |score| clear_label_for(score.clear, score.per_note >= 100));
     let rank = result
         .and_then(|score| score_rank_index_scaled(score.ex_score, score.notes, score.per_note))
         .map_or("", |rank| ["AAA", "AA", "A", "B", "C", "D", "E", "F"][rank]);
@@ -322,7 +322,7 @@ pub(crate) fn filename_stem(
                     }
                     // The 300 / 150 / 41 score. It is the same number as `ex_score` in the Melodia rule.
                     "melodia_score" => result
-                        .filter(|score| score.per_note == 300)
+                        .filter(|score| score.per_note >= 100)
                         .map(|score| score.ex_score.to_string())
                         .unwrap_or_default(),
                     "rate" => result

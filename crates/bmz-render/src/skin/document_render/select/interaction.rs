@@ -422,6 +422,8 @@ macro_rules! skin_document_render_select_interaction_methods {
                 && row.in_library)
                 .then_some(row.has_long_notes);
             state.select_total_notes = row.total_notes;
+            state.select_melodia_max_score = row.melodia_max_score;
+            state.select_melodia_ticks = row.melodia_ticks;
             state.select_chart_normal_notes = row.chart_normal_notes;
             state.select_chart_long_notes = row.chart_long_notes;
             state.select_chart_scratch_notes = row.chart_scratch_notes;

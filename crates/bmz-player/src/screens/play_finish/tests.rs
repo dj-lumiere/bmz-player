@@ -227,6 +227,8 @@ fn course_stage_complete_song_uses_completion_and_update_uses_real_metrics() {
         device_type: InputDeviceKind::Keyboard,
         played_at: 1,
         replay_path: String::new(),
+        melodia_max_score: None,
+        melodia_ticks: None,
     };
     best.ex_score = result.score.ex_score();
     best.clear_type = "NoPlay".into();
@@ -576,6 +578,8 @@ fn should_send_ir_score_follows_policy() {
         device_type: InputDeviceKind::Keyboard,
         played_at: 0,
         replay_path: String::new(),
+        melodia_max_score: None,
+        melodia_ticks: None,
     };
     // session() の結果は EX 0 / Failed / combo 0 / BP 1 なので全項目で劣る。
     assert!(!should_send_ir_score(UpdateScore, &result, result.clear_type, true, Some(&best)));

@@ -533,9 +533,9 @@ fn legacy_rank_without_customization_uses_the_rank_table() {
 fn melodia_rank_moves_only_the_cool_window() {
     use bmz_chart::model::{JudgeRankKind, JudgeRankSpec};
     let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
-    // VERY HARD 15, HARD 22.5, NORMAL 30, EASY 37.5, VERY EASY 45 ms.
+    // VERY HARD 15, HARD 20, NORMAL 25, EASY 30, VERY EASY 35 ms.
     for (percent, cool) in
-        [(33, 14_925), (67, 22_575), (100, 30_000), (133, 37_425), (167, 45_075)]
+        [(33, 15_000), (67, 20_000), (100, 25_000), (133, 30_000), (167, 35_000)]
     {
         let ranked = judge_windows_for_rule_mode_and_keymode(
             base,

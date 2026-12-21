@@ -48,20 +48,8 @@ pub fn apply_placeholder_session_visuals(
     };
     let mode_config = profile.play_mode_config(play_config_key_mode);
     let hs_fix = options.hs_fix;
-    let gauge_type =
-        options.gauge_override.unwrap_or_else(|| gauge_type_from_config(profile.play.gauge));
-    let gauge_auto_shift = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
-        options.gauge_auto_shift
-    } else if options.gauge_override.is_none() {
-        gauge_auto_shift_from_config(profile.play.gauge, profile.play.gauge_auto_shift)
-    } else {
-        GaugeAutoShiftMode::Off
-    };
-    let bottom_shiftable_gauge = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
-        options.bottom_shiftable_gauge
-    } else {
-        bottom_shiftable_gauge_from_config(profile.play.bottom_shiftable_gauge)
-    };
+    let (gauge_type, gauge_auto_shift, bottom_shiftable_gauge) =
+        gauge_plan(profile, &options, profile.play.rule_mode);
     let gauge_property =
         GaugeProperty::for_rule_mode(rule_key_mode, profile.play.rule_mode, options.gauge_property);
     // TOTAL は譜面パース前で不明だが、init/max/border は TOTAL 非依存なので
@@ -355,20 +343,8 @@ fn build_rule_session(
             options.seven_to_nine_type,
         )
     });
-    let gauge_type =
-        options.gauge_override.unwrap_or_else(|| gauge_type_from_config(profile.play.gauge));
-    let gauge_auto_shift = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
-        options.gauge_auto_shift
-    } else if options.gauge_override.is_none() {
-        gauge_auto_shift_from_config(profile.play.gauge, profile.play.gauge_auto_shift)
-    } else {
-        GaugeAutoShiftMode::Off
-    };
-    let bottom_shiftable_gauge = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
-        options.bottom_shiftable_gauge
-    } else {
-        bottom_shiftable_gauge_from_config(profile.play.bottom_shiftable_gauge)
-    };
+    let (gauge_type, gauge_auto_shift, bottom_shiftable_gauge) =
+        gauge_plan(profile, &options, profile.play.rule_mode);
     let initial_gauge_value = options.initial_gauge_value;
     let initial_gauge_values = options.initial_gauge_values.clone();
     let initial_course_combo = options.initial_course_combo.unwrap_or(0);
@@ -1360,4 +1336,64 @@ pub(super) fn skin_offsets_from_profile(
             a: offset.a,
         })
         .collect()
+}
+
+/// The gauge a play starts on, its auto shift mode and the lowest gauge it shifts to.
+///
+/// The Melodia rule always starts a normal play on HAZARD and shifts down to A-EZ with every gauge
+/// tracked from the start, whatever the profile says. A practice keeps its one chosen gauge.
+pub(super) fn gauge_plan(
+    profile: &ProfileConfig,
+    options: &PlaySessionOptions,
+    rule_mode: RuleMode,
+) -> (GaugeType, GaugeAutoShiftMode, GaugeType) {
+    if rule_mode == RuleMode::Melodia && !options.practice_gauge {
+        return (GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy);
+    }
+    let gauge_type =
+        options.gauge_override.unwrap_or_else(|| gauge_type_from_config(profile.play.gauge));
+    let gauge_auto_shift = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
+        options.gauge_auto_shift
+    } else if options.gauge_override.is_none() {
+        gauge_auto_shift_from_config(profile.play.gauge, profile.play.gauge_auto_shift)
+    } else {
+        GaugeAutoShiftMode::Off
+    };
+    let bottom_shiftable_gauge = if options.gauge_auto_shift != GaugeAutoShiftMode::Off {
+        options.bottom_shiftable_gauge
+    } else {
+        bottom_shiftable_gauge_from_config(profile.play.bottom_shiftable_gauge)
+    };
+    (gauge_type, gauge_auto_shift, bottom_shiftable_gauge)
+}
+
+#[cfg(test)]
+mod gauge_plan_tests {
+    use super::*;
+
+    #[test]
+    fn melodia_always_starts_on_hazard_and_shifts_down_but_a_practice_keeps_its_gauge() {
+        let mut profile = ProfileConfig::new_default("test", "Test", 1);
+        profile.play.rule_mode = RuleMode::Melodia;
+        profile.play.gauge = crate::config::profile_config::GaugeTypeConfig::Easy;
+        profile.play.gauge_auto_shift = crate::config::profile_config::GaugeAutoShiftConfig::Off;
+        let normal = PlaySessionOptions {
+            gauge_override: Some(GaugeType::Normal),
+            ..Default::default()
+        };
+        assert_eq!(
+            gauge_plan(&profile, &normal, RuleMode::Melodia),
+            (GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy)
+        );
+        let practice = PlaySessionOptions {
+            gauge_override: Some(GaugeType::Hard),
+            practice_gauge: true,
+            ..Default::default()
+        };
+        assert_eq!(gauge_plan(&profile, &practice, RuleMode::Melodia).0, GaugeType::Hard);
+        assert_eq!(gauge_plan(&profile, &practice, RuleMode::Melodia).1, GaugeAutoShiftMode::Off);
+        // Other rules read the profile as before.
+        let (kind, mode, _) = gauge_plan(&profile, &normal, RuleMode::Beatoraja);
+        assert_eq!((kind, mode), (GaugeType::Normal, GaugeAutoShiftMode::Off));
+    }
 }

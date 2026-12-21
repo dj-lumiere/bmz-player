@@ -274,6 +274,9 @@ impl WinitApp {
     }
 
     pub(super) fn cycle_select_gauge(&mut self, arg: i32) {
+        if self.gauge_settings_fixed() {
+            return;
+        }
         self.select.gauge_option = cycle_gauge_option_with_direction(self.select.gauge_option, arg);
         tracing::info!(gauge = ?self.select.gauge_option, "gauge option changed");
         self.play_system_sound(crate::system_sound::SoundType::OptionChange);
@@ -432,6 +435,9 @@ impl WinitApp {
     }
 
     pub(super) fn cycle_select_gauge_auto_shift(&mut self, arg: i32) {
+        if self.gauge_settings_fixed() {
+            return;
+        }
         self.select.gauge_auto_shift_option =
             cycle_gauge_auto_shift_option_with_direction(self.select.gauge_auto_shift_option, arg);
         tracing::info!(
@@ -442,6 +448,9 @@ impl WinitApp {
     }
 
     pub(super) fn cycle_select_bottom_shiftable_gauge(&mut self, arg: i32) {
+        if self.gauge_settings_fixed() {
+            return;
+        }
         self.boot.profile_config.play.bottom_shiftable_gauge =
             self.select.bottom_shiftable_gauge_option;
         self.adjust_detail_setting(

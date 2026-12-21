@@ -701,7 +701,38 @@ impl WinitApp {
         );
     }
 
+    /// The gauge the select screen shows: HAZARD under Melodia, where every play shifts down from it.
+    pub(in crate::app) fn effective_gauge_option(&self) -> GaugeTypeConfig {
+        if self.gauge_settings_fixed() { GaugeTypeConfig::Hazard } else { self.select.gauge_option }
+    }
+
+    pub(in crate::app) fn effective_gauge_auto_shift_option(&self) -> GaugeAutoShiftConfig {
+        if self.gauge_settings_fixed() {
+            GaugeAutoShiftConfig::BestClear
+        } else {
+            self.select.gauge_auto_shift_option
+        }
+    }
+
+    pub(in crate::app) fn effective_bottom_shiftable_gauge_option(
+        &self,
+    ) -> BottomShiftableGaugeConfig {
+        if self.gauge_settings_fixed() {
+            BottomShiftableGaugeConfig::AssistEasy
+        } else {
+            self.select.bottom_shiftable_gauge_option
+        }
+    }
+
+    /// Whether the rule fixes the gauge, the gauge auto shift and its bottom gauge (Melodia).
+    pub(in crate::app) fn gauge_settings_fixed(&self) -> bool {
+        self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+    }
+
     pub(super) fn toggle_gauge_auto_shift(&mut self) {
+        if self.gauge_settings_fixed() {
+            return;
+        }
         self.select.gauge_auto_shift_option =
             cycle_gauge_auto_shift_option(self.select.gauge_auto_shift_option);
         tracing::info!(
@@ -757,13 +788,17 @@ impl WinitApp {
         }
         match control.ui_key() {
             Some(3) => {
-                self.select.gauge_option = cycle_gauge_option(self.select.gauge_option);
-                tracing::info!(gauge = ?self.select.gauge_option, "gauge option changed");
+                if !self.gauge_settings_fixed() {
+                    self.select.gauge_option = cycle_gauge_option(self.select.gauge_option);
+                    tracing::info!(gauge = ?self.select.gauge_option, "gauge option changed");
+                }
                 true
             }
             Some(4) => {
-                self.select.gauge_option = cycle_gauge_option_prev(self.select.gauge_option);
-                tracing::info!(gauge = ?self.select.gauge_option, "gauge option changed");
+                if !self.gauge_settings_fixed() {
+                    self.select.gauge_option = cycle_gauge_option_prev(self.select.gauge_option);
+                    tracing::info!(gauge = ?self.select.gauge_option, "gauge option changed");
+                }
                 true
             }
             Some(5) => {

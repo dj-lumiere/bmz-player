@@ -43,6 +43,7 @@ impl WinitApp {
                 self.boot.profile_config.select.sort = self.select.select_sort.as_str().to_string();
                 self.reload_select_items();
             }
+            Lr2SelectButtonAction::Gauge if self.gauge_settings_fixed() => {}
             Lr2SelectButtonAction::Gauge => {
                 self.select.gauge_option =
                     cycle_lr2_value(LR2_GAUGES, self.select.gauge_option, direction);

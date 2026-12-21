@@ -61,7 +61,7 @@ macro_rules! define_settings {
         }
 
         pub fn adjust_settings_value(profile: &mut ProfileConfig, id: SettingsEntryId, delta: i32) -> bool {
-            if delta == 0 { return false; }
+            if delta == 0 || gauge_settings_fixed(profile, id) { return false; }
             match id {
                 $(SettingsEntryId::$name => {
                     let $p = profile;
@@ -72,6 +72,7 @@ macro_rules! define_settings {
         }
 
         pub fn format_settings_value(profile: &ProfileConfig, id: SettingsEntryId) -> String {
+            if let Some(fixed) = fixed_gauge_settings_text(profile, id) { return fixed; }
             match id {
                 $(SettingsEntryId::$name => { let $q = profile; $format },)+
             }

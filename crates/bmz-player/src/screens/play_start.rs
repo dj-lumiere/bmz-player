@@ -460,6 +460,7 @@ pub fn play_session_options_from_start(
         opponent_chart: None,
         sample_rate: app_config.audio.sample_rate,
         gauge_override,
+        practice_gauge: false,
         opponent_gauge_override: start_options
             .battle_target
             .as_ref()

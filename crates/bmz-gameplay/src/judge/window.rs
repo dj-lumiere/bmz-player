@@ -1005,9 +1005,9 @@ fn apply_band_rates(window: JudgeWindow, rates: [u16; 3]) -> JudgeWindow {
     }
 }
 
-/// Melodia note window: COOL 30, GREAT 80, GOOD 130, BAD 180 ms. A press outside it is an EMPTY.
+/// Melodia note window: COOL 25 (NORMAL), GREAT 80, GOOD 130, BAD 180 ms. A press outside it is an EMPTY.
 pub const fn melodia_note_judge_window() -> JudgeWindow {
-    JudgeWindow::symmetric(30_000, 80_000, 130_000, 180_000, 0, 0)
+    JudgeWindow::symmetric(25_000, 80_000, 130_000, 180_000, 0, 0)
 }
 
 /// Melodia long note ends: held until 100 ms before the end is a COOL, an earlier release is a BAD.
@@ -1058,9 +1058,15 @@ fn melodia_judge_rank_spec_to_percent(spec: Option<JudgeRankSpec>) -> i32 {
     }
 }
 
-/// COOL = 7.5 ms + 22.5 ms x percent / 100, never wider than GREAT.
+/// COOL = 10 ms + 15 ms x percent / 100, never wider than GREAT. The rank percents 33 and 67
+/// are rounded values of 33.3 and 66.7, so a width within 0.1 ms of a whole ms snaps to it:
+/// VERY HARD 15, HARD 20, NORMAL 25, EASY 30 and VERY EASY 35 ms.
 fn melodia_ranked_window(base: JudgeWindow, percent: i32) -> JudgeWindow {
-    let cool = 7_500 + 22_500 * i64::from(percent.max(0)) / 100;
+    let mut cool = 10_000 + 15_000 * i64::from(percent.max(0)) / 100;
+    let nearest_ms = (cool + 500) / 1000 * 1000;
+    if (cool - nearest_ms).abs() <= 100 {
+        cool = nearest_ms;
+    }
     JudgeWindow { pgreat_us: cool.min(base.great_us), fast_bands: None, ..base }
 }
 

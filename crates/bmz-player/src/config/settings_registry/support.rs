@@ -537,3 +537,33 @@ pub(super) fn cycle_in_slice<T: Copy + PartialEq>(values: &[T], current: T, forw
         values[(index + values.len() - 1) % values.len()]
     }
 }
+
+/// Under the Melodia rule every normal play starts on HAZARD and shifts down to A-EZ, so the
+/// gauge, the shift mode and the bottom gauge are not choices there.
+pub(super) fn gauge_settings_fixed(profile: &ProfileConfig, id: SettingsEntryId) -> bool {
+    profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+        && matches!(
+            id,
+            SettingsEntryId::Gauge
+                | SettingsEntryId::GaugeAutoShift
+                | SettingsEntryId::BottomShiftableGauge
+        )
+}
+
+/// The text of a fixed gauge setting, if `id` is one under the current rule.
+pub(super) fn fixed_gauge_settings_text(
+    profile: &ProfileConfig,
+    id: SettingsEntryId,
+) -> Option<String> {
+    if !gauge_settings_fixed(profile, id) {
+        return None;
+    }
+    Some(
+        match id {
+            SettingsEntryId::Gauge => "HAZARD (fixed)",
+            SettingsEntryId::GaugeAutoShift => "AUTO SHIFT (fixed)",
+            _ => "ASSIST EASY (fixed)",
+        }
+        .to_string(),
+    )
+}

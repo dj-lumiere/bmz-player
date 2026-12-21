@@ -1326,3 +1326,87 @@ fn melodia_best_clear_follows_the_highest_living_gauge_and_its_lamp() {
     assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::AssistEasy);
     assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::AssistEasy));
 }
+
+#[test]
+fn melodia_gas_starts_on_hazard_and_shifts_down_in_order_with_parallel_values() {
+    let judges = [
+        Judge::PGreat,
+        Judge::Great,
+        Judge::Poor,
+        Judge::Good,
+        Judge::Bad,
+        Judge::PGreat,
+    ];
+    let mut shifting = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy);
+    assert_eq!(shifting.selected, GaugeType::Hazard);
+    // One single-gauge state per gauge, fed the same judgements, is what each tracked value must be.
+    let mut alone: Vec<_> = [
+        GaugeType::AssistEasy,
+        GaugeType::Easy,
+        GaugeType::Normal,
+        GaugeType::Hard,
+        GaugeType::ExHard,
+        GaugeType::Hazard,
+    ]
+    .into_iter()
+    .map(|kind| (kind, melodia_gauge(kind, 500)))
+    .collect();
+    let mut order = vec![shifting.selected];
+    for judge in judges.into_iter().chain([Judge::Poor; 60]) {
+        shifting.apply_judge(judge, 1.0);
+        for (_, state) in &mut alone {
+            state.apply_judge(judge, 1.0);
+        }
+        if order.last() != Some(&shifting.selected) {
+            order.push(shifting.selected);
+        }
+        // The shown gauge is the highest one that is still alive, with its own tracked value.
+        let shown = shifting.current().definition.gauge_type;
+        let own = alone.iter().find(|(kind, _)| *kind == shown).unwrap().1.gauge(shown).unwrap().value;
+        assert_eq!(shifting.current().value, own, "{shown:?} keeps its own value after a shift");
+        for (kind, state) in &alone {
+            assert_eq!(melodia_value(&shifting, *kind), melodia_value(state, *kind), "{kind:?}");
+        }
+    }
+    // The first MISS ends HAZARD, then each gauge hands over to the next lower one.
+    assert_eq!(
+        order,
+        [
+            GaugeType::Hazard,
+            GaugeType::ExHard,
+            GaugeType::Hard,
+            GaugeType::Normal,
+            GaugeType::Easy,
+            GaugeType::AssistEasy
+        ]
+    );
+}
+
+#[test]
+fn melodia_gas_lamp_follows_the_gauge_that_finished() {
+    let mut state = melodia_gas(GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy);
+    // No break: HAZARD finishes.
+    for _ in 0..20 {
+        state.apply_judge(Judge::PGreat, 1.0);
+    }
+    assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::Hazard);
+    assert!(state.result_gauge().is_qualified());
+    // A MISS and HAZARD is gone: the lamp is EX-HARD, then it follows each lower gauge.
+    state.apply_judge(Judge::Poor, 1.0);
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::ExHard));
+    for _ in 0..6 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::Hard));
+    // Everything gone but A-EZ: ASSIST EASY, and when A-EZ is at 0 too it is a failed play.
+    for _ in 0..45 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::AssistEasy));
+    for _ in 0..200 {
+        state.apply_judge(Judge::Poor, 1.0);
+    }
+    assert_eq!(melodia_value(&state, GaugeType::AssistEasy), 0.0);
+    assert!(!state.result_gauge().is_qualified());
+    assert!(!state.current_closes_play_on_zero());
+}

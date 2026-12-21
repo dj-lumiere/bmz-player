@@ -1863,6 +1863,7 @@ pub fn build_practice_prepared_from_preloaded(
     let (practice_gauge, gauge_auto_shift, bottom_shiftable_gauge) =
         practice_gauge_runtime_options(profile, property.gauge, &options);
     options.gauge_override = Some(practice_gauge);
+    options.practice_gauge = true;
     options.gauge_property = property.gauge_category_override(profile.play.rule_mode);
     options.gauge_auto_shift = gauge_auto_shift;
     options.bottom_shiftable_gauge = bottom_shiftable_gauge;
@@ -1938,6 +1939,10 @@ pub(super) fn practice_gauge_runtime_options(
     practice_gauge: PracticeGaugeType,
     options: &PlaySessionOptions,
 ) -> (GaugeType, GaugeAutoShiftMode, GaugeType) {
+    if profile.play.rule_mode == RuleMode::Melodia {
+        // Melodia shifts a normal play only. A practice stays on its one gauge.
+        return (practice_gauge.gauge_type(), GaugeAutoShiftMode::Off, GaugeType::AssistEasy);
+    }
     let select_gauge =
         options.gauge_override.unwrap_or_else(|| gauge_type_from_config(profile.play.gauge));
     let profile_auto_shift = if options.gauge_override.is_some() {

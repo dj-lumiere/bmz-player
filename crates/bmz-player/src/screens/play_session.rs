@@ -174,6 +174,8 @@ pub struct PlaySessionOptions {
     pub opponent_chart: Option<Arc<PlayableChart>>,
     pub sample_rate: u32,
     pub gauge_override: Option<GaugeType>,
+    /// A practice picks its one gauge and never shifts it, whatever the rule.
+    pub practice_gauge: bool,
     /// G-BATTLE opponent gauge reconstructed from the selected IR score.
     pub opponent_gauge_override: Option<GaugeType>,
     pub gauge_auto_shift: GaugeAutoShiftMode,
@@ -491,6 +493,7 @@ impl Default for PlaySessionOptions {
             opponent_chart: None,
             sample_rate: 48_000,
             gauge_override: None,
+            practice_gauge: false,
             opponent_gauge_override: None,
             gauge_auto_shift: GaugeAutoShiftMode::Off,
             bottom_shiftable_gauge: GaugeType::AssistEasy,

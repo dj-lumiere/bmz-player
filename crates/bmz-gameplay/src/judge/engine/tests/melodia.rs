@@ -17,14 +17,14 @@ fn judge_of(outcome: &JudgeOutcome) -> Judge {
 #[test]
 fn window_edges_are_inclusive() {
     let cases = [
-        (30_000, Judge::PGreat),
-        (30_001, Judge::Great),
+        (25_000, Judge::PGreat),
+        (25_001, Judge::Great),
         (80_000, Judge::Great),
         (80_001, Judge::Good),
         (130_000, Judge::Good),
         (130_001, Judge::Bad),
         (180_000, Judge::Bad),
-        (-30_000, Judge::PGreat),
+        (-25_000, Judge::PGreat),
         (-80_000, Judge::Great),
         (-130_000, Judge::Good),
         (-180_000, Judge::Bad),
@@ -76,7 +76,7 @@ fn a_press_takes_the_earliest_unjudged_note_in_range() {
 #[test]
 fn the_same_windows_apply_to_the_scratch() {
     let chart = chart_with_lane_tap(Lane::Scratch, TimeUs(1_000_000));
-    let outcome = melodia().process_input(&chart, press_lane_at(Lane::Scratch, TimeUs(1_030_000)));
+    let outcome = melodia().process_input(&chart, press_lane_at(Lane::Scratch, TimeUs(1_025_000)));
     assert_eq!(judge_of(&outcome), Judge::PGreat);
 }
 
@@ -288,15 +288,15 @@ fn ranked_and_playback_rate_windows_keep_the_melodia_widths() {
     let window = engine.core.window_set.note;
     assert_eq!(
         (window.pgreat_us, window.great_us, window.good_us, window.bad_slow_us),
-        (45_000, 120_000, 195_000, 270_000)
+        (37_500, 120_000, 195_000, 270_000)
     );
     // A VERY HARD rank at normal speed.
     let mut engine = melodia();
     engine.set_ranked_window_set(base, 33, RuleMode::Melodia, KeyMode::K7, 100);
-    assert_eq!(engine.core.window_set.note.pgreat_us, 14_925);
+    assert_eq!(engine.core.window_set.note.pgreat_us, 15_000);
     // The ranked windows still judge a press with the Melodia edges.
     let chart = chart_with_tap(TimeUs(1_000_000));
-    let outcome = engine.process_input(&chart, press_at(TimeUs(1_014_925)));
+    let outcome = engine.process_input(&chart, press_at(TimeUs(1_015_000)));
     assert_eq!(judge_of(&outcome), Judge::PGreat);
 }
 

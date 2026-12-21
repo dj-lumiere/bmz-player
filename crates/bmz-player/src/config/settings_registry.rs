@@ -1139,3 +1139,29 @@ mod tests {
         assert_eq!(profile.play.play_exit_hold_ms, PLAY_EXIT_HOLD_MAX_MS);
     }
 }
+
+#[cfg(test)]
+mod melodia_gauge_tests {
+    use super::*;
+
+    #[test]
+    fn the_gauge_settings_are_fixed_under_melodia_and_free_otherwise() {
+        let mut profile = ProfileConfig::new_default("test", "Test", 1);
+        profile.play.gauge = GaugeTypeConfig::Normal;
+        assert!(adjust_settings_value(&mut profile, SettingsEntryId::Gauge, 1));
+        profile.play.rule_mode = RuleMode::Melodia;
+        let before = (profile.play.gauge, profile.play.gauge_auto_shift, profile.play.bottom_shiftable_gauge);
+        for id in
+            [SettingsEntryId::Gauge, SettingsEntryId::GaugeAutoShift, SettingsEntryId::BottomShiftableGauge]
+        {
+            assert!(!adjust_settings_value(&mut profile, id, 1), "{id:?}");
+            assert!(format_settings_value(&profile, id).contains("fixed"));
+        }
+        assert_eq!(
+            (profile.play.gauge, profile.play.gauge_auto_shift, profile.play.bottom_shiftable_gauge),
+            before
+        );
+        // An unrelated setting still changes.
+        assert!(adjust_settings_value(&mut profile, SettingsEntryId::MasterVolume, 1));
+    }
+}

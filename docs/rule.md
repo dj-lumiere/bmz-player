@@ -339,8 +339,8 @@ NO_GOODで18／40／40ms、NO_GREATで18／18／18msです。
 
 Melodia は Melodia プレイヤーの判定とゲージに合わせたルールです。スコアとリプレイは `rule_mode = Melodia` で保存し、どのIRにも送りません。LR2と同じく比較対象のルールには加えられません。
 
-- 判定幅は COOL / GREAT / GOOD / BAD = ±30 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
-  判定ランクは COOL だけを動かします (`7.5 + 22.5 × DEFEXRANK / 100` ms)。`#RANK 0..4` は DEFEXRANK 33 / 67 / 100 / 133 / 167 として扱います。
+- 判定幅は COOL / GREAT / GOOD / BAD = ±25 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
+  判定ランクは COOL だけを動かします (`10 + 15 × DEFEXRANK / 100` ms。VERY HARD 15、HARD 20、NORMAL 25、EASY 30、VERY EASY 35 ms で、GREAT を超えません)。`#RANK 0..4` は DEFEXRANK 33 / 67 / 100 / 133 / 167 として扱います。
 - 押した時に ±180 ms 以内に未判定のノーツがなければ EMPTY (空POOR) です。ノーツは残り、+180 ms を過ぎると MISS になります。押した時は一番早い未判定ノーツを判定します。
 - コンボは COOL / GREAT で増え、GOOD は変わらず、BAD / MISS で切れます。EMPTY は変えません。
 - ゲージはすべてサバイバルで 100% から始まり、0% で失敗します。A-EZ は 0% になっても最後まで続きますが、0% のままで FAILED です。BAD / MISS のダメージは A-EZ 0.75 / 1.25、EZ 1.5 / 2.5、NM 3 / 5、HD 5 / 9、EXH 10 / 18 で、HAZARD は BAD / MISS で即失敗です。

@@ -206,11 +206,11 @@ impl WinitApp {
                 crate::skin_extension::hsfix_index(hs_fix_option_from_profile(config.hs_fix))
             }),
             gauge_auto_shift_index: Some(bmz_render::skin::select_gauge_auto_shift_index(
-                gauge_auto_shift_as_str(self.select.gauge_auto_shift_option),
+                gauge_auto_shift_as_str(self.effective_gauge_auto_shift_option()),
             )),
             bottom_shiftable_gauge_index: Some(
                 bmz_render::skin::select_bottom_shiftable_gauge_index(
-                    bottom_shiftable_gauge_as_str(self.select.bottom_shiftable_gauge_option),
+                    bottom_shiftable_gauge_as_str(self.effective_bottom_shiftable_gauge_option()),
                 ),
             ),
             judge_algorithm_index: Some(crate::skin_extension::judge_algorithm_index(
@@ -438,11 +438,11 @@ impl WinitApp {
                 .chart_replication_mode
                 .as_str()
                 .to_string(),
-            gauge: gauge_option_as_str(self.select.gauge_option).to_string(),
-            gauge_auto_shift: gauge_auto_shift_as_str(self.select.gauge_auto_shift_option)
+            gauge: gauge_option_as_str(self.effective_gauge_option()).to_string(),
+            gauge_auto_shift: gauge_auto_shift_as_str(self.effective_gauge_auto_shift_option())
                 .to_string(),
             bottom_shiftable_gauge: bottom_shiftable_gauge_as_str(
-                self.select.bottom_shiftable_gauge_option,
+                self.effective_bottom_shiftable_gauge_option(),
             )
             .to_string(),
             double_option: self.select.double_option.as_str().to_string(),

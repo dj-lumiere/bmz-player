@@ -60,6 +60,17 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                         );
                     }
                 });
+            if profile.play.rule_mode == RuleMode::Melodia {
+                // Every Melodia play starts on HAZARD and shifts down to A-EZ.
+                ui.add_enabled_ui(false, |ui| {
+                    ui.label(format!("{}: HAZARD", tr!(text, "profile-play-gauge")));
+                    ui.label(format!(
+                        "{}: AUTO SHIFT, HAZARD to ASSIST EASY",
+                        tr!(text, "profile-play-gauge-auto-shift")
+                    ));
+                    ui.label(format!("{}: ASSIST EASY", tr!(text, "profile-play-gas-floor")));
+                });
+            } else {
             egui::ComboBox::new("profile_gauge", tr!(text, "profile-play-gauge"))
                 .selected_text(gauge_label(profile.play.gauge))
                 .show_ui(ui, |ui| {
@@ -103,6 +114,7 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                         ui.selectable_value(&mut profile.play.bottom_shiftable_gauge, value, label);
                     }
                 });
+            }
             egui::ComboBox::new("profile_random", tr!(text, "profile-play-random"))
                 .selected_text(random_label(profile.play.random))
                 .show_ui(ui, |ui| {

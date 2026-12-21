@@ -140,7 +140,7 @@ impl Fixture {
     fn melodia_key(&self) -> ScoreKey {
         ScoreKey::with_options(
             self.sha,
-            LnScorePolicy::AutoLn,
+            LnScorePolicy::ForceHcn,
             crate::select_options::DoubleOptionScoreBucket::Off,
             RuleMode::Melodia,
         )
@@ -196,6 +196,32 @@ fn a_perfect_replay_is_excellent() {
     let best = fixture.score_db.best_scores_for_charts(&[fixture.melodia_key()]).unwrap().remove(0);
     assert_eq!((best.ex_score, best.bp), (1200, 0));
     assert_eq!(best.clear_type, "Max");
+}
+
+#[test]
+fn an_earlier_melodia_slot_in_another_ln_bucket_is_rescored_into_the_current_one() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("old", &[Some(0), Some(0), Some(0), Some(0)]);
+    // A Melodia play recorded before the long note setting was fixed: the AutoLn bucket.
+    let old = ReplaySlotRecord { rule_mode: RuleMode::Melodia, ..slot.clone() };
+    fixture.add_slot(&old);
+    let summary = fixture.rescore();
+    assert_eq!((summary.total, summary.rescored), (1, 1), "{summary:?}");
+    let best = fixture.score_db.best_scores_for_charts(&[fixture.melodia_key()]).unwrap().remove(0);
+    assert_eq!(best.ex_score, 1200);
+    assert_eq!(best.ln_policy, LnScorePolicy::ForceHcn);
+    // The old slot is still there, and a slot already in the current bucket is not taken again.
+    let old_key = ScoreKey::with_options(
+        fixture.sha,
+        LnScorePolicy::AutoLn,
+        crate::select_options::DoubleOptionScoreBucket::Off,
+        RuleMode::Melodia,
+    );
+    assert!(fixture.score_db.replay_slots_for_chart(old_key).unwrap().iter().any(Option::is_some));
+    let again = fixture.rescore();
+    assert_eq!(again.total, 1, "{again:?}");
+    assert_eq!(again.rescored, 0, "{again:?}");
+    assert_eq!(again.unchanged, 1, "{again:?}");
 }
 
 #[test]

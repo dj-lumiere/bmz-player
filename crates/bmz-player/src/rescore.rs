@@ -215,7 +215,8 @@ pub fn rescore_all(
     if let Err(error) = backfill_melodia_chart_max(ctx) {
         tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
     }
-    let slots = ctx.score_db.replay_slots_except_rule(RuleMode::Melodia)?;
+    let slots =
+        ctx.score_db.replay_slots_to_rescore(RuleMode::Melodia, LnScorePolicy::ForceHcn)?;
     // One replay file can sit in several slots.
     let mut seen = std::collections::HashSet::new();
     let slots: Vec<ReplaySlotRecord> =
@@ -339,9 +340,11 @@ fn rescore_replay(
         return Ok(RescoreOutcome::Skipped(SkipReason::Assist));
     }
 
+    // Melodia has one kind of long note, so every rescored score goes into the ForceHcn bucket,
+    // whatever the replay was recorded with.
     let score_key = ScoreKey::with_options(
         slot.chart_sha256,
-        slot.ln_policy,
+        LnScorePolicy::ForceHcn,
         slot.double_option,
         RuleMode::Melodia,
     );

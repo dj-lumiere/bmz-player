@@ -122,6 +122,26 @@ impl ScoreDatabase {
             .collect())
     }
 
+    /// The replay slots a Melodia rescore takes: the slots of every other rule, and the slots of
+    /// `rule` whose long note policy is not `fixed_ln`, which an earlier Melodia kept in another
+    /// bucket. The old rows stay as they are.
+    pub fn replay_slots_to_rescore(
+        &self,
+        rule: RuleMode,
+        fixed_ln: LnScorePolicy,
+    ) -> Result<Vec<ReplaySlotRecord>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT chart_sha256, ln_policy, double_option, rule_mode, slot, rule, replay_path, played_at, ex_score, bp, cb, max_combo, clear_rank, source_kind, source_path, source_fingerprint
+             FROM replay_slots
+             WHERE (rule_mode != ?1 OR ln_policy != ?2) AND replay_path != ''
+             ORDER BY chart_sha256, ln_policy, double_option, rule_mode, slot",
+        )?;
+        let rows = stmt
+            .query_map(params![rule.as_str(), fixed_ln.as_str()], replay_slot_record_from_row)?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     /// Every replay slot of a single chart that is not scored under `except`.
     pub fn replay_slots_except_rule(&self, except: RuleMode) -> Result<Vec<ReplaySlotRecord>> {
         let mut stmt = self.conn.prepare(

@@ -300,6 +300,15 @@ fn course_result_summary_for_skin_uses_aggregate_course_values() {
     let melodia_summary = course_result_summary_for_skin(&melodia_course);
     assert!(melodia_summary.melodia);
     assert_eq!((melodia_summary.melodia_max_score, melodia_summary.melodia_ticks), (3_600, 12));
+    // The course result skin snapshot reads the summed maximum and ticks.
+    let snapshot = crate::app::scene_state::result_snapshot(
+        &melodia_summary,
+        &crate::config::profile_config::ProfileConfig::new_default("t", "T", 1),
+    );
+    assert_eq!(
+        (snapshot.melodia_max_score, snapshot.melodia_judged_max, snapshot.melodia_ticks),
+        (3_600, 3_600, 12)
+    );
     let mut summary = course_result_summary_for_skin(&course);
     assert_eq!(summary.chart_md5, Some([2; 16]));
     assert_eq!(summary.chart_sha256, Some([3; 32]));

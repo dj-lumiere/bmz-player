@@ -86,11 +86,11 @@ impl WinitApp {
                     text.text("latency-test-no-save")
                 ));
             } else {
-                window.set_title(window_title_for_scene(scene_kind));
+                window.set_title(&window_title_for_scene(scene_kind));
             }
         }
         self.publish_discord_presence_for_scene(scene_kind);
-        tracing::info!(scene = ?scene_kind, title = window_title_for_scene(scene_kind), "app scene active");
+        tracing::info!(scene = ?scene_kind, title = %window_title_for_scene(scene_kind), "app scene active");
     }
 
     pub(super) fn sync_discord_presence_config(&mut self) {

@@ -374,7 +374,10 @@ fn lua_skin_main_state_version_text_is_available_during_load() {
             .unwrap();
 
     assert!(loaded.warnings.is_empty());
-    assert_eq!(loaded.value["text"][0]["constantText"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        loaded.value["text"][0]["constantText"],
+        format!("(bmz-player {})", env!("CARGO_PKG_VERSION"))
+    );
 }
 
 #[test]

@@ -30,7 +30,7 @@ pub(super) fn window_attributes_from_config(
     video: &crate::config::app_config::VideoConfig,
 ) -> WindowAttributes {
     WindowAttributes::default()
-        .with_title("bmz-player")
+        .with_title(super::integration_support::client_display_name())
         .with_window_icon(app_window_icon())
         .with_inner_size(PhysicalSize::new(video.width.max(1), video.height.max(1)))
 }

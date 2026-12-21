@@ -551,12 +551,11 @@ impl WinitApp {
     }
 
     pub(super) fn always_overlay_text(&self) -> String {
-        let player_name = env!("CARGO_PKG_NAME");
-        let player_version = env!("CARGO_PKG_VERSION");
+        let client = super::integration_support::client_display_name();
         let (autoplay, replay_playback) = self.playback_flags_for_overlay();
         match playback_overlay_suffix(self.session_mode_for_overlay(), autoplay, replay_playback) {
-            Some(suffix) => format!("{player_name} {player_version} {suffix}"),
-            None => format!("{player_name} {player_version}"),
+            Some(suffix) => format!("{client} {suffix}"),
+            None => client,
         }
     }
 

@@ -9,13 +9,19 @@ pub(super) fn scene_kind(scene: &AppSceneSnapshot) -> AppSceneKind {
     }
 }
 
-pub(super) fn window_title_for_scene(scene_kind: AppSceneKind) -> &'static str {
-    match scene_kind {
-        AppSceneKind::Select => "bmz-player - Select",
-        AppSceneKind::Decide => "bmz-player - Decide",
-        AppSceneKind::Play => "bmz-player - Play",
-        AppSceneKind::Result => "bmz-player - Result",
-    }
+/// The client name the fork shows to the player. The package name and version stay bmz-player's.
+pub(crate) fn client_display_name() -> String {
+    format!("Melodia (bmz-player {})", env!("CARGO_PKG_VERSION"))
+}
+
+pub(super) fn window_title_for_scene(scene_kind: AppSceneKind) -> String {
+    let scene = match scene_kind {
+        AppSceneKind::Select => "Select",
+        AppSceneKind::Decide => "Decide",
+        AppSceneKind::Play => "Play",
+        AppSceneKind::Result => "Result",
+    };
+    format!("{} - {scene}", client_display_name())
 }
 
 pub(super) fn discord_key_mode_label(key_mode: KeyMode) -> String {

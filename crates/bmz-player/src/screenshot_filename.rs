@@ -108,6 +108,14 @@ impl ScreenshotStem {
     }
 }
 
+/// The label of a lamp. The Melodia rule has no LIGHT ASSIST EASY, so its A-EZ clear is ASSISTED.
+fn clear_label_for(clear: ClearType, melodia: bool) -> &'static str {
+    if melodia && clear == ClearType::AssistEasy {
+        return "ASSISTED CLEAR";
+    }
+    clear_label(clear)
+}
+
 fn clear_label(clear: ClearType) -> &'static str {
     match clear {
         ClearType::NoPlay => "NO PLAY",
@@ -270,7 +278,7 @@ pub(crate) fn filename_stem(
     let template = template_body(template);
     let template = if template.is_empty() { scene.default_template() } else { template };
     let result = fields.result.as_ref();
-    let clear = result.map_or("", |score| clear_label(score.clear));
+    let clear = result.map_or("", |score| clear_label_for(score.clear, score.per_note == 300));
     let rank = result
         .and_then(|score| score_rank_index_scaled(score.ex_score, score.notes, score.per_note))
         .map_or("", |rank| ["AAA", "AA", "A", "B", "C", "D", "E", "F"][rank]);
@@ -489,6 +497,10 @@ mod tests {
             (ClearType::Max, "MAX"),
         ] {
             assert_eq!(clear_label(clear), expected);
+            // Only the Melodia rule renames the A-EZ lamp.
+            let melodia = if clear == ClearType::AssistEasy { "ASSISTED CLEAR" } else { expected };
+            assert_eq!(clear_label_for(clear, true), melodia);
+            assert_eq!(clear_label_for(clear, false), expected);
         }
     }
 }

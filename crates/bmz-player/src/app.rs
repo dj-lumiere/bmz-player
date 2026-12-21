@@ -60,7 +60,8 @@ use crate::config::app_config::{
 };
 use crate::config::app_settings_registry::{AppSettingsChoices, AppSettingsEntryId};
 use crate::config::key_config::{
-    KeyBindingSlot, KeyBindingTarget, apply_play_binding, clear_play_binding,
+    KeyBindingSlot, KeyBindingTarget, apply_play_binding, apply_play_binding_for_device,
+    clear_play_binding,
 };
 use crate::config::load::load_profile_config_with_skin_paths;
 use crate::config::play::{

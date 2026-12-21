@@ -1063,3 +1063,127 @@ fn controller_slot_for_lane_splits_double_play_sides() {
     assert_eq!(controller_slot_for_lane(KeyMode::K7, LaneConfig::Key1), KeyBindingSlot::Controller);
     assert_eq!(controller_slot_for_lane(KeyMode::K9, LaneConfig::Key8), KeyBindingSlot::Controller);
 }
+
+#[test]
+fn a_controller_button_can_belong_to_one_controller_and_round_trips() {
+    use crate::config::play_input::{lane_binding_for_key_mode_with_slots, normalize_profile_input};
+    use crate::input::gamepad::{GamepadSlotMap, named_gamepad_device};
+    use bmz_core::lane::Lane;
+    use bmz_gameplay::input::backend::{DeviceId, PhysicalControl};
+
+    let mut profile = ProfileConfig::new_default("default", "Default", 0);
+    let controller = |lane| key_target(lane, KeyBindingSlot::Controller);
+    // Controller A (device 16) owns Button13 for KEY1, controller B (device 17) owns it for KEY2.
+    let a = named_gamepad_device("pad-a");
+    let b = named_gamepad_device("pad-b");
+    apply_play_binding_for_device(
+        &mut profile.input,
+        KeyMode::K7,
+        controller(LaneConfig::Key1),
+        "Button13",
+        Some(&a),
+    )
+    .unwrap();
+    apply_play_binding_for_device(
+        &mut profile.input,
+        KeyMode::K7,
+        controller(LaneConfig::Key2),
+        "Button13",
+        Some(&b),
+    )
+    .unwrap();
+
+    // The UI shows which controller a button belongs to.
+    assert_eq!(
+        format_play_binding(&profile, KeyMode::K7, controller(LaneConfig::Key1)),
+        "Button13 @ pad-a"
+    );
+    assert_eq!(
+        format_play_binding(&profile, KeyMode::K7, controller(LaneConfig::Key2)),
+        "Button13 @ pad-b"
+    );
+
+    // The profile round-trips and the device stays in the entry.
+    let restored: ProfileConfig = toml::from_str(&toml::to_string(&profile).unwrap()).unwrap();
+    assert!(restored.input.play["7k"].bindings.iter().any(|entry| entry.device == a));
+    let mut input = restored.input;
+    normalize_profile_input(&mut input);
+
+    let pads = [
+        crate::input::gamepad::ConnectedGamepad {
+            stable_id: "pad-a".into(),
+            backend_id: 0,
+            device_id: DeviceId(16),
+            name: "Pad A".into(),
+            is_connected: true,
+        },
+        crate::input::gamepad::ConnectedGamepad {
+            stable_id: "pad-b".into(),
+            backend_id: 1,
+            device_id: DeviceId(17),
+            name: "Pad B".into(),
+            is_connected: true,
+        },
+    ];
+    let slots = GamepadSlotMap::default().with_named_pads(&pads);
+    let binding = lane_binding_for_key_mode_with_slots(&input, KeyMode::K7, slots).unwrap();
+    let button = PhysicalControl::GamepadButton("Button13".into());
+    assert_eq!(binding.resolve(DeviceId(16), &button), Some(Lane::Key1));
+    assert_eq!(binding.resolve(DeviceId(17), &button), Some(Lane::Key2));
+    // A third controller's Button13 does nothing.
+    assert_eq!(binding.resolve(DeviceId(18), &button), None);
+
+    // Controller A is unplugged: its button is not matched by another controller.
+    let only_b = GamepadSlotMap::default().with_named_pads(&pads[1..]);
+    let binding = lane_binding_for_key_mode_with_slots(&input, KeyMode::K7, only_b).unwrap();
+    assert_eq!(binding.resolve(DeviceId(16), &button), None);
+    assert_eq!(binding.resolve(DeviceId(17), &button), Some(Lane::Key2));
+}
+
+#[test]
+fn old_controller_bindings_stay_for_any_controller() {
+    use crate::config::play_input::lane_binding_for_key_mode_with_slots;
+    use crate::input::gamepad::GamepadSlotMap;
+    use bmz_core::lane::Lane;
+    use bmz_gameplay::input::backend::{DeviceId, PhysicalControl};
+
+    let mut profile = ProfileConfig::new_default("default", "Default", 0);
+    // The key config without a device keeps writing the shared `gamepad` entry.
+    apply_play_binding(
+        &mut profile.input,
+        KeyMode::K7,
+        key_target(LaneConfig::Key1, KeyBindingSlot::Controller),
+        "Button13",
+    )
+    .unwrap();
+    assert_eq!(
+        format_play_binding(&profile, KeyMode::K7, key_target(LaneConfig::Key1, KeyBindingSlot::Controller)),
+        "Button13"
+    );
+    let binding = lane_binding_for_key_mode_with_slots(
+        &profile.input,
+        KeyMode::K7,
+        GamepadSlotMap::default(),
+    )
+    .unwrap();
+    let button = PhysicalControl::GamepadButton("Button13".into());
+    for device in [DeviceId(16), DeviceId(17), DeviceId(40)] {
+        assert_eq!(binding.resolve(device, &button), Some(Lane::Key1));
+    }
+    // A profile saved before the setting existed turns it on when it is read.
+    let text = toml::to_string(&profile.input).unwrap().replace("bind_controllers_to_device = true\n", "");
+    let restored: crate::config::profile_config::ProfileInputConfig = toml::from_str(&text).unwrap();
+    assert!(restored.bind_controllers_to_device);
+}
+
+#[test]
+fn stable_ids_inside_a_device_string_are_parsed_exactly() {
+    use crate::input::gamepad::{named_gamepad_device, named_gamepad_stable_id};
+    assert_eq!(named_gamepad_stable_id(&named_gamepad_device("gilrs:0")), Some("gilrs:0"));
+    assert_eq!(named_gamepad_stable_id("GAMEPAD:abc"), Some("abc"));
+    for device in ["gamepad", "gamepad1", "gamepad2", "keyboard", "gamepad:", "midi"] {
+        assert_eq!(named_gamepad_stable_id(device), None, "{device}");
+    }
+    assert!(crate::config::play_input::is_gamepad_device("gamepad:gilrs:0"));
+    assert_eq!(crate::config::play_input::gamepad_player_index("gamepad:gilrs:0"), None);
+}

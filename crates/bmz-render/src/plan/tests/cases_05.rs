@@ -87,7 +87,14 @@ fn row_status_label_shows_not_owned_for_unregistered_songs() {
         table_level: "12".to_string(),
         ..SelectRowSnapshot::default()
     };
-    assert_eq!(row_status_label(Some(&unowned)), "NOT OWNED");
+    assert_eq!(row_status_label(Some(&unowned), false), "NOT OWNED");
+    let assisted = SelectRowSnapshot {
+        in_library: true,
+        clear_type: "AssistEasy".to_string(),
+        ..SelectRowSnapshot::default()
+    };
+    assert_eq!(row_status_label(Some(&assisted), true), "ASSISTED");
+    assert_eq!(row_status_label(Some(&assisted), false), "AEASY");
 }
 
 #[test]

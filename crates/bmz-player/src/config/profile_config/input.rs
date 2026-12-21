@@ -86,6 +86,16 @@ pub struct ProfileInputConfig {
     /// E2 + 皿、E1 + 鍵盤の HS 操作には影響しない。
     #[serde(default)]
     pub invert_e2_key_green_number: bool,
+    /// A controller button assigned in the key config belongs to the controller that was pressed
+    /// (`device = "gamepad:<stable id>"`), so the same button on another controller does nothing.
+    /// OFF stores it for any controller (`device = "gamepad"`), as old profiles do.
+    /// Bindings already saved keep the device they have.
+    #[serde(default = "default_bind_controllers_to_device")]
+    pub bind_controllers_to_device: bool,
+}
+
+fn default_bind_controllers_to_device() -> bool {
+    true
 }
 
 impl ProfileInputConfig {
@@ -110,6 +120,7 @@ impl ProfileInputConfig {
             keyboard_release_bounce_ms,
             controller_release_bounce_ms,
             invert_e2_key_green_number,
+            bind_controllers_to_device,
         } = self;
         *select_input_mode == other.select_input_mode
             && *start_key == other.start_key
@@ -125,6 +136,7 @@ impl ProfileInputConfig {
             && *keyboard_release_bounce_ms == other.keyboard_release_bounce_ms
             && *controller_release_bounce_ms == other.controller_release_bounce_ms
             && *invert_e2_key_green_number == other.invert_e2_key_green_number
+            && *bind_controllers_to_device == other.bind_controllers_to_device
     }
 }
 

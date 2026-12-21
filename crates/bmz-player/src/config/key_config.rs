@@ -720,7 +720,17 @@ pub fn format_play_binding(
                     return label;
                 }
             }
-            format_target_control(&bindings, target)
+            let label = format_target_control(&bindings, target);
+            // A button that belongs to one controller shows which.
+            if target.slot() == KeyBindingSlot::Controller
+                && let Some(stable_id) = bindings
+                    .iter()
+                    .filter(|entry| entry.lane == Some(write::lane_for_target(target)))
+                    .find_map(|entry| crate::input::gamepad::named_gamepad_stable_id(&entry.device))
+            {
+                return format!("{label} @ {stable_id}");
+            }
+            label
         }
     }
 }

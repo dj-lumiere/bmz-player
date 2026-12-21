@@ -30,9 +30,8 @@ impl WinitApp {
                 return;
             }
             pending.pad_deadline = None;
-            let slots = crate::input::gamepad::GamepadSlotMap::from_device_ids(
-                resolve_gamepad_runtime_slots(&self.boot.app_config.input, self.gamepad.as_ref()),
-            );
+            let slots =
+                resolve_gamepad_slot_map(&self.boot.app_config.input, self.gamepad.as_ref());
             pending.gamepad_slots = slots;
             if let Some(start) = &mut self.play.pending_play_start
                 && start.chart_id == pending.chart_id

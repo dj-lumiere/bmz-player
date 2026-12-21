@@ -85,6 +85,11 @@ impl BindingDevice {
         if trimmed.eq_ignore_ascii_case("hid") {
             return Some(Self::Hid);
         }
+        // A binding that names a controller opens the same menu actions as any controller. Only
+        // the play lanes tell the controllers apart.
+        if crate::input::gamepad::named_gamepad_stable_id(trimmed).is_some() {
+            return Some(Self::AnyController);
+        }
         gamepad_player_index(trimmed)
             .and_then(PlayerSide::from_player_index)
             .map(Self::ControllerSlot)

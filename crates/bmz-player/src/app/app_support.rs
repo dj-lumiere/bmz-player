@@ -490,3 +490,18 @@ pub(super) fn resolve_gamepad_runtime_slots(
         &connected,
     )
 }
+
+/// The slot map with the connected controllers, so a binding that names one can be matched.
+pub(super) fn resolve_gamepad_slot_map(
+    config: &GlobalInputConfig,
+    backend: Option<&crate::input::capture::InputCapture>,
+) -> crate::input::gamepad::GamepadSlotMap {
+    let connected = backend
+        .into_iter()
+        .flat_map(crate::input::capture::InputCapture::connected_gamepads)
+        .collect::<Vec<_>>();
+    crate::input::gamepad::GamepadSlotMap::from_device_ids(resolve_gamepad_runtime_slots(
+        config, backend,
+    ))
+    .with_named_pads(&connected)
+}

@@ -89,6 +89,9 @@ impl ControlInputEvent {
 /// app全体で共有する押下集合とkeyboard bounce状態。
 #[derive(Default)]
 pub(super) struct AppInputRuntime {
+    /// The controller that was pressed last. A controller button assigned in the key config
+    /// belongs to it.
+    pub(super) last_controller_press: Option<DeviceId>,
     // Window releases still belong to egui across a game backend reset.
     pub(super) window_egui: HashSet<PhysicalKey>,
     pub(super) keyboard: super::keyboard::KeyboardState,

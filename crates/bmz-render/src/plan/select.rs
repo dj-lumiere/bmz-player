@@ -120,7 +120,14 @@ pub(super) fn plan_select(
             rect: Rect { x: 0.78, y: row_y, width: 0.14, height: 0.065 },
             color: right_bg,
         });
-        push_select_score_text(&text, &mut commands, snapshot_row, row_y, selected);
+        push_select_score_text(
+            &text,
+            &mut commands,
+            snapshot_row,
+            row_y,
+            selected,
+            snapshot.rule_mode_index == 4,
+        );
     }
     text.push_text(
         &mut commands,
@@ -298,6 +305,7 @@ pub(super) fn push_select_score_text(
     row: Option<&SelectRowSnapshot>,
     row_y: f32,
     selected: bool,
+    melodia: bool,
 ) {
     if row.map(|r| r.is_folder).unwrap_or(false) {
         text.push_text(
@@ -317,7 +325,7 @@ pub(super) fn push_select_score_text(
         return;
     }
 
-    let status = row_status_label(row);
+    let status = row_status_label(row, melodia);
     text.push_text(
         commands,
         &status,
@@ -354,7 +362,7 @@ pub(super) fn push_select_score_text(
     }
 }
 
-pub(super) fn row_status_label(row: Option<&SelectRowSnapshot>) -> String {
+pub(super) fn row_status_label(row: Option<&SelectRowSnapshot>, melodia: bool) -> String {
     let Some(row) = row else {
         return "EMPTY".to_string();
     };
@@ -364,7 +372,12 @@ pub(super) fn row_status_label(row: Option<&SelectRowSnapshot>) -> String {
     if !row.in_library {
         return "NOT OWNED".to_string();
     }
-    let clear_type = clear_type_label(&row.clear_type);
+    // The Melodia rule has no LIGHT ASSIST EASY: its A-EZ clear is an ASSISTED clear.
+    let clear_type = if melodia && row.clear_type == "AssistEasy" {
+        "ASSISTED"
+    } else {
+        clear_type_label(&row.clear_type)
+    };
     if !clear_type.is_empty() {
         clear_type.to_string()
     } else if !row.table_level.is_empty() {

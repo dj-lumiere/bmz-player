@@ -200,7 +200,9 @@ impl WinitApp {
             )
             .ok()
         };
-        let gamepad_slots = resolve_gamepad_runtime_slots(&boot.app_config.input, gamepad.as_ref());
+        let gamepad_slot_map =
+            resolve_gamepad_slot_map(&boot.app_config.input, gamepad.as_ref());
+        let gamepad_slots = gamepad_slot_map.slot_device_ids;
         if let Some(backend) = &mut gamepad {
             backend.set_analog_config(
                 gamepad_scratch_configs(&boot.profile_config.input),
@@ -311,9 +313,7 @@ impl WinitApp {
             first_frame_startup_completed: false,
             shutdown_requested,
             renderer,
-            input: AppInputRuntime::with_gamepad_slots(
-                crate::input::gamepad::GamepadSlotMap::from_device_ids(gamepad_slots),
-            ),
+            input: AppInputRuntime::with_gamepad_slots(gamepad_slot_map),
             raw_input_bridge,
             gamepad,
             midi: Default::default(),

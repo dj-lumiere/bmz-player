@@ -294,4 +294,25 @@ mod tests {
         // A rule with a real clear line keeps it.
         assert_eq!(melodia_gauge_bar_border(0, 2, 80.0, 100.0), 80.0);
     }
+
+    #[test]
+    fn the_border_option_is_off_for_a_ez_ez_and_nm_under_melodia() {
+        let state = |rule: usize, gauge_type: i32| SkinDrawState {
+            rule_mode_index: rule,
+            gauge_type,
+            gauge: 50.0,
+            gauge_max: 100.0,
+            gauge_border: 0.0,
+            play_screen: true,
+            ..Default::default()
+        };
+        for gauge_type in 0..=2 {
+            assert!(!test_skin_op(1240, &[], &state(4, gauge_type)), "melodia {gauge_type}");
+            assert!(test_skin_op(1240, &[], &state(0, gauge_type)));
+        }
+        // HARD, EX-HARD and HAZARD keep it.
+        for gauge_type in 3..=5 {
+            assert!(test_skin_op(1240, &[], &state(4, gauge_type)));
+        }
+    }
 }

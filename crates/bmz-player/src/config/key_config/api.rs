@@ -7,6 +7,18 @@ pub fn apply_play_binding(
     target: KeyBindingTarget,
     control: &str,
 ) -> Result<(), crate::config::play_input::InheritError> {
+    apply_play_binding_for_device(input, key_mode, target, control, None)
+}
+
+/// `apply_play_binding`. With `named_device` (`gamepad:<stable id>`), a button of the shared
+/// controller row (`KeyBindingSlot::Controller`) belongs to that controller only.
+pub fn apply_play_binding_for_device(
+    input: &mut ProfileInputConfig,
+    key_mode: KeyMode,
+    target: KeyBindingTarget,
+    control: &str,
+    named_device: Option<&str>,
+) -> Result<(), crate::config::play_input::InheritError> {
     if let KeyBindingTarget::Action { action, slot } = target {
         apply_action_binding(input, action, slot, control);
         return Ok(());
@@ -43,6 +55,11 @@ pub fn apply_play_binding(
                         Some(control),
                     );
                 }
+                KeyBindingSlot::Controller if named_device.is_some() => {
+                    let device = named_device.expect("checked");
+                    remove_lane_device_bindings(&mut bindings, lane, "gamepad");
+                    bindings.push(gamepad_play_binding_for_device(device, control, lane));
+                }
                 KeyBindingSlot::Controller
                 | KeyBindingSlot::Controller1P
                 | KeyBindingSlot::Controller2P
@@ -69,10 +86,14 @@ pub fn apply_play_binding(
                 let mut gamepad =
                     read_scratch_gamepad_slots_for_device(&bindings, lane, slot.device());
                 gamepad.set(direction, Some(control.to_string()));
+                let named = named_device.filter(|_| slot == KeyBindingSlot::Controller);
+                if named.is_some() {
+                    remove_lane_device_bindings(&mut bindings, lane, "gamepad");
+                }
                 write_scratch_gamepad_bindings_for_device(
                     &mut bindings,
                     lane,
-                    slot.device(),
+                    named.unwrap_or(slot.device()),
                     &gamepad,
                 );
             }

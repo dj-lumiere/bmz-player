@@ -502,7 +502,8 @@ pub fn play_session_options_from_start(
         gamepad_slots: GamepadSlotMap::from_runtime_or_legacy(
             app_config.input.gamepad_slot_runtime_device_ids,
             app_config.input.gamepad_slot_gilrs_ids,
-        ),
+        )
+        .with_named_runtime(app_config.input.gamepad_named_runtime_ids),
     }
 }
 

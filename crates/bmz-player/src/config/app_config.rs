@@ -608,6 +608,9 @@ pub struct GlobalInputConfig {
     /// プレイ開始時に解決したbmz-gameplayのDeviceId。設定ファイルには保存しない。
     #[serde(skip)]
     pub gamepad_slot_runtime_device_ids: [Option<u32>; 2],
+    /// The connected controllers a binding can name, as (stable id hash, DeviceId). Not saved.
+    #[serde(skip)]
+    pub gamepad_named_runtime_ids: [Option<(u32, u32)>; crate::input::gamepad::MAX_NAMED_GAMEPADS],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1036,6 +1039,7 @@ impl Default for AppConfig {
                 gamepad_slot_device_ids: [None, None],
                 gamepad_slot_gilrs_ids: default_gamepad_slot_gilrs_ids(),
                 gamepad_slot_runtime_device_ids: [None, None],
+                gamepad_named_runtime_ids: Default::default(),
             },
             logging: LoggingConfig::default(),
             tables: DifficultyTablesConfig::default(),
@@ -1102,6 +1106,7 @@ impl GlobalInputConfig {
             gamepad_slot_device_ids,
             gamepad_slot_gilrs_ids,
             gamepad_slot_runtime_device_ids: _,
+            gamepad_named_runtime_ids: _,
         } = self;
         let stable_slots_eq = gamepad_slot_device_ids
             .iter()

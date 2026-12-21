@@ -82,7 +82,14 @@ impl WinitApp {
         let session = KeyConfigEditSession::begin(key_mode, target, &self.boot.profile_config);
         let result = match action {
             EguiKeyConfigAction::Bind { control, .. } => {
-                apply_play_binding(&mut self.boot.profile_config.input, key_mode, target, &control)
+                let named = self.named_controller_for_binding(target);
+                apply_play_binding_for_device(
+                    &mut self.boot.profile_config.input,
+                    key_mode,
+                    target,
+                    &control,
+                    named.as_deref(),
+                )
             }
             EguiKeyConfigAction::Clear { .. } => {
                 clear_play_binding(&mut self.boot.profile_config.input, key_mode, target)

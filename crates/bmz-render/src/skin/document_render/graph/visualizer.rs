@@ -71,6 +71,9 @@ macro_rules! skin_document_render_graph_visualizer_methods {
                 points.last().map(|point| point.gauge_type).unwrap_or(state.gauge_type)
             });
             let border = points.first().map(|point| point.border).unwrap_or(state.gauge_border);
+            // Melodia has no clear line: A-EZ, EZ and NM draw one colour all the way.
+            let border =
+                melodia_gauge_bar_border(state.rule_mode_index, display_gauge_type, border, max);
             let color_index = gaugegraph_color_index(display_gauge_type);
             let colors = gaugegraph_colors(graph, color_index, frame_alpha);
             let line_w = (2.0 / self.w.max(1) as f32).max(0.001);

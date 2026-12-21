@@ -266,6 +266,7 @@ pub fn default_profile_input() -> ProfileInputConfig {
         keyboard_release_bounce_ms: 0,
         controller_release_bounce_ms: 0,
         invert_e2_key_green_number: false,
+        bind_controllers_to_device: true,
     }
 }
 

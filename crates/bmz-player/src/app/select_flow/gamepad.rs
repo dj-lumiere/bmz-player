@@ -37,9 +37,7 @@ impl WinitApp {
         }
         let should_log_raw_input = self.should_log_gamepad_key_config_raw_input();
         let configs = gamepad_scratch_configs(&self.boot.profile_config.input);
-        let slots = crate::input::gamepad::GamepadSlotMap::from_device_ids(
-            resolve_gamepad_runtime_slots(&self.boot.app_config.input, self.gamepad.as_ref()),
-        );
+        let slots = resolve_gamepad_slot_map(&self.boot.app_config.input, self.gamepad.as_ref());
         self.update_gamepad_slot_assignment(slots);
         // アナログ皿の側ごとの設定も、進行中のプレーは開始時の割り当てで扱う。
         let analog_slots = self.input_slots();
@@ -147,6 +145,9 @@ impl WinitApp {
             _ => return,
         };
         let pressed = control_event.pressed;
+        if pressed && !midi {
+            self.input.last_controller_press = Some(device_event.device);
+        }
         let navigation_blocked =
             self.select_navigation_blocks_buffered_input(control_event.timestamp);
         if self.route_select_navigation_control(&control_event, navigation_blocked) {

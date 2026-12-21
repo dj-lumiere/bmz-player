@@ -396,7 +396,16 @@ pub(in crate::skin) fn test_skin_op(
         // BMSPlayer and compares the displayed gauge value with its configured maximum.
         230..=240 => gauge_range_option_matches(op, state),
         // OPTION_1P_BORDER_OR_MORE. A zero gauge fails even when the border is zero.
-        1240 => state.play_screen && state.gauge > 0.0 && state.gauge >= state.gauge_border,
+        1240 => {
+            // Melodia has no clear line for A-EZ, EZ and NM: they are always below it.
+            let border = melodia_gauge_bar_border(
+                state.rule_mode_index,
+                state.gauge_type,
+                state.gauge_border,
+                state.gauge_max,
+            );
+            state.play_screen && state.gauge > 0.0 && state.gauge >= border
+        }
         // Judgement-existence options are live on BMSPlayer as well as Result.
         // Play skins use negative BAD/POOR ops to gate full-combo effects.
         // EmptyPoor is beatoraja's MISS bucket.

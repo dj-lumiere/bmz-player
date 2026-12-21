@@ -435,6 +435,24 @@ impl WinitApp {
         self.commit_key_config_edit();
     }
 
+    /// The `device` of a binding that belongs to the controller that was pressed last. `None`
+    /// when the profile keeps buttons for any controller, the slot is not the shared controller
+    /// row, or the controller is not known.
+    pub(in crate::app) fn named_controller_for_binding(
+        &self,
+        target: KeyBindingTarget,
+    ) -> Option<String> {
+        if !self.boot.profile_config.input.bind_controllers_to_device
+            || target.slot() != KeyBindingSlot::Controller
+        {
+            return None;
+        }
+        let device = self.input.last_controller_press?;
+        let pads = self.gamepad.as_ref()?.connected_gamepads();
+        let pad = pads.iter().find(|pad| pad.device_id == device && pad.is_connected)?;
+        Some(crate::input::gamepad::named_gamepad_device(&pad.stable_id))
+    }
+
     pub(super) fn apply_key_config_button(&mut self, control: &str, midi: bool) {
         let Some(session) = self.select.key_config_edit.as_ref() else {
             return;
@@ -444,9 +462,14 @@ impl WinitApp {
         }
         let target = session.target;
         let key_mode = session.key_mode;
-        if let Err(error) =
-            apply_play_binding(&mut self.boot.profile_config.input, key_mode, target, control)
-        {
+        let named = self.named_controller_for_binding(target);
+        if let Err(error) = apply_play_binding_for_device(
+            &mut self.boot.profile_config.input,
+            key_mode,
+            target,
+            control,
+            named.as_deref(),
+        ) {
             tracing::warn!(%error, ?key_mode, ?target, control, "failed to apply controller binding");
             return;
         }

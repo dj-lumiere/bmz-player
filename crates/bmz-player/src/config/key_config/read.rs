@@ -272,7 +272,11 @@ pub(super) fn lane_controller_binding_in(
         let entries: Vec<&BindingConfigEntry> = bindings
             .iter()
             .filter(|entry| {
-                entry.device.eq_ignore_ascii_case(device)
+                // The shared controller row also holds the buttons that name one controller.
+                (entry.device.eq_ignore_ascii_case(device)
+                    || (device == "gamepad"
+                        && crate::input::gamepad::named_gamepad_stable_id(&entry.device)
+                            .is_some()))
                     && entry.lane == Some(lane)
                     && entry.action.is_none()
             })

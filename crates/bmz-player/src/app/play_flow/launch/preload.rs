@@ -924,11 +924,12 @@ impl WinitApp {
         app_config.audio.sample_rate = self.play_output_sample_rate();
         // 進行中のプレー (Practice の次のラウンド、クイックリトライを含む) は、開始時の
         // 割り当てを引き継ぐ。選曲へ戻ったあとの次のプレーから現在の割り当てを使う。
-        let slots =
-            self.play_session_gamepad_slots().map(|slots| slots.slot_device_ids).unwrap_or_else(
-                || resolve_gamepad_runtime_slots(&app_config.input, self.gamepad.as_ref()),
-            );
-        app_config.input.gamepad_slot_runtime_device_ids = slots.map(|id| id.map(|id| id.0));
+        let slots = self.play_session_gamepad_slots().unwrap_or_else(|| {
+            resolve_gamepad_slot_map(&app_config.input, self.gamepad.as_ref())
+        });
+        app_config.input.gamepad_slot_runtime_device_ids =
+            slots.slot_device_ids.map(|id| id.map(|id| id.0));
+        app_config.input.gamepad_named_runtime_ids = slots.named_runtime();
         app_config
     }
 

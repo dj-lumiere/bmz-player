@@ -70,6 +70,7 @@ mod tests {
             keyboard_release_bounce_ms: 0,
             controller_release_bounce_ms: 0,
             invert_e2_key_green_number: false,
+            bind_controllers_to_device: false,
         }
     }
 
@@ -115,6 +116,7 @@ mod tests {
             keyboard_release_bounce_ms: 0,
             controller_release_bounce_ms: 0,
             invert_e2_key_green_number: false,
+            bind_controllers_to_device: false,
         };
         let bindings = resolve_play_bindings(&input, KeyMode::K10).unwrap();
         assert!(bindings.iter().any(|e| e.lane == Some(LaneConfig::Key8)));
@@ -302,6 +304,7 @@ mod tests {
             keyboard_release_bounce_ms: 0,
             controller_release_bounce_ms: 0,
             invert_e2_key_green_number: false,
+            bind_controllers_to_device: false,
         };
         assert_eq!(
             validate_play_inherit_config(&input),

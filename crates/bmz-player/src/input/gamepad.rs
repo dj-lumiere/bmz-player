@@ -23,19 +23,47 @@ pub struct ConnectedGamepad {
     pub is_connected: bool,
 }
 
+/// How many controllers can be named in a binding at once.
+pub const MAX_NAMED_GAMEPADS: usize = 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct GamepadSlotMap {
     pub slot_device_ids: [Option<DeviceId>; 2],
+    /// The connected controllers, by the hash of their stable id, for bindings that name one
+    /// (`device = "gamepad:<stable id>"`).
+    pub named: [Option<(u32, DeviceId)>; MAX_NAMED_GAMEPADS],
+}
+
+/// The hash a binding that names a controller is matched by.
+pub fn gamepad_stable_id_hash(stable_id: &str) -> u32 {
+    stable_id
+        .bytes()
+        .fold(2_166_136_261u32, |hash, byte| hash.wrapping_mul(16_777_619) ^ u32::from(byte))
+}
+
+/// The stable id inside a `device = "gamepad:<stable id>"` binding. `None` for every other device.
+pub fn named_gamepad_stable_id(device: &str) -> Option<&str> {
+    let device = device.trim();
+    let (prefix, id) = device.split_at_checked("gamepad:".len())?;
+    (prefix.eq_ignore_ascii_case("gamepad:") && !id.is_empty()).then_some(id)
+}
+
+/// The config `device` of a binding that names this controller.
+pub fn named_gamepad_device(stable_id: &str) -> String {
+    format!("gamepad:{stable_id}")
 }
 
 impl GamepadSlotMap {
     pub fn from_device_ids(slot_device_ids: [Option<DeviceId>; 2]) -> Self {
-        Self { slot_device_ids }
+        Self { slot_device_ids, named: Default::default() }
     }
 
     /// Legacy gilrs slot indexes used by existing configuration and tests.
     pub fn from_slot_ids(slot_ids: [Option<u32>; 2]) -> Self {
-        Self { slot_device_ids: slot_ids.map(|id| id.map(gamepad_device_id_from_backend_index)) }
+        Self {
+            slot_device_ids: slot_ids.map(|id| id.map(gamepad_device_id_from_backend_index)),
+            named: Default::default(),
+        }
     }
 
     pub fn from_runtime_or_legacy(
@@ -47,6 +75,38 @@ impl GamepadSlotMap {
         } else {
             Self::from_slot_ids(legacy_slot_ids)
         }
+    }
+
+    /// The connected controllers a binding can name. Disconnected ones are not matched.
+    pub fn with_named_pads(mut self, pads: &[ConnectedGamepad]) -> Self {
+        self.named = Default::default();
+        for (slot, pad) in
+            self.named.iter_mut().zip(pads.iter().filter(|pad| pad.is_connected))
+        {
+            *slot = Some((gamepad_stable_id_hash(&pad.stable_id), pad.device_id));
+        }
+        self
+    }
+
+    /// The named controllers as saved in the app config's runtime ids.
+    pub fn with_named_runtime(mut self, named: [Option<(u32, u32)>; MAX_NAMED_GAMEPADS]) -> Self {
+        self.named = named.map(|pad| pad.map(|(hash, id)| (hash, DeviceId(id))));
+        self
+    }
+
+    pub fn named_runtime(self) -> [Option<(u32, u32)>; MAX_NAMED_GAMEPADS] {
+        self.named.map(|pad| pad.map(|(hash, id)| (hash, id.0)))
+    }
+
+    /// The device of the connected controller with this stable id.
+    pub fn device_id_for_stable_id(self, stable_id: &str) -> Option<DeviceId> {
+        let hash = gamepad_stable_id_hash(stable_id);
+        self.named.iter().flatten().find(|(known, _)| *known == hash).map(|(_, id)| *id)
+    }
+
+    /// The hash of the stable id of this device, if it is a known controller.
+    pub fn stable_hash_for_device(self, device: DeviceId) -> Option<u32> {
+        self.named.iter().flatten().find(|(_, id)| *id == device).map(|(hash, _)| *hash)
     }
 
     /// 論理スロット (1P = 1, 2P = 2) に割り当たった実機。

@@ -28,7 +28,9 @@ pub(crate) fn numeric_keypad_alias(control: &str) -> Option<&'static str> {
 }
 
 pub fn is_gamepad_device(device: &str) -> bool {
-    gamepad_player_index(device).is_some() || device.trim().eq_ignore_ascii_case("gamepad")
+    gamepad_player_index(device).is_some()
+        || device.trim().eq_ignore_ascii_case("gamepad")
+        || crate::input::gamepad::named_gamepad_stable_id(device).is_some()
 }
 
 /// 設定上の `device` 文字列が指す物理デバイス。
@@ -44,6 +46,12 @@ pub(super) enum ConfigDeviceResolution {
 }
 
 pub(super) fn resolve_config_device(device: &str, slots: GamepadSlotMap) -> ConfigDeviceResolution {
+    if let Some(stable_id) = crate::input::gamepad::named_gamepad_stable_id(device) {
+        // A binding that names a controller works only while that controller is connected.
+        return slots
+            .device_id_for_stable_id(stable_id)
+            .map_or(ConfigDeviceResolution::Unresolved, ConfigDeviceResolution::Device);
+    }
     match gamepad_player_index(device) {
         Some(index) => slots
             .device_id_for_player(index)

@@ -9,7 +9,12 @@ pub(super) fn best_rank_op_matches(op: i32, state: &SkinDrawState) -> bool {
     } else {
         result_mybest_ex_score(state)
     };
-    let Some(rank) = rank_index(score, state.total_notes) else {
+    let rank = if melodia_on(state) {
+        score.and_then(|score| melodia_best_rank_slot(score, state.total_notes))
+    } else {
+        rank_index(score, state.total_notes)
+    };
+    let Some(rank) = rank else {
         return false;
     };
     op == 320 + rank as i32
@@ -30,6 +35,9 @@ pub(super) fn current_rank_inputs(state: &SkinDrawState) -> (Option<u32>, u32) {
 }
 
 pub(super) fn current_rank_index(state: &SkinDrawState) -> Option<usize> {
+    if melodia_on(state) {
+        return Some(melodia_rank_slot(state));
+    }
     let (ex_score, total_notes) = current_rank_inputs(state);
     if !state.select_screen
         && state.result_failed.is_none()

@@ -278,3 +278,24 @@ fn hcn_early_release_ends_with_a_bad_and_a_missed_start_misses_both() {
     let missed = engine.process_misses(&chart, TimeUs(1_180_001));
     assert_eq!(missed.events.iter().filter(|e| e.judge == Judge::Poor).count(), 2);
 }
+
+#[test]
+fn ranked_and_playback_rate_windows_keep_the_melodia_widths() {
+    let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    // Practice rank 100 and playback at 150%: the widths are wall time, so the chart time ones are 1.5 times.
+    let mut engine = melodia();
+    engine.set_ranked_window_set(base, 100, RuleMode::Melodia, KeyMode::K7, 150);
+    let window = engine.core.window_set.note;
+    assert_eq!(
+        (window.pgreat_us, window.great_us, window.good_us, window.bad_slow_us),
+        (45_000, 120_000, 195_000, 270_000)
+    );
+    // A VERY HARD rank at normal speed.
+    let mut engine = melodia();
+    engine.set_ranked_window_set(base, 33, RuleMode::Melodia, KeyMode::K7, 100);
+    assert_eq!(engine.core.window_set.note.pgreat_us, 14_925);
+    // The ranked windows still judge a press with the Melodia edges.
+    let chart = chart_with_tap(TimeUs(1_000_000));
+    let outcome = engine.process_input(&chart, press_at(TimeUs(1_014_925)));
+    assert_eq!(judge_of(&outcome), Judge::PGreat);
+}

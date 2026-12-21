@@ -1312,3 +1312,16 @@ mod tests {
         assert_eq!(non_dx.gauge_bounds(&property).max, 120);
     }
 }
+
+#[cfg(test)]
+mod melodia_practice_tests {
+    use super::*;
+
+    #[test]
+    fn melodia_practice_gauges_start_full() {
+        let rules = PracticeRuleContext { rule_mode: RuleMode::Melodia, key_mode: KeyMode::K7 };
+        let property = PracticeProperty::default();
+        let bounds = rules.gauge_bounds(&property);
+        assert_eq!((bounds.initial, bounds.max), (100, 100));
+    }
+}

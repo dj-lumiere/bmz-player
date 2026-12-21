@@ -1,0 +1,212 @@
+//! What the Melodia rule tells a skin: the 12 grades, the accuracy fraction, the pacemaker values
+//! and the Melodia extension ids (40000 range, none of them is a beatoraja or BMZ id).
+
+use bmz_gameplay::grade::MelodiaGrade;
+
+use super::*;
+
+/// `SkinDrawState::score_per_note` of a Melodia play.
+const MELODIA_SCORE_PER_NOTE: u32 = 300;
+
+pub(in crate::skin) fn melodia_on(state: &SkinDrawState) -> bool {
+    state.score_per_note == MELODIA_SCORE_PER_NOTE && !state.select_screen
+}
+
+/// The notes the grade counts: the judged ones in play, every one in the result.
+fn graded_notes(state: &SkinDrawState) -> u32 {
+    if state.result_failed.is_some() { state.total_notes } else { state.past_notes }
+}
+
+fn max_score_of(notes: u32) -> u32 {
+    notes.saturating_mul(MELODIA_SCORE_PER_NOTE)
+}
+
+/// The grade of the play so far. Before the first judged note it is S, which shows as AAA.
+pub(in crate::skin) fn melodia_grade(state: &SkinDrawState) -> MelodiaGrade {
+    let notes = graded_notes(state);
+    if notes == 0 {
+        return MelodiaGrade::S;
+    }
+    MelodiaGrade::from_score(state.ex_score, max_score_of(notes))
+}
+
+/// The beatoraja rank slot (0 AAA ... 7 F) of the current grade.
+pub(in crate::skin) fn melodia_rank_slot(state: &SkinDrawState) -> usize {
+    melodia_grade(state).beatoraja_slot()
+}
+
+/// The beatoraja rank slot of a stored best score over the whole chart.
+pub(in crate::skin) fn melodia_best_rank_slot(score: u32, total_notes: u32) -> Option<usize> {
+    (total_notes > 0)
+        .then(|| MelodiaGrade::from_score(score, max_score_of(total_notes)).beatoraja_slot())
+}
+
+/// The accuracy in millionths, from the notes judged so far.
+fn accuracy_millionths(state: &SkinDrawState) -> u64 {
+    let max = u64::from(max_score_of(graded_notes(state)));
+    if max == 0 {
+        return 1_000_000;
+    }
+    u64::from(state.ex_score) * 1_000_000 / max
+}
+
+/// The score the pacemaker aims at now: the border of the grade above the current one.
+fn target_score_now(state: &SkinDrawState) -> i64 {
+    let border = u64::from(melodia_grade(state).next().border_percent());
+    let max = u64::from(max_score_of(graded_notes(state)));
+    (max * border).div_ceil(100) as i64
+}
+
+fn best_score_now(state: &SkinDrawState) -> Option<i64> {
+    state.projected_best_ex_score.or(state.best_ex_score).map(i64::from)
+}
+
+/// Recent hit offsets in ms, the most recent first. Negative is early.
+fn recent_offsets(state: &SkinDrawState) -> impl Iterator<Item = i64> + '_ {
+    let capacity = state.hit_error_ring.len();
+    (0..12.min(capacity)).filter_map(move |age| {
+        let index = (state.hit_error_ring_index + capacity - age) % capacity;
+        let ms = state.hit_error_ring[index];
+        if ms == bmz_gameplay::hit_error::HIT_ERROR_EMPTY {
+            return None;
+        }
+        let micros = ms * 1000 + i64::from(state.hit_details[index].remainder_us);
+        Some((micros as f64 / 1000.0).round() as i64)
+    })
+}
+
+/// Melodia number ids: 40301, 40320-40326, 40340, 40341, 40400-40412.
+pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
+        return None;
+    }
+    match ref_id {
+        40301 => {
+            let capacity = state.hit_error_ring.len();
+            let judge = state.hit_details[state.hit_error_ring_index % capacity].judge?;
+            Some(match judge {
+                Judge::PGreat => 1,
+                Judge::Great => 2,
+                Judge::Good => 3,
+                Judge::Bad => 4,
+                Judge::Poor => 5,
+                Judge::EmptyPoor => 6,
+            })
+        }
+        40320 => Some(i64::from(state.ex_score) - target_score_now(state)),
+        40321 => Some(best_score_now(state).map_or(0, |best| i64::from(state.ex_score) - best)),
+        40322 => Some(melodia_grade(state).next().index() as i64),
+        40323 => Some(target_score_now(state)),
+        40324 => Some(best_score_now(state).unwrap_or(0)),
+        40325 => Some(melodia_grade(state).index() as i64),
+        40326 => Some((accuracy_millionths(state) % 10_000) as i64),
+        40340 | 40341 => {
+            let counts = state.fast_slow_counts?;
+            Some(if ref_id == 40340 {
+                i64::from(
+                    counts.fast_pgreat + counts.fast_great + counts.fast_good + counts.fast_bad,
+                )
+            } else {
+                i64::from(
+                    counts.slow_pgreat + counts.slow_great + counts.slow_good + counts.slow_bad,
+                )
+            })
+        }
+        40400..=40411 => recent_offsets(state).nth((ref_id - 40400) as usize),
+        40412 => Some(recent_offsets(state).count() as i64),
+        _ => None,
+    }
+}
+
+/// Melodia bar graph ids: 40330 target score and 40331 best score over the most the chart gives.
+pub(in crate::skin) fn melodia_graph(graph_type: i32, state: &SkinDrawState) -> Option<f32> {
+    if !matches!(graph_type, 40330 | 40331) || !melodia_on(state) {
+        return None;
+    }
+    let max = f64::from(max_score_of(state.total_notes));
+    if max <= 0.0 {
+        return Some(0.0);
+    }
+    let score = if graph_type == 40330 {
+        target_score_now(state) as f64
+    } else {
+        best_score_now(state).unwrap_or(0) as f64
+    };
+    Some((score / max).clamp(0.0, 1.0) as f32)
+}
+
+/// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105 and the grades 40200-40203.
+pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
+    match op {
+        40004 => Some(state.key_mode == KeyMode::K4),
+        40006 => Some(state.key_mode == KeyMode::K6),
+        40008 => Some(state.key_mode == KeyMode::K8),
+        // The gauge ids follow the gauge slots: A-EZ, EZ, NM, HD, EXH, HAZARD.
+        40100..=40105 => Some(state.gauge_type == op - 40100),
+        40200..=40203 => {
+            let grade = melodia_on(state).then(|| melodia_grade(state));
+            let wanted = [
+                MelodiaGrade::S,
+                MelodiaGrade::AaaPlus,
+                MelodiaGrade::AaPlus,
+                MelodiaGrade::APlus,
+            ][(op - 40200) as usize];
+            Some(grade == Some(wanted))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(score: u32, past: u32, total: u32) -> SkinDrawState {
+        SkinDrawState {
+            score_per_note: 300,
+            ex_score: score,
+            past_notes: past,
+            total_notes: total,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn grade_and_accuracy_use_the_judged_notes() {
+        // 10 notes judged: 9 COOL and a GREAT is 2850 of 3000 = 95%.
+        let state = state(2850, 10, 100);
+        assert_eq!(melodia_grade(&state), MelodiaGrade::AaaPlus);
+        assert_eq!(melodia_rank_slot(&state), 0);
+        assert_eq!(melodia_number(40325, &state), Some(1));
+        assert_eq!(melodia_number(40326, &state), Some(0));
+        assert_eq!(melodia_option(40201, &state), Some(true));
+        assert_eq!(melodia_option(40200, &state), Some(false));
+        // The accuracy fraction is the four digits after the percent point.
+        let state = SkinDrawState { ex_score: 29_629, past_notes: 100, ..state };
+        assert_eq!(melodia_number(40326, &state), Some(7633));
+    }
+
+    #[test]
+    fn pacemaker_aims_at_the_border_of_the_next_grade() {
+        // 85% over 10 notes (2550 of 3000) is AA+, the next grade is AAA at 90%.
+        let state = state(2550, 10, 10);
+        assert_eq!(melodia_grade(&state), MelodiaGrade::AaPlus);
+        assert_eq!(melodia_number(40323, &state), Some(2700));
+        assert_eq!(melodia_number(40320, &state), Some(-150));
+        assert_eq!(melodia_number(40322, &state), Some(MelodiaGrade::Aaa.index() as i64));
+        assert_eq!(melodia_number(40324, &state), Some(0));
+        let state = SkinDrawState { best_ex_score: Some(2400), ..state };
+        assert_eq!(melodia_number(40321, &state), Some(150));
+    }
+
+    #[test]
+    fn the_ids_stay_silent_outside_the_melodia_rule_and_follow_gauge_and_key_mode() {
+        let plain = SkinDrawState { ex_score: 10, past_notes: 5, ..Default::default() };
+        assert_eq!(melodia_number(40325, &plain), None);
+        assert_eq!(melodia_option(40200, &plain), Some(false));
+        let state = SkinDrawState { gauge_type: 3, key_mode: KeyMode::K6, ..Default::default() };
+        assert_eq!(melodia_option(40103, &state), Some(true));
+        assert_eq!(melodia_option(40102, &state), Some(false));
+        assert_eq!(melodia_option(40006, &state), Some(true));
+    }
+}

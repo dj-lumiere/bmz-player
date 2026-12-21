@@ -17,7 +17,9 @@ pub(in crate::skin) fn ir_ranking_score_and_max(
         return None;
     }
     let score = ir_ranking_entry(&state.ir_ranking, slot - 1)?.ex_score?;
-    let max_score = i64::from(state.select_total_notes.max(state.total_notes).checked_mul(2)?);
+    let max_score = i64::from(
+        state.select_total_notes.max(state.total_notes).checked_mul(state.score_per_note)?,
+    );
     Some((score, max_score))
 }
 
@@ -353,11 +355,22 @@ pub(in crate::skin) fn bad_plus_poor_plus_miss(counts: DisplayJudgeCounts) -> u3
 }
 
 pub(in crate::skin) fn score_rate_parts(ex_score: u32, total_notes: u32) -> (u32, u32) {
+    score_rate_parts_scaled(ex_score, total_notes, 2)
+}
+
+/// `score_rate_parts` for a play that scores `per_note` at most for a note.
+pub(in crate::skin) fn score_rate_parts_scaled(
+    ex_score: u32,
+    total_notes: u32,
+    per_note: u32,
+) -> (u32, u32) {
     if total_notes == 0 {
         return (0, 0);
     }
     // beatoraja ScoreDataProperty: rateInt=(int)(rate*100), rateAfterDot=((int)(rate*10000))%100
-    let rate_scaled = ex_score.saturating_mul(10000) / total_notes.saturating_mul(2).max(1);
+    let rate_scaled =
+        (u64::from(ex_score) * 10000 / u64::from(total_notes).saturating_mul(u64::from(per_note)).max(1))
+            as u32;
     (rate_scaled / 100, rate_scaled % 100)
 }
 
@@ -374,7 +387,9 @@ pub(in crate::skin) fn current_score_rate_notes(state: &SkinDrawState) -> Option
 pub(in crate::skin) fn current_score_rate_value(state: &SkinDrawState) -> f32 {
     match current_score_rate_notes(state) {
         Some(0) => 1.0,
-        Some(notes) => state.ex_score as f32 / notes.saturating_mul(2).max(1) as f32,
+        Some(notes) => {
+            state.ex_score as f32 / notes.saturating_mul(state.score_per_note).max(1) as f32
+        }
         None => 0.0,
     }
 }
@@ -382,7 +397,7 @@ pub(in crate::skin) fn current_score_rate_value(state: &SkinDrawState) -> f32 {
 pub(in crate::skin) fn current_score_rate_parts(state: &SkinDrawState) -> (u32, u32) {
     match current_score_rate_notes(state) {
         Some(0) => (100, 0),
-        Some(notes) => score_rate_parts(state.ex_score, notes),
+        Some(notes) => score_rate_parts_scaled(state.ex_score, notes, state.score_per_note),
         None => (0, 0),
     }
 }

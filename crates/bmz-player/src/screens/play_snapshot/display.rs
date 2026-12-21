@@ -38,8 +38,27 @@ pub(super) fn opponent_render_snapshot(
     }
 }
 
-pub(super) fn ghost_ex_score_at_progress(ghost: &[u8], past_notes: u32) -> u32 {
-    ghost.iter().take(past_notes as usize).map(|&judge| ghost_ex_value(judge)).sum()
+pub(super) fn ghost_ex_score_at_progress(
+    ghost: &[u8],
+    past_notes: u32,
+    rule_mode: bmz_gameplay::rule::RuleMode,
+) -> u32 {
+    let value = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        ghost_melodia_value
+    } else {
+        ghost_ex_value
+    };
+    ghost.iter().take(past_notes as usize).map(|&judge| value(judge)).sum()
+}
+
+/// The 300 / 150 / 41 score of a ghost judge code.
+pub(super) fn ghost_melodia_value(judge: u8) -> u32 {
+    match judge {
+        0 => bmz_gameplay::grade::COOL_SCORE,
+        1 => bmz_gameplay::grade::GREAT_SCORE,
+        2 => bmz_gameplay::grade::GOOD_SCORE,
+        _ => 0,
+    }
 }
 
 pub(super) fn ghost_ex_value(judge: u8) -> u32 {

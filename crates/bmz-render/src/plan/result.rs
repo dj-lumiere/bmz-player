@@ -182,6 +182,7 @@ pub(super) fn build_result_skin_draw_state(
         assist_long_note_mode: snapshot.assist_long_note_mode,
         auto_scratch_setting: snapshot.auto_scratch,
         ex_score: snapshot.ex_score,
+        score_per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
         total_notes: snapshot.total_notes,
         result_lane_scores: snapshot.lane_scores,
         past_notes: snapshot.total_notes,

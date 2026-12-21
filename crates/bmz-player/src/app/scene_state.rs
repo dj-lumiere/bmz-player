@@ -58,7 +58,16 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         double_option: Default::default(),
         lane_shuffle_pattern: summary.lane_shuffle_pattern.clone(),
         ex_score: summary.ex_score,
-        ex_score_rate: summary.ex_score_rate(),
+        ex_score_rate: if profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+            // The Melodia score is out of 300 a note.
+            if summary.total_notes == 0 {
+                1.0
+            } else {
+                summary.ex_score as f32 / (summary.total_notes * 300) as f32
+            }
+        } else {
+            summary.ex_score_rate()
+        },
         max_combo: summary.max_combo,
         bp: summary.bp,
         cb: summary.cb,

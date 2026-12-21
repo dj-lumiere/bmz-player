@@ -2,13 +2,16 @@ use super::*;
 
 /// Returns the graph bar fill ratio (0.0-1.0) for a given `BARGRAPH_*` type.
 pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
+    if let Some(value) = melodia_graph(graph_type, state) {
+        return value;
+    }
     match graph_type {
         101 => state.play_progress, // BARGRAPH_MUSIC_PROGRESS: elapsed / total playtime
         102 => state.resource_load_progress, // BARGRAPH_LOAD_PROGRESS
         SKIN_REF_BMZ_EXIT_HOLD_PERCENT => state.exit_hold.progress(),
         110 => {
             // BARGRAPH_SCORERATE: ex_score / max_ex_score
-            let max = (state.total_notes * 2) as f32;
+            let max = (state.total_notes * state.score_per_note) as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         111 => current_score_rate_value(state),
@@ -36,14 +39,14 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
             } else {
                 state.past_notes
             };
-            let max = (notes * 2) as f32;
+            let max = (notes * state.score_per_note) as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         // BARGRAPH_BESTSCORERATE_NOW (112): best score at current progress / max_ex_score.
         // When a beatoraja ghost is available, use its per-note progression instead of a
         // linear projection from the final best score.
         112 => {
-            let max = (state.total_notes * 2) as f32;
+            let max = (state.total_notes * state.score_per_note) as f32;
             if max > 0.0 {
                 projected_best_score_at_progress(state).unwrap_or(0) as f32 / max
             } else {
@@ -52,12 +55,12 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
         }
         // BARGRAPH_BESTSCORERATE (113): best_ex_score / (total_notes * 2)
         113 => {
-            let max = (state.total_notes * 2) as f32;
+            let max = (state.total_notes * state.score_per_note) as f32;
             if max > 0.0 { result_mybest_ex_score(state).unwrap_or(0) as f32 / max } else { 0.0 }
         }
         // BARGRAPH_TARGETSCORERATE_NOW (114): target_ex_score * past_notes / (total_notes^2 * 2)
         114 => {
-            let max = (state.total_notes as f64).powi(2) * 2.0;
+            let max = (state.total_notes as f64).powi(2) * f64::from(state.score_per_note);
             if max > 0.0 {
                 (state.target_ex_score.unwrap_or(0) as f64 * state.past_notes as f64 / max) as f32
             } else {
@@ -66,13 +69,13 @@ pub(super) fn graph_value(graph_type: i32, state: &SkinDrawState) -> f32 {
         }
         // BARGRAPH_TARGETSCORERATE (115): target_ex_score / (total_notes * 2)
         115 => {
-            let max = (state.total_notes * 2) as f32;
+            let max = (state.total_notes * state.score_per_note) as f32;
             if max > 0.0 { state.target_ex_score.unwrap_or(0) as f32 / max } else { 0.0 }
         }
         -1 => (state.select_clear_index as f32 / 10.0).clamp(0.0, 1.0),
         -2 => {
             let total_notes = state.select_total_notes.max(state.total_notes);
-            let max = (total_notes * 2) as f32;
+            let max = (total_notes * state.score_per_note) as f32;
             if max > 0.0 { state.ex_score as f32 / max } else { 0.0 }
         }
         // BARGRAPH_LEVEL_BEGINNER..INSANE: same-folder level over the level bar limit.

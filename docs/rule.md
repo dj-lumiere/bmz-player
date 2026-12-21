@@ -335,6 +335,30 @@ beatoraja／LR2orajaでは、上流と同じく鍵盤側の任意倍率をスク
 LR2orajaの `#RANK 2` では、通常ノーツのPGREAT／GREAT／GOOD窓は
 NO_GOODで18／40／40ms、NO_GREATで18／18／18msです。
 
+## Melodia
+
+Melodia は Melodia プレイヤーの判定とゲージに合わせたルールです。スコアとリプレイは `rule_mode = Melodia` で保存し、どのIRにも送りません。LR2と同じく比較対象のルールには加えられません。
+
+- 判定幅は COOL / GREAT / GOOD / BAD = ±30 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
+  判定ランクは COOL だけを動かします (`7.5 + 22.5 × DEFEXRANK / 100` ms)。`#RANK 0..4` は DEFEXRANK 33 / 67 / 100 / 133 / 167 として扱います。
+- 押した時に ±180 ms 以内に未判定のノーツがなければ EMPTY (空POOR) です。ノーツは残り、+180 ms を過ぎると MISS になります。押した時は一番早い未判定ノーツを判定します。
+- コンボは COOL / GREAT で増え、GOOD は変わらず、BAD / MISS で切れます。EMPTY は変えません。
+- ゲージはすべてサバイバルで 100% から始まり、0% で失敗します。A-EZ は 0% になっても最後まで続きますが、0% のままで FAILED です。BAD / MISS のダメージは A-EZ 0.75 / 1.25、EZ 1.5 / 2.5、NM 3 / 5、HD 5 / 9、EXH 10 / 18 で、HAZARD は BAD / MISS で即失敗です。
+  回復は `a = min(TOTAL / ノーツ数, 1.0)` % を基準に COOL +a、GREAT +2a/3、GOOD +a/3 です。EMPTY はゲージを動かしません。
+  TOTAL がなければ `max(260, 7.605N / (0.01N + 6.5))` を使います。
+- 地雷は、地雷の時刻にそのレーンのキーを押していると、そのゲージの BAD と同じ量だけゲージが減ります (HAZARD は -10%)。コンボ、スコア、判定には影響しません。
+- LN は判定1つで、途中で離すとその判定が BAD になります。CN の終端は終わりの100 ms前まで押していれば COOL、それより前に離すと BAD です。最後の100 msの間に離しても押し続けたものとして扱います。
+- HCN は始端と終端を CN と同じに判定し、1/4 拍の絶対格子 (0 拍から数える。始端より後、終端まで) ごとに tick があります。
+  tick はその時刻に押していれば COOL、離していれば BAD です。始端の判定前に来た tick は始端を待ち、始端を打てば COOL、逃せば BAD になります。終端の100 ms前まで押していれば最後の100 msの tick も押した扱いです。離しても掴み直せます。
+  tick はコンボとランプだけに入り、スコア、ノート数、ゲージには入りません。
+  胴体ゲージは始端の判定から終端まで時間で積分します。離している間は BAD ダメージの2倍/秒で減り (A-EZ 1.5、EZ 3、NM 6、HD 10、EXH 20 %/s)、押している間は 0.5a/秒で増えます。0 になった瞬間に失敗します。HAZARD は終端の100 ms前より早く離した瞬間に失敗し、tick の BAD でも失敗します。
+- ランプは EXCELLENT (MAX) > PERFECT > NO BREAK (FULL COMBO、tick の BAD も破ります) > ゲージ別 (EXHARD / HARD / CLEAR / EASY / ASSIST EASY) > FAILED です。
+- スコアは COOL 300 / GREAT 150 / GOOD 41 で、最大は 300 × N、精度は スコア / 最大です。N は通常ノート 1、LN 1、CN 2、HCN 2 で、tick と EMPTY は入りません。保存する値もスキンの SCORE / RATE も、Melodia ではこのスコアと精度です (`ScoreState::ex_score()` が Melodia スコアを返します)。
+- 等級は精度で決めます。S は全ノート COOL、AAA+ 95%、AAA 90%、AA+ 85%、AA 80%、A+ 75%、A 70%、B 60%、C 50%、D 40%、E 30%、それ未満は F です。beatoraja スキンの等級枠 (AAA から F の8枠) には S / AAA+ / AAA を AAA、AA+ / AA を AA、A+ / A を A として出します。
+- スキンの Melodia 拡張 ID (`bmz-render/src/skin/melodia_skin.rs`): オプション 40004 / 40006 / 40008 (4K / 6K / 8K)、40100-40105 (ゲージ A-EZ から HAZARD)、40200 / 40201 / 40202 / 40203 (等級 S / AAA+ / AA+ / A+)。数値 40301 (直近の判定)、40320-40324 (ペースメーカー)、40325 (等級番号)、40326 (精度の小数点以下4桁)、40340 / 40341 (FAST / SLOW 合計)、40400-40412 (直近の誤差)。バーグラフ 40330 / 40331。
+
+実装の入口は `RuleMode::Melodia` (`crates/bmz-gameplay/src/rule.rs`)、`judge/window.rs` の `melodia_*`、`judge/engine/melodia_hcn.rs`、`gauge/definitions.rs` の `melodia_gauge_definitions`、`grade.rs` です。
+
 ## 判定アルゴリズム
 
 判定対象ノーツの選択アルゴリズムはrule modeとは別設定で、profileの

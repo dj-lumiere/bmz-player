@@ -56,6 +56,9 @@ pub(in crate::skin) fn skin_number_with_window(
     if state.key_mode.is_keyboard() && SkinKeyProperty::Judge.contains(ref_id) {
         return skin_state_lane_judge_event_index(ref_id, state).map(i64::from);
     }
+    if let Some(value) = melodia_number(ref_id, state) {
+        return Some(value);
+    }
     if let Some(value) =
         crate::scene::detail_options::number(ref_id, state.detail_options.as_deref())
     {
@@ -184,7 +187,7 @@ pub(in crate::skin) fn skin_number_with_window(
         92 => Some(i64::from(state.displayed_bpm(state.main_bpm) as i32)),
         100 => Some(skin_point_score(state) as i64),
         71 | 101 | 171 => Some(state.ex_score as i64),
-        72 => Some(state.total_notes as i64 * 2),
+        72 => Some(state.total_notes as i64 * i64::from(state.score_per_note)),
         74 | 106 => Some(state.total_notes.max(state.select_total_notes) as i64),
         333 => Some(player_stat_u64(player_total_play_notes(&state.player_stats))),
         350 if state.select_screen => Some(select_chart_normal_notes(state) as i64),

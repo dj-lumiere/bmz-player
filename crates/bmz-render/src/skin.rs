@@ -45,6 +45,7 @@ pub fn chart_length_numbers(length_ms: Option<i64>) -> [i32; 2] {
 }
 
 mod condition;
+mod melodia_skin;
 mod document_render;
 mod lr2_scene;
 #[path = "skin/pm_chara.rs"]
@@ -76,6 +77,7 @@ mod state_value_timing_graph;
 
 pub use condition::test_skin_ops;
 use condition::*;
+use melodia_skin::*;
 pub use document_render::SkinDocumentRenderExt;
 use document_render::SkinDocumentRenderInternal;
 use pm_chara::*;

@@ -100,6 +100,9 @@ pub(in crate::skin) fn test_skin_op(
             .checked_neg()
             .is_some_and(|positive| !test_skin_op(positive, enabled_options, state));
     }
+    if let Some(value) = melodia_option(op, state) {
+        return value;
+    }
     if let Some(value) = crate::scene::detail_options::option(op, state.detail_options.as_deref()) {
         return value;
     }
@@ -563,7 +566,8 @@ fn play_rank_option_matches(op: i32, state: &SkinDrawState) -> bool {
     }
     let rank_index = if op == 227 { 0 } else { 24_i64.saturating_sub(i64::from(op - 220) * 3) };
     let threshold_numerator = rank_index.max(0);
-    i64::from(state.ex_score) * 27 >= i64::from(state.total_notes) * 2 * threshold_numerator
+    i64::from(state.ex_score) * 27
+        >= i64::from(state.total_notes) * i64::from(state.score_per_note) * threshold_numerator
 }
 
 /// The pre-save best value an update option compares with. Result without a

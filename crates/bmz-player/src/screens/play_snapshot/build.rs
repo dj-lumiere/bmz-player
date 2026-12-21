@@ -206,7 +206,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         ))
     };
     let projected_best_ex_score =
-        best_ghost.map(|ghost| ghost_ex_score_at_progress(ghost, session.score.past_notes));
+        best_ghost.map(|ghost| ghost_ex_score_at_progress(ghost, session.score.past_notes, session.rule_mode));
     let lane_render_now = lane_render_time(session, chart_now);
     let play_elapsed_time = if chart_now.0 < 0 { TimeUs(0) } else { chart_now };
     let gauge_graph_time_ms = (chart_now.0.max(0) / 1_000).clamp(0, i32::MAX as i64) as i32;

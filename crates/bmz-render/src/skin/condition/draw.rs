@@ -56,7 +56,7 @@ pub(in crate::skin) fn eval_skin_draw_term(term: &str, state: &SkinDrawState) ->
     if let Some((slot, lower, upper)) = parse_ir_score_rate_band_predicate(term) {
         let score = ir_ranking_entry(&state.ir_ranking, slot - 1)?.ex_score?;
         let max_score =
-            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(2)?;
+            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(i64::from(state.score_per_note))?;
         if max_score <= 0 {
             return Some(false);
         }
@@ -66,7 +66,7 @@ pub(in crate::skin) fn eval_skin_draw_term(term: &str, state: &SkinDrawState) ->
     if let Some((slot, lower, upper)) = parse_ir_score_rate_range_predicate(term) {
         let score = ir_ranking_entry(&state.ir_ranking, slot - 1)?.ex_score?;
         let max_score =
-            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(2)?;
+            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(i64::from(state.score_per_note))?;
         if max_score <= 0 {
             return Some(false);
         }
@@ -81,7 +81,7 @@ pub(in crate::skin) fn eval_skin_draw_term(term: &str, state: &SkinDrawState) ->
     if let Some((lower, upper)) = parse_score_rate_band_predicate(term) {
         let score = i64::from(state.select_ex_score.unwrap_or(state.ex_score));
         let total_notes = i64::from(state.select_total_notes.max(state.total_notes));
-        let max_score = total_notes.checked_mul(2)?;
+        let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
         if max_score <= 0 {
             return Some(false);
         }
@@ -91,7 +91,7 @@ pub(in crate::skin) fn eval_skin_draw_term(term: &str, state: &SkinDrawState) ->
     if let Some((lower, upper)) = parse_score_rate_tenths_predicate(term) {
         let score = i64::from(state.select_ex_score.unwrap_or(state.ex_score));
         let total_notes = i64::from(state.select_total_notes.max(state.total_notes));
-        let max_score = total_notes.checked_mul(2)?;
+        let max_score = total_notes.checked_mul(i64::from(state.score_per_note))?;
         if max_score <= 0 {
             return Some(false);
         }
@@ -105,7 +105,7 @@ pub(in crate::skin) fn eval_skin_draw_term(term: &str, state: &SkinDrawState) ->
     if let Some(width) = parse_nearest_rank_label_width_predicate(term) {
         let score = i64::from(state.select_ex_score.unwrap_or(state.ex_score));
         let max_score =
-            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(2)?;
+            i64::from(state.select_total_notes.max(state.total_notes)).checked_mul(i64::from(state.score_per_note))?;
         if max_score <= 0 {
             return Some(false);
         }

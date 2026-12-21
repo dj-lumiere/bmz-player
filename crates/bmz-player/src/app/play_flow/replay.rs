@@ -120,7 +120,7 @@ impl WinitApp {
         let key = crate::storage::score_db::ScoreKey::with_options(
             chart.sha256,
             crate::ln_policy::score_ln_policy(
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 chart.ln_profile,
             ),
             self.select.double_option.normalize_for_key_mode(key_mode).score_bucket(),
@@ -277,7 +277,7 @@ impl WinitApp {
         let key = crate::storage::score_db::ScoreKey::with_options(
             sha,
             crate::ln_policy::score_ln_policy_for_chart(
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 &chart,
             ),
             self.select.double_option.normalize_for_key_mode(key_mode).score_bucket(),
@@ -368,7 +368,7 @@ impl WinitApp {
             match crate::screens::select_model::normalized_course_ln_policy_for_definition(
                 &self.boot.library_db,
                 &stored.definition,
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
             ) {
                 Ok(policy) => policy,
                 Err(error) => {

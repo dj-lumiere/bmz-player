@@ -55,7 +55,7 @@ impl WinitApp {
         let score = crate::storage::score_db::ScoreKey::with_options(
             sha256,
             crate::ln_policy::score_ln_policy(
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 chart.ln_profile,
             ),
             self.select.double_option.normalize_for_key_mode(key_mode).score_bucket(),
@@ -95,7 +95,7 @@ impl WinitApp {
             SelectBattleChoice::Rival { .. } => {
                 let chart = self.selected_chart_row()?.chart.as_ref()?;
                 let policy = crate::ln_policy::score_ln_policy(
-                    self.boot.profile_config.play.ln_mode_policy,
+                    self.boot.profile_config.play.effective_ln_mode_policy(),
                     chart.ln_profile,
                 );
                 let ln_mode =
@@ -185,7 +185,7 @@ impl WinitApp {
                 let score_key = crate::storage::score_db::ScoreKey::with_options(
                     chart.sha256,
                     crate::ln_policy::score_ln_policy(
-                        self.boot.profile_config.play.ln_mode_policy,
+                        self.boot.profile_config.play.effective_ln_mode_policy(),
                         chart.ln_profile,
                     ),
                     self.select.double_option.normalize_for_key_mode(key_mode).score_bucket(),

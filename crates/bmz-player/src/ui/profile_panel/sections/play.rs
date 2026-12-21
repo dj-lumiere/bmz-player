@@ -49,8 +49,14 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                 ui.disable();
             }
             scoring_rules(ui, &mut profile.play, text);
+            let ln_fixed = profile.play.rule_mode == RuleMode::Melodia;
+            ui.add_enabled_ui(!ln_fixed, |ui| {
             egui::ComboBox::new("profile_ln_mode", tr!(text, "profile-play-ln-mode"))
-                .selected_text(profile.play.ln_mode_policy.display_label())
+                .selected_text(if ln_fixed {
+                    "HCN (fixed)".to_string()
+                } else {
+                    profile.play.ln_mode_policy.display_label().to_string()
+                })
                 .show_ui(ui, |ui| {
                     for value in LnPolicySetting::ORDER {
                         ui.selectable_value(
@@ -60,6 +66,7 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                         );
                     }
                 });
+            });
             if profile.play.rule_mode == RuleMode::Melodia {
                 // Every Melodia play starts on HAZARD and shifts down to A-EZ.
                 ui.add_enabled_ui(false, |ui| {

@@ -52,7 +52,7 @@ impl WinitApp {
             &mut self.select.select_items,
             self.select.lr2_select_cache.get_mut(),
             finished,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         ) {
             return;
@@ -344,7 +344,7 @@ impl WinitApp {
             self.select.selected_index,
             SELECT_VISIBLE_ROWS,
         );
-        let ln_policy = self.boot.profile_config.play.ln_mode_policy;
+        let ln_policy = self.boot.profile_config.play.effective_ln_mode_policy();
         let rule_mode = self.boot.profile_config.play.rule_mode;
         let active_song_roots = enabled_root_paths(&self.boot.app_config);
         let current_folder = self.select.folder_stack.last().filter(|_| {

@@ -539,7 +539,7 @@ impl WinitApp {
                 let mut session_options =
                     play_session_options_from_start(&self.play_session_app_config(), options);
                 session_options.assist_runtime = running.session.assist;
-                session_options.ln_policy_setting = self.boot.profile_config.play.ln_mode_policy;
+                session_options.ln_policy_setting = self.boot.profile_config.play.effective_ln_mode_policy();
                 session_options.rule_mode = self.boot.profile_config.play.rule_mode;
                 session_options
             })?;

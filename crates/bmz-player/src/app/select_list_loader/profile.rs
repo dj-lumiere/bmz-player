@@ -122,7 +122,7 @@ fn profile_virtual_folders() -> Result<()> {
                 &scores,
                 &request.profile_paths.root_dir,
                 &path,
-                request.profile_config.play.ln_mode_policy,
+                request.profile_config.play.effective_ln_mode_policy(),
                 request.profile_config.play.rule_mode,
                 &roots,
             )?)
@@ -154,7 +154,7 @@ fn profile_select_navigation() -> Result<()> {
     let roots = enabled_root_paths(&request.app_config);
     let library = LibraryDatabase::open_read_only(&request.library_path)?;
     let scores = ScoreDatabase::open_read_only(&profile.score_db)?;
-    let ln = request.profile_config.play.ln_mode_policy;
+    let ln = request.profile_config.play.effective_ln_mode_policy();
     let rule = request.profile_config.play.rule_mode;
     let folder = folder.as_str();
     for (label, action, stack) in [

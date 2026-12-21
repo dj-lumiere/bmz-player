@@ -272,15 +272,14 @@ pub struct HoldGaugeEvent {
     pub melodia: Option<MelodiaHold>,
 }
 
-/// What a Melodia HCN does to the score and the gauge.
+/// What a Melodia long note part does to the score and the gauge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MelodiaHold {
-    /// `duration_us` of body time that ended at the event time, held when `increase`.
-    Body { duration_us: i64 },
-    /// A 1/4 beat tick. It counts for the combo and the lamps only.
+    /// A tick: a COOL worth 100 when held, a MISS worth 0 when not.
     Tick { held: bool },
-    /// The key was let go more than 100 ms before the end. HAZARD fails.
-    EarlyRelease,
+    /// The end: a COOL worth 100 when held at the end time, else a MISS. A turntable end is
+    /// always held.
+    End { held: bool },
 }
 
 #[derive(Debug, Clone, Copy)]

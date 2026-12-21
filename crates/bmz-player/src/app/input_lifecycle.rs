@@ -622,7 +622,7 @@ impl WinitApp {
                     match crate::screens::select_model::normalized_course_ln_policy_for_definition(
                         &self.boot.library_db,
                         &stored.definition,
-                        self.boot.profile_config.play.ln_mode_policy,
+                        self.boot.profile_config.play.effective_ln_mode_policy(),
                     ) {
                         Ok(policy) => policy,
                         Err(error) => {

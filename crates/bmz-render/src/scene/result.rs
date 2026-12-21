@@ -264,6 +264,10 @@ pub struct ResultSnapshot {
     pub ln_mode_index: usize,
     /// BMZ extension: frozen scoring rule mode index for this attempt.
     pub rule_mode_index: usize,
+    /// Melodia: the most the whole chart scores, 0 when unknown.
+    pub melodia_max_score: u32,
+    /// Melodia: the most the judged notes and parts could have scored.
+    pub melodia_judged_max: u32,
     /// BMZ extension: normalized LN policy index stored in this attempt's score key.
     pub ln_score_policy_index: Option<usize>,
     pub result_gauge_graph_type: i32,

@@ -44,7 +44,7 @@ fn profile_table_database_work() -> Result<()> {
                     &boot.score_db,
                     &table.source_url,
                     "1",
-                    boot.profile_config.play.ln_mode_policy,
+                    boot.profile_config.play.effective_ln_mode_policy(),
                     boot.profile_config.play.rule_mode,
                 )?;
             let read = start.elapsed().as_secs_f64() * 1_000.0;

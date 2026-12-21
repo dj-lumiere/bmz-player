@@ -574,7 +574,7 @@ impl WinitApp {
             &mut target.playback
         {
             let ln_policy = crate::ln_policy::score_ln_policy_for_chart(
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 &chart,
             );
             if replay.chart_sha256_bytes()? != chart.identity.file_sha256 {

@@ -750,7 +750,7 @@ impl WinitApp {
         }
         let bokutachi_game = self.bokutachi_result_ranking_game(finished);
         let context = select_ir_cache_context(
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             finished.ln_policy,
             finished.double_option,
             finished.rule_mode,
@@ -781,7 +781,7 @@ impl WinitApp {
             if let Some(game) = ranking.bokutachi_game {
                 if let Some(finished) = &self.result.finished_play {
                     let context = select_ir_cache_context(
-                        self.boot.profile_config.play.ln_mode_policy,
+                        self.boot.profile_config.play.effective_ln_mode_policy(),
                         finished.ln_policy,
                         finished.double_option,
                         finished.rule_mode,
@@ -918,7 +918,7 @@ impl WinitApp {
                 ),
                 _ => (None, None, crate::ln_policy::ChartLnProfile::default(), None),
             };
-        let configured_ln_policy = self.boot.profile_config.play.ln_mode_policy;
+        let configured_ln_policy = self.boot.profile_config.play.effective_ln_mode_policy();
         let ln_policy = crate::ln_policy::score_ln_policy(configured_ln_policy, ln_profile);
         let double_option = self
             .select

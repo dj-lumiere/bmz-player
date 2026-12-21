@@ -327,7 +327,7 @@ fn select_chart_snapshot(
     let score = row.best_score.as_ref();
     let analysis = row.chart_analysis.as_ref();
     let scored_total_notes = chart
-        .map(|chart| chart.scored_total_notes_for_setting(context.profile.play.ln_mode_policy))
+        .map(|chart| chart.scored_total_notes_for_setting(context.profile.play.effective_ln_mode_policy()))
         .unwrap_or(0);
     let distribution = chart.and_then(|chart| context.chart_distributions.get(&chart.chart_id));
     let key_mode = chart.and_then(|chart| KeyMode::from_str_opt(&chart.mode));
@@ -335,7 +335,7 @@ fn select_chart_snapshot(
         let chart_sha256 = row.score_sha256()?;
         let ln_profile = chart.map(|chart| chart.ln_profile).unwrap_or_default();
         let policy =
-            crate::ln_policy::score_ln_policy(context.profile.play.ln_mode_policy, ln_profile);
+            crate::ln_policy::score_ln_policy(context.profile.play.effective_ln_mode_policy(), ln_profile);
         let ln_mode = crate::screens::select_ir::rian_ln_mode_for_chart(ln_profile, policy);
         let key_mode = key_mode.unwrap_or_default();
         let double_option = double_option.normalize_for_key_mode(key_mode).score_bucket();

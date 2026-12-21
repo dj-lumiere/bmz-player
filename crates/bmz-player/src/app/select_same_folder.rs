@@ -75,7 +75,7 @@ impl WinitApp {
             &self.boot.library_db,
             &self.boot.score_db,
             folder,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         )
     }
@@ -96,7 +96,7 @@ impl WinitApp {
         let bits = crate::screens::select_model::lr2_clear_option_history(
             &self.boot.score_db,
             chart,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         )
         .inspect_err(|error| tracing::warn!(%error, "failed to load clear option history"))

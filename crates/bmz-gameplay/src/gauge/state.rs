@@ -143,70 +143,7 @@ impl SingleGaugeState {
         self.value = if !rule.floor_two && hp < 2.0 { self.definition.min } else { hp as f32 };
     }
 
-    /// A Melodia HCN body over `duration_us`. Held, it recovers 0.5 a per second. Released, it drains
-    /// twice the BAD damage per second, and HAZARD does not drain (it failed at the release).
-    /// Returns the microseconds into the span at which the gauge reached 0.
-    pub(super) fn apply_melodia_body(&mut self, increase: bool, duration_us: i64) -> Option<i64> {
-        let seconds = duration_us as f64 / 1_000_000.0;
-        if increase {
-            let gain = f64::from(self.definition.values[GaugeJudgeIndex::Pg as usize])
-                * super::HCN_HOLD_RECOVERY_PER_SECOND
-                * seconds;
-            if gain > 0.0 && self.value > 0.0 && self.value < self.definition.max {
-                self.value = (f64::from(self.value) + gain).min(f64::from(self.definition.max)) as f32;
-            }
-            return None;
-        }
-        if self.value <= 0.0 {
-            return None;
-        }
-        let per_second = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize])
-            * super::HCN_RELEASE_DRAIN_PER_SECOND;
-        if per_second <= 0.0 {
-            return None;
-        }
-        // Below the half damage line the drain runs at the scaled rate. The span is cut at the
-        // line, so the zero crossing is exact.
-        let mut value = f64::from(self.value);
-        let mut left = seconds;
-        let mut elapsed = 0.0;
-        if let Some(&(line, scale)) = self.definition.guts.first() {
-            let line = f64::from(line);
-            if value >= line {
-                let to_line = (value - line) / per_second;
-                if to_line >= left {
-                    self.value = (value - per_second * left) as f32;
-                    return None;
-                }
-                value = line;
-                left -= to_line;
-                elapsed += to_line;
-            }
-            let rate = per_second * f64::from(scale);
-            return self.drain_tail(value, rate, left, elapsed, duration_us);
-        }
-        self.drain_tail(value, per_second, left, elapsed, duration_us)
-    }
-
-    fn drain_tail(
-        &mut self,
-        value: f64,
-        rate: f64,
-        left: f64,
-        elapsed: f64,
-        duration_us: i64,
-    ) -> Option<i64> {
-        let after = value - rate * left;
-        if after <= 0.0 {
-            let at = ((elapsed + value / rate) * 1_000_000.0) as i64;
-            self.value = self.definition.min;
-            return Some(at.clamp(0, duration_us));
-        }
-        self.value = after as f32;
-        None
-    }
-
-    /// A Melodia mine: half the gauge's BAD damage (HAZARD 10), halved again below the half damage line.
+    /// A Melodia mine, or a missed tick or end: half the gauge's BAD damage, halved again below the half damage line.
     pub(super) fn apply_melodia_mine(&mut self) {
         let damage = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]) / 2.0;
         let scale = self

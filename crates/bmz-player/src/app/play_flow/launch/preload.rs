@@ -157,7 +157,7 @@ impl WinitApp {
             updated_chart,
             &self.boot.library_db,
             &self.boot.score_db,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         );
         self.reload_select_items();
@@ -251,7 +251,7 @@ impl WinitApp {
             return;
         }
         let policy = crate::ln_policy::score_ln_policy(
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             chart.ln_profile,
         );
         let ln_mode = crate::screens::select_ir::rian_ln_mode_for_chart(chart.ln_profile, policy);
@@ -351,7 +351,7 @@ impl WinitApp {
             .as_ref()
             .map(|course| (course.ln_policy_setting, course.rule_mode))
             .unwrap_or((
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 self.boot.profile_config.play.rule_mode,
             ));
         snapshot.rule_mode_index = crate::skin_extension::rule_mode_index(rule_mode);
@@ -616,7 +616,7 @@ impl WinitApp {
             .active_course
             .as_ref()
             .map(|course| course.ln_policy_setting)
-            .unwrap_or(self.boot.profile_config.play.ln_mode_policy);
+            .unwrap_or(self.boot.profile_config.play.effective_ln_mode_policy());
         let ln_policy = crate::ln_policy::course_score_ln_policy(
             ln_policy_setting,
             options.ln_mode_override,
@@ -797,7 +797,7 @@ impl WinitApp {
             .as_ref()
             .map(|course| (course.ln_policy_setting, course.rule_mode))
             .unwrap_or((
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 self.boot.profile_config.play.rule_mode,
             ));
         let source_key_mode = KeyMode::from_str_opt(&chart.mode).unwrap_or_default();
@@ -987,12 +987,12 @@ impl WinitApp {
         if let Some((chart, best_ex_score)) = &metadata {
             snapshot.ln_score_policy_index = Some(crate::skin_extension::ln_score_policy_index(
                 crate::ln_policy::score_ln_policy(
-                    self.boot.profile_config.play.ln_mode_policy,
+                    self.boot.profile_config.play.effective_ln_mode_policy(),
                     chart.ln_profile,
                 ),
             ));
             let total_notes =
-                chart.scored_total_notes_for_setting(self.boot.profile_config.play.ln_mode_policy);
+                chart.scored_total_notes_for_setting(self.boot.profile_config.play.effective_ln_mode_policy());
             let rule = self
                 .play
                 .active_course

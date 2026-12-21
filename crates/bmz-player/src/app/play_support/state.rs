@@ -252,7 +252,7 @@ impl SelectScoreContext {
     }
 
     pub(in crate::app) fn from_play(play: &PlayDefaultsConfig) -> Self {
-        Self { rule_mode: play.rule_mode, ln_mode_policy: play.ln_mode_policy }
+        Self { rule_mode: play.rule_mode, ln_mode_policy: play.effective_ln_mode_policy() }
     }
 }
 

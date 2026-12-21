@@ -12,27 +12,43 @@ pub(in crate::skin) fn melodia_on(state: &SkinDrawState) -> bool {
     state.score_per_note == MELODIA_SCORE_PER_NOTE && !state.select_screen
 }
 
-/// The notes the grade counts: the judged ones in play, every one in the result.
-fn graded_notes(state: &SkinDrawState) -> u32 {
-    if state.result_failed.is_some() { state.total_notes } else { state.past_notes }
-}
-
 fn max_score_of(notes: u32) -> u32 {
     notes.saturating_mul(MELODIA_SCORE_PER_NOTE)
 }
 
+/// The most the whole chart scores: the exact maximum when the play knows it (long note ends and
+/// ticks are worth 100), else 300 a note.
+fn max_total(state: &SkinDrawState) -> u32 {
+    if state.melodia_max_score > 0 {
+        state.melodia_max_score
+    } else {
+        max_score_of(state.total_notes)
+    }
+}
+
+/// The most the judged notes and parts could have scored: the whole chart's in the result.
+fn max_judged(state: &SkinDrawState) -> u32 {
+    if state.result_failed.is_some() {
+        max_total(state)
+    } else if state.melodia_max_score > 0 {
+        state.melodia_judged_max
+    } else {
+        max_score_of(state.past_notes)
+    }
+}
+
 /// The grade of the play so far. Before the first judged note it is S, which shows as AAA.
 pub(in crate::skin) fn melodia_grade(state: &SkinDrawState) -> MelodiaGrade {
-    let notes = graded_notes(state);
-    if notes == 0 {
+    let max = max_judged(state);
+    if max == 0 {
         return MelodiaGrade::S;
     }
-    MelodiaGrade::from_score(state.ex_score, max_score_of(notes))
+    MelodiaGrade::from_score(state.ex_score, max)
 }
 
 /// The accuracy in millionths, from the notes judged so far.
 fn accuracy_millionths(state: &SkinDrawState) -> u64 {
-    let max = u64::from(max_score_of(graded_notes(state)));
+    let max = u64::from(max_judged(state));
     if max == 0 {
         return 1_000_000;
     }
@@ -43,19 +59,19 @@ fn accuracy_millionths(state: &SkinDrawState) -> u64 {
 /// judged so far. Without one, the border of the grade above the current one.
 fn target_score_now(state: &SkinDrawState) -> i64 {
     if let Some(target) = state.target_ex_score {
-        let total = u64::from(state.total_notes.max(1));
-        let notes = u64::from(graded_notes(state).min(state.total_notes.max(1)));
-        return (u64::from(target) * notes).div_ceil(total) as i64;
+        let total = u64::from(max_total(state).max(1));
+        let judged = u64::from(max_judged(state).min(max_total(state).max(1)));
+        return (u64::from(target) * judged).div_ceil(total) as i64;
     }
     let border = u64::from(melodia_grade(state).next().border_percent());
-    let max = u64::from(max_score_of(graded_notes(state)));
+    let max = u64::from(max_judged(state));
     (max * border).div_ceil(100) as i64
 }
 
 /// The grade the pacemaker aims at: the grade of the chosen target, else the one above the play.
 fn target_grade(state: &SkinDrawState) -> MelodiaGrade {
     match state.target_ex_score {
-        Some(target) => MelodiaGrade::from_score(target, max_score_of(state.total_notes)),
+        Some(target) => MelodiaGrade::from_score(target, max_total(state)),
         None => melodia_grade(state).next(),
     }
 }
@@ -138,7 +154,7 @@ pub(in crate::skin) fn melodia_graph(graph_type: i32, state: &SkinDrawState) -> 
     if !matches!(graph_type, 40330 | 40331) || !melodia_on(state) {
         return None;
     }
-    let max = f64::from(max_score_of(state.total_notes));
+    let max = f64::from(max_total(state));
     if max <= 0.0 {
         return Some(0.0);
     }

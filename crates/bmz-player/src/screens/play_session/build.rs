@@ -722,6 +722,8 @@ fn build_rule_session(
 
     let result_wait_end_time = (profile.play.wait_all_notes_result && !session_mode.is_practice())
         .then(|| result_wait_end_time(&chart));
+    let melodia_max = (rule_mode == RuleMode::Melodia)
+        .then(|| bmz_gameplay::score::melodia_max_score(&chart, scored_total_notes));
     let mut session = GameSession {
         comparisons: Vec::new(),
         comparison_only: false,
@@ -742,7 +744,13 @@ fn build_rule_session(
         assist: options.assist_runtime,
         timing_map,
         input_system,
-        score: ScoreState::for_rule_mode(primary_key_mode, rule_mode),
+        score: {
+            let mut score = ScoreState::for_rule_mode(primary_key_mode, rule_mode);
+            if let Some(max) = melodia_max {
+                score.melodia_max = max;
+            }
+            score
+        },
         opponent: bmz_gameplay::session::OpponentRuntime {
             score: opponent_score,
             gauge: opponent_gauge,

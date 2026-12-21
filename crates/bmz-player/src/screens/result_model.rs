@@ -26,6 +26,8 @@ const RESULT_GAUGE_GRAPH_SAMPLE_MS: i32 = 500;
 pub struct ResultSummary {
     /// The play was scored by the Melodia rule: 300 a note, not the 2 of the EX score.
     pub melodia: bool,
+    /// Melodia: the most the whole chart scores, 0 when unknown.
+    pub melodia_max_score: u32,
     pub chart_md5: Option<[u8; 16]>,
     pub chart_sha256: Option<[u8; 32]>,
     /// This saved attempt's time, not the previous best. None for unsaved modes.
@@ -188,6 +190,7 @@ impl ResultSummary {
         let initial_bpm = metadata.initial_bpm;
         Self {
             melodia: result.score.melodia,
+            melodia_max_score: result.score.melodia_max,
             clear_type: result.clear_type,
             chart_md5: Some(chart.identity.file_md5),
             chart_sha256: Some(chart.identity.file_sha256),

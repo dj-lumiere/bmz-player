@@ -220,7 +220,7 @@ impl WinitApp {
         }) {
             match course_provider_block_reason(
                 provider,
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 self.select.double_option,
                 rule_mode,
             ) {

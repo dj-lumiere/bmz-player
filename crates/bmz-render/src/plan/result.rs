@@ -190,6 +190,8 @@ pub(super) fn build_result_skin_draw_state(
         auto_scratch_setting: snapshot.auto_scratch,
         ex_score: snapshot.ex_score,
         score_per_note: if snapshot.rule_mode_index == 4 { 300 } else { 2 },
+        melodia_max_score: snapshot.melodia_max_score,
+        melodia_judged_max: snapshot.melodia_judged_max,
         total_notes: snapshot.total_notes,
         result_lane_scores: snapshot.lane_scores,
         past_notes: snapshot.total_notes,

@@ -194,7 +194,7 @@ impl WinitApp {
             .active_course
             .as_ref()
             .map(|course| (course.ln_policy_setting, course.rule_mode))
-            .unwrap_or((profile.play.ln_mode_policy, profile.play.rule_mode));
+            .unwrap_or((profile.play.effective_ln_mode_policy(), profile.play.rule_mode));
         options.read_archive_assets = true;
         self.skin.skin_pipeline.bump_generation(SkinKind::Play);
         self.skin.skin_pipeline.set_pending(SkinKind::Play, false);

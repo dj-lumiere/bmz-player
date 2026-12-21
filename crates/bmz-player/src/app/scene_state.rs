@@ -59,12 +59,13 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         lane_shuffle_pattern: summary.lane_shuffle_pattern.clone(),
         ex_score: summary.ex_score,
         ex_score_rate: if summary.melodia {
-            // The Melodia score is out of 300 a note.
-            if summary.total_notes == 0 {
-                1.0
+            // The Melodia score is out of 300 a note and head and 100 a long note end and tick.
+            let max = if summary.melodia_max_score > 0 {
+                summary.melodia_max_score
             } else {
-                summary.ex_score as f32 / (summary.total_notes * 300) as f32
-            }
+                summary.total_notes * 300
+            };
+            if max == 0 { 1.0 } else { summary.ex_score as f32 / max as f32 }
         } else {
             summary.ex_score_rate()
         },
@@ -90,6 +91,8 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         has_long_notes: summary.has_long_notes,
         ln_mode_index: result_long_note_mode_index(summary.long_note_mode),
         rule_mode_index: crate::skin_extension::rule_mode_index(profile.play.rule_mode),
+        melodia_max_score: summary.melodia_max_score,
+        melodia_judged_max: summary.melodia_max_score,
         ln_score_policy_index: Default::default(),
         result_gauge_graph_type: summary.gauge_type as i32,
         result_panel: Default::default(),

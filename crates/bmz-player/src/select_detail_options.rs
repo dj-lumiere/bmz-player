@@ -201,7 +201,7 @@ impl DetailOptionDef {
             HispeedMode => i64::from(p.lane.hispeed_config().index()),
             Constant => i64::from(p.lane.constant_enabled),
             LnModePolicy => {
-                crate::skin_extension::ln_policy_setting_index(p.play.ln_mode_policy) as i64
+                crate::skin_extension::ln_policy_setting_index(p.play.effective_ln_mode_policy()) as i64
             }
             AssistScrollMode => match p.play.assist.scroll_mode {
                 crate::config::profile_config::AssistScrollMode::Off => 0,
@@ -657,11 +657,11 @@ mod tests {
     #[test]
     fn similarly_named_options_and_external_add_values_stay_distinct() {
         let mut p = profile();
-        let ln_mode = p.play.ln_mode_policy;
+        let ln_mode = p.play.effective_ln_mode_policy();
         DetailOptionDef::for_setting(SettingsEntryId::AssistLongNoteMode)
             .unwrap()
             .adjust(&mut p, None, 1);
-        assert_eq!(p.play.ln_mode_policy, ln_mode);
+        assert_eq!(p.play.effective_ln_mode_policy(), ln_mode);
         assert_eq!(p.play.assist.long_note_mode, AssistLongNoteMode::Remove);
         DetailOptionDef::for_setting(SettingsEntryId::Constant).unwrap().adjust(
             &mut p,

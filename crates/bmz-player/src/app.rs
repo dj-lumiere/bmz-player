@@ -1044,7 +1044,7 @@ pub(crate) fn offline_play_options(
             profile.play.s_random_correction,
         ),
         assist: profile.play.assist,
-        ln_policy_setting: profile.play.ln_mode_policy,
+        ln_policy_setting: profile.play.effective_ln_mode_policy(),
         rule_mode: profile.play.rule_mode,
         ..Default::default()
     }

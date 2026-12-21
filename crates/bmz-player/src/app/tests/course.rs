@@ -82,6 +82,7 @@ fn course_result_summary_for_skin_uses_aggregate_course_values() {
     fn entry_summary(ex_score: u32, notes: u32, max_combo: u32, duration_ms: i32) -> ResultSummary {
         ResultSummary {
             melodia: false,
+            melodia_max_score: 0,
             last_played_at: None,
             chart_md5: None,
             chart_sha256: None,

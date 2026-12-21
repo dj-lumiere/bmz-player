@@ -518,7 +518,7 @@ impl WinitApp {
             .selected_chart_row()
             .map(|row| {
                 crate::ln_policy::score_ln_policy(
-                    self.boot.profile_config.play.ln_mode_policy,
+                    self.boot.profile_config.play.effective_ln_mode_policy(),
                     row.chart.as_ref().map(|chart| chart.ln_profile).unwrap_or_default(),
                 )
             })
@@ -606,7 +606,7 @@ impl WinitApp {
         let key = crate::storage::score_db::ScoreKey::with_options(
             chart.sha256,
             crate::ln_policy::score_ln_policy(
-                self.boot.profile_config.play.ln_mode_policy,
+                self.boot.profile_config.play.effective_ln_mode_policy(),
                 chart.ln_profile,
             ),
             self.select.double_option.normalize_for_key_mode(key_mode).score_bucket(),
@@ -649,7 +649,7 @@ impl WinitApp {
             return false;
         };
         let policy = crate::ln_policy::score_ln_policy(
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             chart.ln_profile,
         );
         let ln_mode = crate::screens::select_ir::rian_ln_mode_for_chart(chart.ln_profile, policy);

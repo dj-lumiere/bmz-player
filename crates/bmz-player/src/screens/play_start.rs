@@ -561,7 +561,7 @@ pub fn start_running_play_session_for_chart_with_audio_runtime_and_input_backend
     let chart_zero_time = start_options.chart_zero_time;
     let mut session_options = play_session_options_from_start(app_config, start_options);
     session_options.sample_rate = runtime.sample_rate();
-    session_options.ln_policy_setting = profile.play.ln_mode_policy;
+    session_options.ln_policy_setting = profile.play.effective_ln_mode_policy();
     let prepared = load_prepared_play_session_for_chart_with_input_backend(
         library_db,
         chart_id,
@@ -598,7 +598,7 @@ pub fn prepare_play_session_for_chart_with_winit_input(
 ) -> Result<PreparedInputPlaySession> {
     let input = SharedInputBackend::default();
     let mut session_options = play_session_options_from_start(app_config, start_options);
-    session_options.ln_policy_setting = profile.play.ln_mode_policy;
+    session_options.ln_policy_setting = profile.play.effective_ln_mode_policy();
     let prepared = load_prepared_play_session_for_chart_with_input_backend(
         library_db,
         chart_id,
@@ -670,9 +670,13 @@ fn resolve_local_play_target(running: &mut RunningPlaySession) {
     let target_best = if running.score_save_disabled { None } else { running.best_ex_score };
     let rule_mode = running.score_key.rule_mode;
     running.effective_target = running.target_option.for_rule(rule_mode).resolve_local_target_for_rule(
-        crate::select_options::TargetOption::score_notes_for_rule(
+        crate::select_options::TargetOption::score_notes_for_play(
             running.session.scored_total_notes,
             rule_mode,
+            bmz_gameplay::score::melodia_max_score(
+                &running.session.chart,
+                running.session.scored_total_notes,
+            ),
         ),
         target_best,
         rule_mode,

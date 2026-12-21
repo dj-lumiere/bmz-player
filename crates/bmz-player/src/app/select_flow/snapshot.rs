@@ -21,7 +21,7 @@ impl WinitApp {
             Some(SelectItem::Chart(row)) if active_rival_name.is_some() => {
                 self.selected_chart_ir_sha256().and_then(|sha256| {
                     let policy = crate::ln_policy::score_ln_policy(
-                        self.boot.profile_config.play.ln_mode_policy,
+                        self.boot.profile_config.play.effective_ln_mode_policy(),
                         row.chart.as_ref().map(|chart| chart.ln_profile).unwrap_or_default(),
                     );
                     let ln_mode = crate::screens::select_ir::rian_ln_mode_for_chart(
@@ -140,7 +140,7 @@ impl WinitApp {
             });
         let note_display_duration_ms =
             mode_config.as_ref().map(Self::configured_note_display_duration_ms);
-        let ln_policy_setting = self.boot.profile_config.play.ln_mode_policy;
+        let ln_policy_setting = self.boot.profile_config.play.effective_ln_mode_policy();
         let ln_score_policy = match selected {
             Some(SelectItem::Chart(row)) => row.chart.as_ref().map(|chart| {
                 crate::ln_policy::score_ln_policy(ln_policy_setting, chart.ln_profile)

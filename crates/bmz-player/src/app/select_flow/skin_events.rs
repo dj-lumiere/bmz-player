@@ -500,7 +500,7 @@ impl WinitApp {
             if arg >= 0 { 1 } else { -1 },
         );
         tracing::info!(
-            ln_mode = self.boot.profile_config.play.ln_mode_policy.display_label(),
+            ln_mode = self.boot.profile_config.play.effective_ln_mode_policy().display_label(),
             "select LN mode policy changed"
         );
     }

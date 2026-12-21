@@ -65,6 +65,7 @@ pub(super) fn course_result_summary_for_skin(course: &CourseResultSummary) -> Re
 
     ResultSummary {
         melodia: false,
+        melodia_max_score: 0,
         clear_type: course.final_clear_type,
         chart_md5: last.and_then(|summary| summary.chart_md5),
         chart_sha256: last.and_then(|summary| summary.chart_sha256),
@@ -361,6 +362,7 @@ pub(super) fn debug_boot_result_summary() -> ResultSummary {
     let duration_ms = 180_000;
     ResultSummary {
         melodia: false,
+        melodia_max_score: 0,
         clear_type: ClearType::Failed,
         chart_md5: None,
         chart_sha256: None,

@@ -424,7 +424,8 @@ fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) 
     }
 }
 
-/// A Melodia HCN tick, body span or early release.
+/// A Melodia long note tick or end. Held is a COOL worth 100 that recovers like a COOL, not held
+/// is a MISS worth 0 that costs half a BAD of gauge, as a mine does.
 fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::HoldGaugeEvent) {
     use crate::judge::model::MelodiaHold;
     let Some(hold) = event.melodia else {
@@ -433,23 +434,17 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     if session.score.frozen {
         return;
     }
+    let (held, is_end) = match hold {
+        MelodiaHold::Tick { held } => (held, false),
+        MelodiaHold::End { held } => (held, true),
+    };
     let previous = session.gauge.current().value;
-    let mut failed_at = event.time;
-    match hold {
-        // A tick and an early release only count for the lamps. The release's BAD is a judgement.
-        MelodiaHold::Tick { held } => {
-            session.score.apply_tick(held);
-        }
-        MelodiaHold::EarlyRelease => {}
-        MelodiaHold::Body { duration_us } => {
-            let start = event.time.0 - duration_us;
-            let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
-            if let Some(offset) =
-                session.gauge.apply_melodia_body_at(event.increase, duration_us, at)
-            {
-                failed_at = TimeUs(start + offset);
-            }
-        }
+    session.score.apply_part(held, is_end);
+    let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
+    if held {
+        session.gauge.apply_judge_at(Judge::PGreat, 1.0, at);
+    } else {
+        session.gauge.apply_melodia_mine_at(at);
     }
     let current = session.gauge.current();
     update_gauge_increase_timer_state(
@@ -462,7 +457,7 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     freeze_score_when_assisted_gauge_is_empty(session);
     update_failed_state_from_gauge(session);
     if session.state == PlayState::Failed {
-        session.scoring_closed_at.get_or_insert(failed_at);
+        session.scoring_closed_at.get_or_insert(event.time);
     }
 }
 

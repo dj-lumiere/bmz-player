@@ -795,7 +795,7 @@ impl WinitApp {
             &self.boot.library_db,
             &self.boot.score_db,
             row.course_id,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         ) {
             Ok(items) => items,
@@ -1178,7 +1178,7 @@ impl WinitApp {
             .and_then(|chart| KeyMode::from_str_opt(&chart.mode))
             .unwrap_or_default();
         let ln_policy = crate::ln_policy::score_ln_policy(
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             ln_profile,
         );
         let double_option =

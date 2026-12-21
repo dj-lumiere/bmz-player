@@ -590,6 +590,11 @@ pub struct RenderSnapshot {
     pub replay_playback: bool,
     /// BMZ extension: frozen scoring rule mode index for Decide/Play.
     pub rule_mode_index: usize,
+    /// Melodia: the most the whole chart scores (300 a note and head, 100 a long note end and
+    /// tick), 0 when unknown.
+    pub melodia_max_score: u32,
+    /// Melodia: the most the notes and parts judged so far could have scored.
+    pub melodia_judged_max: u32,
     /// BMZ extension: normalized LN policy index stored in the score key.
     pub ln_score_policy_index: Option<usize>,
     /// プラクティス再生中かどうか。beatoraja OPTION_PRACTICE (1080) 用。

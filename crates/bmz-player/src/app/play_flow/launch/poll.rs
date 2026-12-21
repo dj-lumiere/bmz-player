@@ -583,7 +583,7 @@ impl WinitApp {
             return;
         }
         let context = select_ir_cache_context(
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             score_key.ln_policy,
             score_key.double_option,
             score_key.rule_mode,

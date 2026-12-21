@@ -432,6 +432,20 @@ impl TargetOption {
         score.map(|score| ResolvedTarget::from_setting(self, score))
     }
 
+    /// The note count the targets of a running play are measured over. Under Melodia the long
+    /// note ends and ticks are worth 100, so the count is the most the chart gives over 2.
+    pub fn score_notes_for_play(
+        scored_total_notes: u32,
+        rule_mode: bmz_gameplay::rule::RuleMode,
+        melodia_max_score: u32,
+    ) -> u32 {
+        if rule_mode == bmz_gameplay::rule::RuleMode::Melodia && melodia_max_score > 0 {
+            melodia_max_score / 2
+        } else {
+            Self::score_notes_for_rule(scored_total_notes, rule_mode)
+        }
+    }
+
     pub fn target_ex_score(self, total_notes: u32) -> Option<u32> {
         let max = total_notes.saturating_mul(2);
         self.fixed_rank_eighteenths()

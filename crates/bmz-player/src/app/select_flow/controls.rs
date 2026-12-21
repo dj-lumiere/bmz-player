@@ -589,7 +589,7 @@ impl WinitApp {
 
         self.select.select_folder_summaries.sync_score_context(
             &mut self.select.select_items,
-            self.boot.profile_config.play.ln_mode_policy,
+            self.boot.profile_config.play.effective_ln_mode_policy(),
             self.boot.profile_config.play.rule_mode,
         );
         self.reload_select_items();

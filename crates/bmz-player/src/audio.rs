@@ -563,9 +563,10 @@ pub fn open_prepared_play_audio(
     let effective_target = ResolvedTarget::for_prepared_chart_for_rule(
         prepared.resolved_target.as_ref(),
         prepared.target_option.for_rule(session.rule_mode),
-        crate::select_options::TargetOption::score_notes_for_rule(
+        crate::select_options::TargetOption::score_notes_for_play(
             session.scored_total_notes,
             session.rule_mode,
+            session.score.melodia_max,
         ),
         session.rule_mode,
     );

@@ -547,6 +547,8 @@ pub(super) fn gauge_settings_fixed(profile: &ProfileConfig, id: SettingsEntryId)
             SettingsEntryId::Gauge
                 | SettingsEntryId::GaugeAutoShift
                 | SettingsEntryId::BottomShiftableGauge
+                // Every long note is the same kind there.
+                | SettingsEntryId::LnModePolicy
         )
 }
 
@@ -562,6 +564,7 @@ pub(super) fn fixed_gauge_settings_text(
         match id {
             SettingsEntryId::Gauge => "HAZARD (fixed)",
             SettingsEntryId::GaugeAutoShift => "AUTO SHIFT (fixed)",
+            SettingsEntryId::LnModePolicy => "HCN (fixed)",
             _ => "GRACE (fixed)",
         }
         .to_string(),

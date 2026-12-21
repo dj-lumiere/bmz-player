@@ -234,7 +234,7 @@ pub(super) fn load_inputs_with_profile(
         let key = crate::storage::score_db::ScoreKey::with_options(
             imported.chart.identity.file_sha256,
             crate::ln_policy::score_ln_policy_for_chart(
-                profile.play.ln_mode_policy,
+                profile.play.effective_ln_mode_policy(),
                 &imported.chart,
             ),
             crate::app::offline_play_options(&profile)

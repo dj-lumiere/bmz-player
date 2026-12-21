@@ -273,6 +273,8 @@ pub fn sample_result_scene() -> AppSceneSnapshot {
         has_long_notes: true,
         ln_mode_index: 1,
         rule_mode_index: 0,
+        melodia_max_score: 0,
+        melodia_judged_max: 0,
         ln_score_policy_index: Some(0),
         result_gauge_graph_type: bmz_core::clear::GaugeType::Normal as i32,
         result_panel: 0,

@@ -22,6 +22,7 @@ mod kaleid;
 mod legacy;
 mod long;
 mod melodia_hcn;
+pub use melodia_hcn::{melodia_long_parts, melodia_tick_times};
 mod standard;
 
 pub use chart_index::ChartIndex;
@@ -261,6 +262,8 @@ impl JudgeEngine {
                 InputKind::Press => {
                     self.process_press(chart, timed_input, input.time, play_miss_keysound)
                 }
+                // The Melodia rule never judges a release. The long note state reads the key.
+                InputKind::Release if melodia => JudgeOutcome::default(),
                 InputKind::Release => {
                     let mut expired = JudgeOutcome::default();
                     let mine = self.process_legacy_mine_head(
@@ -525,6 +528,10 @@ impl JudgeEngine {
                     break;
                 }
                 orphan_ends.pop_first();
+                // A Melodia end is judged by the key state, whatever happened to its head.
+                if is_melodia {
+                    continue;
+                }
                 if let std::collections::hash_map::Entry::Vacant(entry) =
                     self.core.judged_notes.entry(id)
                 {
@@ -542,7 +549,7 @@ impl JudgeEngine {
                 }
             }
 
-            if let Some(active) = lane_state.active_long {
+            if let Some(active) = lane_state.active_long.filter(|_| !is_melodia) {
                 let release_margin_us = long_release_margin_us(
                     self.core.window_set,
                     self.core.scratch_lane_mask[lane.index()],
@@ -602,29 +609,6 @@ impl JudgeEngine {
                         }
                     }
                     LongNoteMode::Cn | LongNoteMode::Hcn => {
-                        if is_melodia
-                            && judge_time >= active.end.end_time
-                        {
-                            // Held to the end: the end is a COOL at its own time.
-                            lane_state.active_long = None;
-                            self.core.judged_notes.insert(active.end.end_note_id, Judge::PGreat);
-                            outcome.events.push(JudgementEvent {
-                                note_id: Some(active.end.end_note_id),
-                                lane,
-                                judge: Judge::PGreat,
-                                side: TimingSide::Fast,
-                                delta: TimeUs(0),
-                                time: now,
-                                affects_score: true,
-                                advances_score: true,
-                            });
-                            outcome.keysounds.push(KeySoundEvent {
-                                note_id: active.end.end_note_id,
-                                time: now,
-                                trigger: KeySoundTrigger::NoteJudged,
-                            });
-                            continue;
-                        }
                         // beatoraja uses the normal note BAD-late boundary for
                         // an unreleased CN/HCN tail. The long-end window is only
                         // used when an actual Release input occurs.
@@ -883,6 +867,10 @@ impl JudgeEngine {
         self.core.lanes[input.lane.index()].scratch_press_absorbed_at = None;
 
         if let Some(mut active) = self.core.lanes[input.lane.index()].active_long {
+            if self.is_melodia() {
+                // A press on a held Melodia long note only grabs it again, in any direction.
+                return JudgeOutcome { consumed_input: true, ..Default::default() };
+            }
             if active.mode == LongNoteMode::Ln
                 && let Some(mut poll) = self.legacy_poll()
             {

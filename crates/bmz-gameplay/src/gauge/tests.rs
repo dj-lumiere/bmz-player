@@ -1213,57 +1213,6 @@ fn the_old_hcn_ticks_do_not_move_a_melodia_gauge() {
 }
 
 #[test]
-fn melodia_hcn_body_drains_twice_the_bad_damage_per_second_and_recovers_008() {
-    // BAD damage per gauge: A-EZ 0.75, EZ 1.5, NM 3, HD 5, EXH 10. The drain is twice that a second.
-    for (kind, per_second) in [
-        (GaugeType::AssistEasy, 1.5),
-        (GaugeType::Easy, 3.0),
-        (GaugeType::Normal, 6.0),
-        (GaugeType::Hard, 10.0),
-        (GaugeType::ExHard, 20.0),
-    ] {
-        let mut state = melodia_gauge(kind, 500);
-        assert_eq!(state.apply_melodia_body_at(false, 500_000, None), None);
-        let expected = 100.0 - per_second / 2.0;
-        assert!((melodia_value(&state, kind) - expected as f32).abs() < 1e-3, "{kind:?}");
-    }
-    // A held body recovers 0.08 a second, half a COOL.
-    let mut state = melodia_gauge(GaugeType::Normal, 500);
-    state.set_initial_value(50.0);
-    state.apply_melodia_body_at(true, 1_000_000, None);
-    assert!((melodia_value(&state, GaugeType::Normal) - 50.08).abs() < 1e-4);
-}
-
-#[test]
-fn melodia_hcn_body_fails_at_the_exact_moment_it_reaches_zero() {
-    // NM drains 6 a second down to 30%, then 3 a second: 11.6667 s and 10 s.
-    let mut state = melodia_gauge(GaugeType::Normal, 500);
-    let at = state.apply_melodia_body_at(false, 30_000_000, None).expect("reaches 0");
-    assert!((at - 21_666_667).abs() <= 2, "{at}");
-    assert_eq!(melodia_value(&state, GaugeType::Normal), 0.0);
-    assert!(state.current_closes_play_on_zero());
-    // EX-HARD never halves: 100 / 20 = 5 s.
-    let mut exh = melodia_gauge(GaugeType::ExHard, 500);
-    let at = exh.apply_melodia_body_at(false, 30_000_000, None).expect("reaches 0");
-    assert!((at - 5_000_000).abs() <= 2, "{at}");
-    // A-EZ stays at 0 and does not close the play.
-    let mut assist = melodia_gauge(GaugeType::AssistEasy, 500);
-    assist.apply_melodia_body_at(false, 200_000_000, None);
-    assert_eq!(melodia_value(&assist, GaugeType::AssistEasy), 0.0);
-    assert!(!assist.current_closes_play_on_zero());
-}
-
-#[test]
-fn melodia_hazard_body_drains_twenty_a_second_and_never_recovers() {
-    let mut state = melodia_gauge(GaugeType::Hazard, 500);
-    state.apply_melodia_body_at(true, 10_000_000, None);
-    assert_eq!(melodia_value(&state, GaugeType::Hazard), 100.0);
-    let at = state.apply_melodia_body_at(false, 30_000_000, None).expect("reaches 0");
-    assert!((at - 5_000_000).abs() <= 2, "{at}");
-    assert_eq!(melodia_value(&state, GaugeType::Hazard), 0.0);
-}
-
-#[test]
 fn melodia_assist_easy_at_zero_stays_failed_and_the_play_goes_on() {
     let mut state = melodia_gauge(GaugeType::AssistEasy, 500);
     for _ in 0..200 {
@@ -1475,19 +1424,6 @@ fn melodia_halves_every_damage_below_30_for_a_ez_ez_nm_and_hd_only() {
     let mut hazard = gauge_at(GaugeType::Hazard, 20.0);
     hazard.apply_melodia_mine_at(None);
     assert_eq!(melodia_value(&hazard, GaugeType::Hazard), 15.0);
-}
-
-#[test]
-fn melodia_hcn_drain_is_piecewise_across_the_half_damage_line() {
-    // NM at 31%: 6 a second for 1/6 s down to 30, then 3 a second.
-    let mut state = gauge_at(GaugeType::Normal, 31.0);
-    state.apply_melodia_body_at(false, 1_000_000, None);
-    let expected = 30.0 - 3.0 * (1.0 - 1.0 / 6.0);
-    assert!((melodia_value(&state, GaugeType::Normal) - expected as f32).abs() < 1e-3);
-    // From 29% the whole span is at 3 a second.
-    let mut state = gauge_at(GaugeType::Normal, 29.0);
-    state.apply_melodia_body_at(false, 1_000_000, None);
-    assert!((melodia_value(&state, GaugeType::Normal) - 26.0).abs() < 1e-3);
 }
 
 #[test]

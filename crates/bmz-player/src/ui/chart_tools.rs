@@ -810,7 +810,7 @@ mod tests {
         assert!(!options.battle && options.seed.is_none() && options.replay_slot.is_none());
         let snapshot: ProfileConfig = toml::from_str(&request.profile.profile_toml).unwrap();
         assert_eq!(snapshot.play.rule_mode, bmz_gameplay::rule::RuleMode::Lr2);
-        assert_eq!(snapshot.play.ln_mode_policy, crate::ln_policy::LnPolicySetting::ForceLn);
+        assert_eq!(snapshot.play.effective_ln_mode_policy(), crate::ln_policy::LnPolicySetting::ForceLn);
         let file = request.result.unwrap().replay(&data.paths, &snapshot.id, [0; 32]).unwrap();
         assert_eq!(file.arrange_seed, Some(7));
         assert!(panel.battle && panel.values["--replay-slot"] == "3");

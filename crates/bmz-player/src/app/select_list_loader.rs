@@ -418,7 +418,7 @@ fn load_with_cache(
                 &library_db,
                 &score_db,
                 &chart.folder_path,
-                request.profile_config.play.ln_mode_policy,
+                request.profile_config.play.effective_ln_mode_policy(),
                 request.profile_config.play.rule_mode,
             );
         }

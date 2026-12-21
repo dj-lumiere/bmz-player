@@ -131,7 +131,7 @@ impl WinitApp {
             }
             entry_start_options.push(options);
         }
-        let ln_policy_setting = self.boot.profile_config.play.ln_mode_policy;
+        let ln_policy_setting = self.boot.profile_config.play.effective_ln_mode_policy();
         let rule_mode = self.boot.profile_config.play.rule_mode;
         if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
             // A Melodia course runs the six Melodia gauges with GAS and the values carry over.

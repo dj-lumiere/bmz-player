@@ -309,6 +309,16 @@ pub struct PlayDefaultsConfig {
 }
 
 impl PlayDefaultsConfig {
+    /// The long note setting a play uses. The Melodia rule has one kind of long note, which is
+    /// the HCN setting, so the stored choice is kept but not used there.
+    pub fn effective_ln_mode_policy(&self) -> LnPolicySetting {
+        if self.rule_mode == RuleMode::Melodia {
+            LnPolicySetting::ForceHcn
+        } else {
+            self.ln_mode_policy
+        }
+    }
+
     /// AUTO SCRATCH を切り替える。DP OPTION の BATTLE は AUTO SCRATCH 併用時に
     /// BATTLE AS として扱うため、LR2 の D-BATTLE と同じく両者を連動させる。
     pub fn set_auto_scratch(&mut self, enabled: bool) {

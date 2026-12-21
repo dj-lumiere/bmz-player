@@ -464,6 +464,8 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
             .into(),
         replay_playback: session.replay_player.is_some() && session.replay_lane_mask.is_none(),
         rule_mode_index: crate::skin_extension::rule_mode_index(session.rule_mode),
+        melodia_max_score: session.score.melodia_max,
+        melodia_judged_max: session.score.melodia_judged_max,
         ln_score_policy_index: None,
         practice_mode: false,
         practice_preview: false,

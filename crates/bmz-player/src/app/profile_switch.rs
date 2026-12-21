@@ -168,7 +168,7 @@ fn prepare_profile_action(
         paths.library_db.clone(),
         profile.paths.score_db.clone(),
         &[],
-        profile.config.play.ln_mode_policy,
+        profile.config.play.effective_ln_mode_policy(),
         profile.config.play.rule_mode,
     )?;
     let player_stats = match profile.score_db.player_stats() {

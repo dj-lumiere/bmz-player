@@ -110,6 +110,10 @@ pub struct SkinDrawState {
     pub ex_score: u32,
     /// The most one note scores: 2 for the EX score, 300 in the Melodia rule.
     pub score_per_note: u32,
+    /// Melodia: the whole chart's most score, 0 when unknown (then notes times 300 is used).
+    pub melodia_max_score: u32,
+    /// Melodia: the most the notes and parts judged so far could have scored.
+    pub melodia_judged_max: u32,
     pub total_notes: u32,
     pub lane_note_counts: [Option<u32>; LANE_COUNT],
     pub result_lane_scores: [Option<crate::scene::ResultLaneScore>; LANE_COUNT],
@@ -629,6 +633,8 @@ impl Default for SkinDrawState {
             max_combo: 0,
             ex_score: 0,
             score_per_note: 2,
+            melodia_max_score: 0,
+            melodia_judged_max: 0,
             total_notes: 0,
             lane_note_counts: [None; LANE_COUNT],
             result_lane_scores: [None; LANE_COUNT],

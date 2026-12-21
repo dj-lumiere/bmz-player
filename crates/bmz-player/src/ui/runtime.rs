@@ -154,6 +154,14 @@ impl EguiLayer {
         self.library_settings.replay.feedback = ImportFeedback { message: status, error };
     }
 
+    pub fn set_rescore_status(&mut self, status: String, error: bool) {
+        self.library_settings.rescore.feedback = ImportFeedback { message: status, error };
+    }
+
+    pub fn set_rescore_progress(&mut self, progress: Option<ReplayImportProgress>) {
+        self.library_settings.rescore.progress = progress;
+    }
+
     pub fn set_replay_import_progress(&mut self, progress: Option<ReplayImportProgress>) {
         self.library_settings.replay.progress = progress;
     }

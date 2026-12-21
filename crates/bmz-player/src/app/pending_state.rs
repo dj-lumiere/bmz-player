@@ -43,6 +43,13 @@ pub(super) struct PendingReplayImport {
     pub(super) cancel: Arc<AtomicBool>,
 }
 
+pub(super) struct PendingRescore {
+    pub(super) finished: Receiver<Result<crate::rescore::RescoreSummary>>,
+    pub(super) done: Arc<AtomicU32>,
+    pub(super) total: Arc<AtomicU32>,
+    pub(super) cancel: Arc<AtomicBool>,
+}
+
 pub(super) enum UpdateCheckWorkerResult {
     Available(Box<UpdateCandidate>),
     UpToDate,

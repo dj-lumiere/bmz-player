@@ -1071,6 +1071,12 @@ impl WinitApp {
         if library.imports.cancel_replay {
             self.cancel_beatoraja_replay_import();
         }
+        if library.imports.rescore {
+            self.spawn_melodia_rescore();
+        }
+        if library.imports.cancel_rescore {
+            self.cancel_melodia_rescore();
+        }
     }
 
     pub(super) fn apply_egui_video_config(&mut self, window: &Window) {

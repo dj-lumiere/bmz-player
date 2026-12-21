@@ -925,6 +925,7 @@ fn score_source_kind_ir(source_kind: ScoreSourceKind) -> &'static str {
         ScoreSourceKind::Lr2 => "lr2",
         ScoreSourceKind::Lr2Oraja => "lr2oraja",
         ScoreSourceKind::Lr2OrajaDx => "lr2oraja_dx",
+        ScoreSourceKind::Rescored => "rescored",
     }
 }
 

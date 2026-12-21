@@ -427,6 +427,13 @@ pub(super) fn build_library_settings_sections(
         &mut imports.cancel_replay,
         text,
     );
+    build_rescore_section(
+        ui,
+        &mut state.rescore,
+        &mut imports.rescore,
+        &mut imports.cancel_rescore,
+        text,
+    );
     actions.imports = imports;
     save_clicked
 }

@@ -337,41 +337,7 @@ fn play_options(
     play_options.arrange_seed = Some((seed & 0xff_ffff) as i64);
     play_options.arrange_seed_2p = Some(((seed >> 24) & 0xff_ffff) as i64);
     if let Some(file) = replay {
-        play_options.session_mode = crate::select_options::SessionMode::Normal;
-        play_options.autoplay = false;
-        play_options.assist = profile.play.assist.replay_display_options();
-        play_options.freq_semitones = file.recorded_freq_semitones();
-        play_options.freq_audio_mode = file.freq_audio_mode;
-        play_options.playback_rate_percent =
-            crate::config::play::freq_playback_rate_percent(play_options.freq_semitones);
-        play_options.replay_player = Some(file.player());
-        play_options.gauge_override = file.recorded_gauge_type().or(play_options.gauge_override);
-        play_options.arrange = file.arrange_option();
-        play_options.arrange_2p = file.arrange_2p_option();
-        play_options.double_option = file.double_option();
-        play_options.legacy_arrange_seed = file.uses_legacy_seed_scheme();
-        // Keep the old shared #RANDOM seed of zero when a replay has no stored seed.
-        let missing_seed =
-            if play_options.legacy_arrange_seed { Some(0) } else { play_options.arrange_seed };
-        play_options.arrange_seed = file.arrange_seed.or(missing_seed);
-        play_options.arrange_seed_2p = file.arrange_seed_2p.or(play_options.arrange_seed_2p);
-        play_options.s_random_scheme = file.effective_s_random_scheme()?;
-        play_options.s_random_scheme_2p = Some(file.effective_s_random_scheme_2p()?);
-        play_options.h_random_threshold_ms = file.h_random_threshold_ms;
-        play_options.bms_random_seed = None;
-        play_options.bms_random_choices = file.bms_random_choices.clone();
-        play_options.lr2_seed = file.lr2_seed;
-        play_options.bms_switch_choices = file.bms_switch_choices.clone();
-        play_options.arrange_pattern = file.lane_shuffle_pattern.clone();
-        play_options.conditional_keeps_bmz_clock = file.conditional_keeps_bmz_clock();
-        if chart.metadata.has_bms_random
-            && file.bms_random_choices.is_none()
-            && !file.uses_legacy_seed_scheme()
-        {
-            anyhow::bail!(
-                "replay lacks the BMS random branch choices required for reproducible export"
-            );
-        }
+        apply_replay_play_options(&mut play_options, profile, chart, file)?;
     }
     let cli_auto_scratch = profile.cli_auto_scratch();
     play_options.assist.auto_scratch |= cli_auto_scratch;
@@ -383,6 +349,52 @@ fn play_options(
         crate::screens::select_ir::selectable_rival_ids(profile).len(),
     );
     Ok(play_options)
+}
+
+/// The play options that reproduce a recorded replay: arrangement, seeds, LN policy, FREQ and
+/// the judge settings. Video export and replay rescoring read a replay the same way.
+pub(crate) fn apply_replay_play_options(
+    play_options: &mut PlaySessionOptions,
+    profile: &ProfileConfig,
+    chart: &PlayableChart,
+    file: &ReplayFile,
+) -> Result<()> {
+    play_options.session_mode = crate::select_options::SessionMode::Normal;
+    play_options.autoplay = false;
+    play_options.assist = profile.play.assist.replay_display_options();
+    play_options.freq_semitones = file.recorded_freq_semitones();
+    play_options.freq_audio_mode = file.freq_audio_mode;
+    play_options.playback_rate_percent =
+        crate::config::play::freq_playback_rate_percent(play_options.freq_semitones);
+    play_options.replay_player = Some(file.player());
+    play_options.gauge_override = file.recorded_gauge_type().or(play_options.gauge_override);
+    play_options.arrange = file.arrange_option();
+    play_options.arrange_2p = file.arrange_2p_option();
+    play_options.double_option = file.double_option();
+    play_options.legacy_arrange_seed = file.uses_legacy_seed_scheme();
+    // Keep the old shared #RANDOM seed of zero when a replay has no stored seed.
+    let missing_seed =
+        if play_options.legacy_arrange_seed { Some(0) } else { play_options.arrange_seed };
+    play_options.arrange_seed = file.arrange_seed.or(missing_seed);
+    play_options.arrange_seed_2p = file.arrange_seed_2p.or(play_options.arrange_seed_2p);
+    play_options.s_random_scheme = file.effective_s_random_scheme()?;
+    play_options.s_random_scheme_2p = Some(file.effective_s_random_scheme_2p()?);
+    play_options.h_random_threshold_ms = file.h_random_threshold_ms;
+    play_options.bms_random_seed = None;
+    play_options.bms_random_choices = file.bms_random_choices.clone();
+    play_options.lr2_seed = file.lr2_seed;
+    play_options.bms_switch_choices = file.bms_switch_choices.clone();
+    play_options.arrange_pattern = file.lane_shuffle_pattern.clone();
+    play_options.conditional_keeps_bmz_clock = file.conditional_keeps_bmz_clock();
+    if chart.metadata.has_bms_random
+        && file.bms_random_choices.is_none()
+        && !file.uses_legacy_seed_scheme()
+    {
+        anyhow::bail!(
+            "replay lacks the BMS random branch choices required for reproducible export"
+        );
+    }
+    Ok(())
 }
 
 #[cfg(windows)]

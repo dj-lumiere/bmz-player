@@ -19,6 +19,7 @@ use std::{
 
 mod encoder;
 pub(crate) use encoder::ExportPublication;
+pub(crate) use prepare::apply_replay_play_options;
 #[cfg(windows)]
 pub(crate) mod job;
 mod media;

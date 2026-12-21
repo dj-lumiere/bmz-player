@@ -61,6 +61,7 @@ mod random_index;
 pub mod random_option_seed;
 pub mod random_trainer;
 pub mod replay_cmd;
+pub mod rescore;
 pub mod screens;
 mod screenshot_filename;
 pub mod select_detail_options;

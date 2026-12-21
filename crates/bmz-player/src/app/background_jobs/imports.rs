@@ -191,4 +191,108 @@ impl WinitApp {
             self.jobs.pending_replay_import = Some(pending);
         }
     }
+
+    /// Judges every stored replay again under the Melodia rule, in the background.
+    pub(in crate::app) fn spawn_melodia_rescore(&mut self) {
+        if self.jobs.pending_rescore.is_some() || self.jobs.pending_replay_import.is_some() {
+            if let Some(egui) = self.ui.egui.as_mut() {
+                egui.set_rescore_status("an import or rescore is already running".to_string(), true);
+            }
+            return;
+        }
+        let library_db_path = self.boot.app_paths.library_db.clone();
+        let profile_paths = self.boot.profile_paths.clone();
+        let profile = self.boot.profile_config.clone();
+        let (tx, rx) = mpsc::channel();
+        let done = Arc::new(AtomicU32::new(0));
+        let total = Arc::new(AtomicU32::new(0));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (worker_done, worker_total, worker_cancel) =
+            (Arc::clone(&done), Arc::clone(&total), Arc::clone(&cancel));
+        thread::Builder::new()
+            .name("melodia-rescore".to_string())
+            .spawn(move || {
+                let result = (|| -> Result<crate::rescore::RescoreSummary> {
+                    migrate_library_db(&library_db_path)?;
+                    migrate_score_db(&profile_paths.score_db)?;
+                    let library = LibraryDatabase::open(&library_db_path)?;
+                    let mut score_db = ScoreDatabase::open(&profile_paths.score_db)?;
+                    let mut ctx = crate::rescore::RescoreContext {
+                        library: &library,
+                        score_db: &mut score_db,
+                        paths: &profile_paths,
+                        profile: &profile,
+                    };
+                    crate::rescore::rescore_all(&mut ctx, &worker_cancel, |done, total| {
+                        worker_done.store(done, Ordering::Relaxed);
+                        worker_total.store(total, Ordering::Relaxed);
+                    })
+                })();
+                let _ = tx.send(result);
+            })
+            .expect("failed to spawn the Melodia rescore thread");
+        self.jobs.pending_rescore = Some(PendingRescore { finished: rx, done, total, cancel });
+        if let Some(egui) = self.ui.egui.as_mut() {
+            egui.set_rescore_progress(Some(ReplayImportProgress::default()));
+            egui.set_rescore_status("rescoring replays under the Melodia rule".to_string(), false);
+        }
+        tracing::info!("started Melodia rescore");
+    }
+
+    pub(in crate::app) fn cancel_melodia_rescore(&mut self) {
+        let Some(pending) = &self.jobs.pending_rescore else {
+            return;
+        };
+        pending.cancel.store(true, Ordering::Relaxed);
+        if let Some(egui) = self.ui.egui.as_mut() {
+            egui.set_rescore_status("cancelling the rescore...".to_string(), false);
+        }
+    }
+
+    pub(in crate::app) fn poll_pending_rescore(&mut self) {
+        let Some(pending) = self.jobs.pending_rescore.take() else {
+            return;
+        };
+        let progress = ReplayImportProgress {
+            done: pending.done.load(Ordering::Relaxed) as usize,
+            total: pending.total.load(Ordering::Relaxed) as usize,
+        };
+        if let Some(egui) = self.ui.egui.as_mut() {
+            egui.set_rescore_progress(Some(progress));
+        }
+        let mut keep_pending = true;
+        match pending.finished.try_recv() {
+            Ok(Ok(summary)) => {
+                let text = summary.summary();
+                tracing::info!(summary = %text, "Melodia rescore finished");
+                self.refresh_player_stats_snapshot();
+                self.invalidate_select_folder_summaries();
+                self.reload_select_items();
+                if let Some(egui) = self.ui.egui.as_mut() {
+                    egui.set_rescore_progress(None);
+                    egui.set_rescore_status(text, !summary.failed.is_empty());
+                }
+                keep_pending = false;
+            }
+            Ok(Err(error)) => {
+                tracing::error!(error = %format_error_chain(&error), "Melodia rescore failed");
+                if let Some(egui) = self.ui.egui.as_mut() {
+                    egui.set_rescore_progress(None);
+                    egui.set_rescore_status(format!("rescore failed: {error:#}"), true);
+                }
+                keep_pending = false;
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+            Err(mpsc::TryRecvError::Disconnected) => {
+                if let Some(egui) = self.ui.egui.as_mut() {
+                    egui.set_rescore_progress(None);
+                    egui.set_rescore_status("the rescore worker stopped".to_string(), true);
+                }
+                keep_pending = false;
+            }
+        }
+        if keep_pending {
+            self.jobs.pending_rescore = Some(pending);
+        }
+    }
 }

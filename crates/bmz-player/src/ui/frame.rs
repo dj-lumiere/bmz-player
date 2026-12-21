@@ -161,6 +161,9 @@ pub struct EguiImportActions {
     pub score: Option<ScoreImportRequest>,
     pub replay: Option<ImportBeatorajaReplaysRequest>,
     pub cancel_replay: bool,
+    /// Rescore the stored replays under the Melodia rule.
+    pub rescore: bool,
+    pub cancel_rescore: bool,
 }
 
 #[derive(Default)]

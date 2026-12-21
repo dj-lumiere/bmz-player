@@ -9,6 +9,7 @@ pub(super) struct LibrarySettingsState {
     add_table_error: String,
     pub(super) score: ScoreImportForm,
     pub(super) replay: ReplayImportForm,
+    pub(super) rescore: RescoreForm,
 }
 
 impl LibrarySettingsState {
@@ -17,7 +18,15 @@ impl LibrarySettingsState {
         self.score.feedback = ImportFeedback::default();
         self.replay.feedback = ImportFeedback::default();
         self.replay.progress = None;
+        self.rescore.feedback = ImportFeedback::default();
+        self.rescore.progress = None;
     }
+}
+
+#[derive(Default)]
+pub(super) struct RescoreForm {
+    pub(super) feedback: ImportFeedback,
+    pub(super) progress: Option<ReplayImportProgress>,
 }
 
 #[derive(Default)]
@@ -283,7 +292,7 @@ pub(super) use labels::*;
 use library::build_library_settings_sections;
 pub(super) use main::build_settings_panel;
 pub(super) use obs::build_obs_settings_section;
-use score_import::{build_replay_import_section, build_score_import_section};
+use score_import::{build_replay_import_section, build_rescore_section, build_score_import_section};
 
 #[cfg(test)]
 mod library_state_tests {
@@ -308,6 +317,8 @@ mod library_state_tests {
                 }),
                 replay: Some(ImportBeatorajaReplaysRequest::new("replay")),
                 cancel_replay: true,
+                rescore: true,
+                cancel_rescore: false,
             },
             ..Default::default()
         };
@@ -332,6 +343,7 @@ mod library_state_tests {
         });
         assert!(actions.imports.score.is_none() && actions.imports.replay.is_none());
         assert!(!actions.imports.cancel_replay);
+        assert!(!actions.imports.rescore && !actions.imports.cancel_rescore);
         assert_eq!(actions.table_fetch_urls, ["table"]);
         assert_eq!(actions.song_scans.len(), 1);
         assert_eq!(actions.song_scans[0].label, "merge");

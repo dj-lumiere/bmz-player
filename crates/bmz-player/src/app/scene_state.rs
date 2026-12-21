@@ -525,6 +525,13 @@ impl WinitApp {
                 pending.total.load(Ordering::Relaxed)
             ));
         }
+        if let Some(pending) = &self.jobs.pending_rescore {
+            tasks.push(format!(
+                "RESCORE {} / {}",
+                pending.done.load(Ordering::Relaxed),
+                pending.total.load(Ordering::Relaxed)
+            ));
+        }
         if let Some(status) =
             self.jobs.table_fetch.status_text(text, self.select_maintenance_allowed())
         {

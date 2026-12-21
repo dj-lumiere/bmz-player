@@ -896,6 +896,32 @@ pub(crate) fn preload_prepared_play_chart(
     Ok(preloaded)
 }
 
+/// A prepared chart without its keysounds. Judging a replay needs no audio, and decoding the
+/// samples of thousands of charts would take hours.
+pub(crate) fn preload_prepared_play_chart_silent(
+    prepared_chart: PreparedPlayChart,
+    options: &PlaySessionOptions,
+) -> Result<PreloadedPlaySession> {
+    AudioEngine::validate_output_sample_rate(options.sample_rate)?;
+    Ok(PreloadedPlaySession {
+        chart: prepared_chart.chart,
+        skin_attempt: prepared_chart.skin_attempt,
+        source_ln_profile: prepared_chart.source_ln_profile,
+        chart_length_ms: prepared_chart.chart_length_ms,
+        audio: AudioEngine::new(options.sample_rate),
+        sample_report: Vec::new(),
+        chart_normalization_gain: 1.0,
+        render_snapshot_cache: prepared_chart.render_snapshot_cache,
+        applied_arrange: prepared_chart.applied_arrange,
+        score_key: prepared_chart.score_key,
+        assist_runtime: prepared_chart.assist_runtime,
+        score_save_disabled: prepared_chart.score_save_disabled,
+        opponent_chart: prepared_chart.opponent_chart,
+        archive_resources: prepared_chart.archive_resources,
+        ir_source: prepared_chart.ir_source,
+    })
+}
+
 fn load_prepared_play_chart(
     library_db: &LibraryDatabase,
     chart_id: i64,

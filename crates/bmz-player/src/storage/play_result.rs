@@ -132,6 +132,25 @@ pub fn store_play_result(
     result: &PlayResult,
     request: StorePlayResultRequest,
 ) -> Result<StoredPlayResult> {
+    store_play_result_as(
+        score_db,
+        profile_paths,
+        replay_config,
+        result,
+        request,
+        super::score_db::ScoreSourceKind::Local,
+    )
+}
+
+/// `store_play_result` for a history row of another source (a rescored replay).
+pub fn store_play_result_as(
+    score_db: &mut ScoreDatabase,
+    profile_paths: &ProfilePaths,
+    replay_config: &ReplayConfig,
+    result: &PlayResult,
+    request: StorePlayResultRequest,
+    source_kind: super::score_db::ScoreSourceKind,
+) -> Result<StoredPlayResult> {
     let arrange = request.arrange;
     let arrange_2p = request.arrange_2p;
     let freq_semitones = bmz_core::freq::clamp_freq_semitones(request.freq_semitones);
@@ -212,7 +231,8 @@ pub fn store_play_result(
         .with_applied_double_option(request.applied_double_option)
         .with_arrange_2p(arrange_2p.to_persistent_str())
         .with_seed_scheme(request.seed_scheme.clone())
-        .with_playtime_seconds(request.playtime_seconds),
+        .with_playtime_seconds(request.playtime_seconds)
+        .with_source_kind(source_kind),
     );
     record.clear_type = request.mode.stored_clear_type(result.clear_type);
     record.freq_semitones = Some(freq_semitones);

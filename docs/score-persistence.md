@@ -641,6 +641,22 @@ WHERE target_kind = 'course' AND old_clear < 5 AND new_clear >= 5
 GROUP BY target_hash, rule_mode, ln_policy;
 ```
 
+## Melodiaでの再採点
+
+保存済みのReplayを、Melodiaルールで判定し直して記録します。「BMZ メニュー → 設定 → インポート」の「MelodiaでReplayを再採点」を押すと、バックグラウンドで実行します。進行状況は件数で表示し、いつでもキャンセルできます。
+beatorajaの`.brd`は、先に「Replayをインポート」で取り込んでおく必要があります。再採点は取り込み済みのReplayスロットを読みます。
+
+- 対象は、Melodia以外のルールのReplayスロットにある単曲のReplayです。コースの各譜面は対象外です。同じファイルが複数のスロットにあるときは1回だけ採点します。
+- 各Replayの入力を、実際のプレイと同じゲームプレイ処理に音声と画面なしで流します。判定幅、常時有効のゲージ自動切替 (HAZARDからA-EZ)、300 / 150 / 41のスコア、BP (BAD + MISS)、ランプ、等級はMelodiaルールの値です。
+  配置、シード、LN方式、ダブルオプション、H-RANDOMの閾値は、Replayに記録された値を使います。
+- 結果は`rule_mode = Melodia`の履歴として保存し、`source_kind`に`Rescored`を付けます。実際のMelodiaのプレイと区別でき、IRには送りません。
+  Melodiaのベスト、クリア回数、Replayスロットは、通常のプレイの保存と同じ規則で更新します。ベストは良くなる場合だけ入れ替わります。
+- 同じReplayをもう一度再採点しても履歴は増えません。結果が同じなら何も書かず、違えば古い再採点の行を置き換えます (ベストが参照している行は残ります)。
+- 次のReplayは飛ばし、理由を件数で表示します。譜面がライブラリにない、Melodiaで遊ばないキーモード (24K / 48K)、扱えないLN方式 (HLN)、アシストまたはオートプレイのプレイ、Replayファイルがない・読めない。
+  読み込みや採点に失敗したReplayは失敗として数え、ほかのReplayは続けて処理します。
+
+実装は`crates/bmz-player/src/rescore.rs`です。
+
 ## 最終プレイ日時
 
 skin数値ref `243..249`はBESTの`played_at`と別に最終保存日時を返します。

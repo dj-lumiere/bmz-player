@@ -492,6 +492,7 @@ impl WinitApp {
                 table_fetch,
                 song_scan: SongScanRuntime::default(),
                 pending_replay_import: None,
+                pending_rescore: None,
                 dropped_replay: None,
                 chart_downloads: Default::default(),
                 bulk_download: Default::default(),

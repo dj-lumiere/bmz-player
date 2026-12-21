@@ -122,6 +122,53 @@ impl ScoreDatabase {
             .collect())
     }
 
+    /// Every replay slot of a single chart that is not scored under `except`.
+    pub fn replay_slots_except_rule(&self, except: RuleMode) -> Result<Vec<ReplaySlotRecord>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT chart_sha256, ln_policy, double_option, rule_mode, slot, rule, replay_path, played_at, ex_score, bp, cb, max_combo, clear_rank, source_kind, source_path, source_fingerprint
+             FROM replay_slots
+             WHERE rule_mode != ?1 AND replay_path != ''
+             ORDER BY chart_sha256, ln_policy, double_option, rule_mode, slot",
+        )?;
+        let rows = stmt
+            .query_map(params![except.as_str()], replay_slot_record_from_row)?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// The rescored history row of a replay: (id, ex_score, bp, clear_type).
+    pub fn rescored_history_row(
+        &self,
+        key: ScoreKey,
+        played_at: i64,
+        random_seed: Option<i64>,
+    ) -> Result<Option<(i64, u32, u32, String)>> {
+        self.conn
+            .query_row(
+                "SELECT id, ex_score, bp, clear_type FROM score_history
+                 WHERE chart_sha256 = ?1 AND ln_policy = ?2 AND double_option = ?3
+                   AND rule_mode = ?4 AND source_kind = 'Rescored' AND played_at = ?5
+                   AND random_seed IS ?6
+                 ORDER BY id DESC LIMIT 1",
+                params![
+                    hash_to_hex(&key.chart_sha256),
+                    key.ln_policy.as_str(),
+                    key.double_option.as_str(),
+                    key.rule_mode.as_str(),
+                    played_at,
+                    random_seed,
+                ],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()
+            .map_err(Into::into)
+    }
+
+    /// Removes one history row. A row a best still points to stays, and the call says so.
+    pub fn delete_history_row_if_unused(&self, id: i64) -> bool {
+        self.conn.execute("DELETE FROM score_history WHERE id = ?1", params![id]).is_ok_and(|n| n == 1)
+    }
+
     pub fn replay_slot(&self, key: ScoreKey, slot: u8) -> Result<Option<ReplaySlotRecord>> {
         self.conn
             .query_row(

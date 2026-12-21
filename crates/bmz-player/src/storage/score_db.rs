@@ -106,6 +106,8 @@ pub enum ScoreSourceKind {
     Lr2,
     Lr2Oraja,
     Lr2OrajaDx,
+    /// A stored replay judged again under another rule. It is not a play the player made.
+    Rescored,
 }
 
 impl ScoreSourceKind {
@@ -116,6 +118,7 @@ impl ScoreSourceKind {
             Self::Lr2 => "Lr2",
             Self::Lr2Oraja => "Lr2Oraja",
             Self::Lr2OrajaDx => "Lr2OrajaDx",
+            Self::Rescored => "Rescored",
         }
     }
 
@@ -126,6 +129,7 @@ impl ScoreSourceKind {
             "Lr2" => Some(Self::Lr2),
             "Lr2Oraja" => Some(Self::Lr2Oraja),
             "Lr2OrajaDx" => Some(Self::Lr2OrajaDx),
+            "Rescored" => Some(Self::Rescored),
             _ => None,
         }
     }

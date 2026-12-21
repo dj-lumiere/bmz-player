@@ -1,0 +1,374 @@
+//! Rescore stored replays under the Melodia rule.
+//!
+//! A replay keeps only the keys the player pressed. This reads each stored single-chart replay,
+//! plays its input through the same gameplay session a live play uses (no audio, no window), and
+//! stores the result as a Melodia score with the source kind `Rescored`. The Melodia best, clear
+//! counts and replay slots then follow the usual merging of a finished play.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use anyhow::{Context, Result};
+use bmz_audio::clock::AudioClock;
+use bmz_audio::queue::ScheduledSoundQueue;
+use bmz_core::lane::KeyMode;
+use bmz_gameplay::input::backend::NullInputBackend;
+use bmz_gameplay::rule::RuleMode;
+use bmz_gameplay::session::{PlayState, advance_offline_session_frame};
+
+use crate::config::profile_config::ProfileConfig;
+use crate::ln_policy::{LnPolicySetting, LnScorePolicy};
+use crate::paths::ProfilePaths;
+use crate::screens::play_session::{
+    build_prepared_play_session_from_preloaded, prepare_play_chart,
+    preload_prepared_play_chart_silent,
+};
+use crate::storage::library_db::LibraryDatabase;
+use crate::storage::play_result::{
+    StorePlayResultMode, StorePlayResultRequest, store_play_result_as,
+};
+use crate::storage::replay::{ReplayFile, load_replay_for_chart_policy_and_double_option};
+use crate::storage::score_db::{ReplaySlotRecord, ScoreDatabase, ScoreKey, ScoreSourceKind};
+
+/// The countdown the headless clock starts with, before chart time 0.
+const COUNTDOWN_US: i64 = 3_000_000;
+/// One headless frame: 4 ms of output at 48 kHz.
+const FRAME_STEP: u64 = 192;
+/// A session that has not finished this long after its chart ended is given up.
+const OVERRUN_US: i64 = 120_000_000;
+
+/// Why a replay was left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SkipReason {
+    MissingChart,
+    UnsupportedMode,
+    UnsupportedLnPolicy,
+    Assist,
+    Autoplay,
+    ScoreSaveDisabled,
+    ReplayUnreadable,
+}
+
+impl SkipReason {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::MissingChart => "chart is not in the library",
+            Self::UnsupportedMode => "key mode is not played in Melodia",
+            Self::UnsupportedLnPolicy => "LN policy is not supported",
+            Self::Assist => "played with assist",
+            Self::Autoplay => "autoplay",
+            Self::ScoreSaveDisabled => "score saving was disabled",
+            Self::ReplayUnreadable => "replay file is missing or unreadable",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RescoreOutcome {
+    /// A Melodia score was stored.
+    Rescored,
+    /// The replay was rescored before, with the same result.
+    Unchanged,
+    Skipped(SkipReason),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RescoreSummary {
+    pub total: u32,
+    pub rescored: u32,
+    pub unchanged: u32,
+    pub skipped: BTreeMap<SkipReason, u32>,
+    pub failed: Vec<(PathBuf, String)>,
+    pub cancelled: bool,
+}
+
+impl RescoreSummary {
+    pub fn skipped_total(&self) -> u32 {
+        self.skipped.values().sum()
+    }
+
+    pub fn summary(&self) -> String {
+        let mut text = format!(
+            "{} replays: {} rescored, {} unchanged, {} skipped, {} failed{}",
+            self.total,
+            self.rescored,
+            self.unchanged,
+            self.skipped_total(),
+            self.failed.len(),
+            if self.cancelled { " (cancelled)" } else { "" },
+        );
+        for (reason, count) in &self.skipped {
+            text.push_str(&format!("\n  skipped {count}: {}", reason.label()));
+        }
+        for (path, error) in self.failed.iter().take(5) {
+            text.push_str(&format!("\n  failed {}: {error}", path.display()));
+        }
+        text
+    }
+}
+
+/// The key modes Melodia plays.
+pub fn melodia_plays(key_mode: KeyMode) -> bool {
+    matches!(
+        key_mode,
+        KeyMode::K4
+            | KeyMode::K5
+            | KeyMode::K6
+            | KeyMode::K7
+            | KeyMode::K8
+            | KeyMode::K9
+            | KeyMode::K10
+            | KeyMode::K14
+    )
+}
+
+fn ln_setting_for(policy: LnScorePolicy) -> Option<LnPolicySetting> {
+    Some(match policy {
+        LnScorePolicy::AutoLn => LnPolicySetting::AutoLn,
+        LnScorePolicy::AutoCn => LnPolicySetting::AutoCn,
+        LnScorePolicy::AutoHcn => LnPolicySetting::AutoHcn,
+        LnScorePolicy::ForceLn => LnPolicySetting::ForceLn,
+        LnScorePolicy::ForceCn => LnPolicySetting::ForceCn,
+        LnScorePolicy::ForceHcn => LnPolicySetting::ForceHcn,
+        LnScorePolicy::ForceHln => return None,
+    })
+}
+
+/// Everything a rescore reads and writes.
+pub struct RescoreContext<'a> {
+    pub library: &'a LibraryDatabase,
+    pub score_db: &'a mut ScoreDatabase,
+    pub paths: &'a ProfilePaths,
+    pub profile: &'a ProfileConfig,
+}
+
+/// Rescores every stored single-chart replay of another rule. `progress` gets (done, total) and
+/// `cancel` is read between replays.
+pub fn rescore_all(
+    ctx: &mut RescoreContext<'_>,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(u32, u32),
+) -> Result<RescoreSummary> {
+    let slots = ctx.score_db.replay_slots_except_rule(RuleMode::Melodia)?;
+    // One replay file can sit in several slots.
+    let mut seen = std::collections::HashSet::new();
+    let slots: Vec<ReplaySlotRecord> =
+        slots.into_iter().filter(|slot| seen.insert(slot.replay_path.clone())).collect();
+    let mut summary = RescoreSummary { total: slots.len() as u32, ..Default::default() };
+    progress(0, summary.total);
+    for (index, slot) in slots.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            summary.cancelled = true;
+            break;
+        }
+        match rescore_slot(ctx, slot) {
+            Ok(RescoreOutcome::Rescored) => summary.rescored += 1,
+            Ok(RescoreOutcome::Unchanged) => summary.unchanged += 1,
+            Ok(RescoreOutcome::Skipped(reason)) => *summary.skipped.entry(reason).or_default() += 1,
+            Err(error) => {
+                tracing::warn!(path = %slot.replay_path, error = %format!("{error:#}"), "replay rescore failed");
+                summary.failed.push((PathBuf::from(&slot.replay_path), format!("{error:#}")));
+            }
+        }
+        progress(index as u32 + 1, summary.total);
+    }
+    Ok(summary)
+}
+
+/// Rescores the replay of one slot.
+pub fn rescore_slot(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Result<RescoreOutcome> {
+    let path = ctx.paths.root_dir.join(&slot.replay_path);
+    let Ok(file) = load_replay_for_chart_policy_and_double_option(
+        &path,
+        slot.chart_sha256,
+        slot.ln_policy,
+        slot.double_option,
+    ) else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
+    };
+    if let Some(reason) = history_skip_reason(ctx.score_db, &slot.replay_path)? {
+        return Ok(RescoreOutcome::Skipped(reason));
+    }
+    let Some(ln_setting) = ln_setting_for(slot.ln_policy) else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::UnsupportedLnPolicy));
+    };
+    let Some(chart) = ctx.library.preferred_chart_metadata(slot.chart_sha256)?.into_iter().next()
+    else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::MissingChart));
+    };
+    let chart = chart.chart;
+    let Some(key_mode) = KeyMode::from_str_opt(&chart.mode).filter(|mode| melodia_plays(*mode))
+    else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::UnsupportedMode));
+    };
+    rescore_replay(ctx, &file, chart.chart_id, key_mode, ln_setting, slot)
+}
+
+/// A replay that came from a play with assist or autoplay is not rescored. A replay with no
+/// local history row (an imported one) has no such mark.
+fn history_skip_reason(score_db: &ScoreDatabase, replay_path: &str) -> Result<Option<SkipReason>> {
+    use rusqlite::OptionalExtension;
+    let row: Option<(u32, bool)> = score_db
+        .conn()
+        .query_row(
+            "SELECT assist_mask, autoplay FROM score_history WHERE replay_path = ?1 LIMIT 1",
+            [replay_path],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(match row {
+        Some((_, true)) => Some(SkipReason::Autoplay),
+        Some((mask, false)) if mask != 0 => Some(SkipReason::Assist),
+        _ => None,
+    })
+}
+
+fn rescore_replay(
+    ctx: &mut RescoreContext<'_>,
+    file: &ReplayFile,
+    chart_id: i64,
+    key_mode: KeyMode,
+    ln_setting: LnPolicySetting,
+    slot: &ReplaySlotRecord,
+) -> Result<RescoreOutcome> {
+    let mut profile = ctx.profile.clone();
+    profile.play.rule_mode = RuleMode::Melodia;
+    profile.play.ln_mode_policy = ln_setting;
+    profile.activate_play_mode(key_mode);
+
+    let mut options = crate::app::offline_play_options(&profile);
+    options.read_archive_assets = true;
+    options.rule_mode = RuleMode::Melodia;
+    options.bms_random_seed = Some(0);
+    options.arrange_seed = Some(0);
+    options.arrange_seed_2p = Some(0);
+    // The chart is needed to know whether the replay can reproduce its BMS branches.
+    let probe = prepare_play_chart(ctx.library, chart_id, &options, false)
+        .context("could not load the chart")?;
+    crate::video_export::apply_replay_play_options(&mut options, &profile, &probe.chart, file)?;
+    options.rule_mode = RuleMode::Melodia;
+    let prepared = prepare_play_chart(ctx.library, chart_id, &options, false)
+        .context("could not load the chart")?;
+    let preloaded = preload_prepared_play_chart_silent(prepared, &options)?;
+    let mut play = build_prepared_play_session_from_preloaded(
+        preloaded,
+        &profile,
+        options,
+        Box::new(NullInputBackend),
+    );
+    play.session.offsets.input_offset_us = 0;
+    play.session.input_offset_auto_adjust_enabled = false;
+    play.session.input_offset_auto_adjust = None;
+    let session = &mut play.session;
+    if session.autoplay.as_ref().is_some_and(|autoplay| autoplay.is_full()) {
+        return Ok(RescoreOutcome::Skipped(SkipReason::Autoplay));
+    }
+
+    run_headless(session)?;
+    let result = crate::screens::play_finish::play_result_from_session(session);
+    if result.autoplay {
+        return Ok(RescoreOutcome::Skipped(SkipReason::Autoplay));
+    }
+    if session.assist.level != bmz_gameplay::session::AssistLevel::None {
+        return Ok(RescoreOutcome::Skipped(SkipReason::Assist));
+    }
+
+    let score_key = ScoreKey::with_options(
+        slot.chart_sha256,
+        slot.ln_policy,
+        slot.double_option,
+        RuleMode::Melodia,
+    );
+    let arrange = &play.applied_arrange;
+    let random_seed = arrange.packed_beatoraja_seed(key_mode);
+    let played_at = file.played_at;
+    if let Some((id, ex_score, bp, clear)) =
+        ctx.score_db.rescored_history_row(score_key, played_at, random_seed)?
+    {
+        if ex_score == result.score.ex_score()
+            && bp == result.score.bp()
+            && clear == result.clear_type.as_str()
+        {
+            return Ok(RescoreOutcome::Unchanged);
+        }
+        // The same replay judged again with another result replaces its row, unless a best
+        // still points to it.
+        ctx.score_db.delete_history_row_if_unused(id);
+    }
+    let playtime_seconds = (play.session.chart.end_time.0.max(0) / 1_000_000) as u32;
+    let request = StorePlayResultRequest {
+        ir_privacy: Default::default(),
+        played_at,
+        playtime_seconds,
+        ln_policy: score_key.ln_policy,
+        double_option: score_key.double_option,
+        applied_double_option: arrange.double_option,
+        random_seed,
+        gauge_option: String::new(),
+        rule_mode: RuleMode::Melodia.as_str().to_string(),
+        assist_mask: 0,
+        replay_events: file.events.clone(),
+        ready_holds: file.ready_holds.clone(),
+        judge_algorithm: play.session.judge.core.algorithm,
+        judge_window_rates: file.judge_window_rates,
+        branch_decisions: file.branch_decisions.clone(),
+        kaleid: file.kaleid.clone(),
+        arrange: arrange.arrange,
+        arrange_2p: arrange.arrange_2p,
+        arrange_seed: arrange.seed,
+        arrange_seed_2p: arrange.seed_2p,
+        lr2_seed: arrange.lr2_seed,
+        bms_random_choices: arrange.bms_random_choices.clone(),
+        bms_switch_choices: arrange.bms_switch_choices.clone(),
+        seed_scheme: if arrange.legacy_seed {
+            crate::storage::replay::SEED_SCHEME_LEGACY_SHARED_V3.to_string()
+        } else {
+            crate::storage::replay::SEED_SCHEME_BEATORAJA_24BIT_V1.to_string()
+        },
+        s_random_scheme: arrange.s_random_scheme,
+        s_random_scheme_2p: arrange.s_random_scheme_2p,
+        h_random_threshold_ms: arrange.h_random_threshold_ms,
+        freq_semitones: arrange.freq_semitones,
+        freq_audio_mode: arrange.freq_audio_mode,
+        arrange_pattern: arrange.pattern.clone(),
+        update_score: true,
+        mode: StorePlayResultMode::Normal,
+    };
+    store_play_result_as(
+        ctx.score_db,
+        ctx.paths,
+        &profile.replay,
+        &result,
+        request,
+        ScoreSourceKind::Rescored,
+    )?;
+    Ok(RescoreOutcome::Rescored)
+}
+
+/// Plays the session's replay to its end on a clock that no device drives.
+fn run_headless(session: &mut bmz_gameplay::session::GameSession) -> Result<()> {
+    let rate = session.audio_clock.playback_rate_percent();
+    let frames = Arc::new(AtomicU64::new(0));
+    session.audio_clock = AudioClock::with_position(48_000, 0, -COUNTDOWN_US, frames.clone(), false);
+    session.audio_clock.set_playback_rate_percent(rate);
+    session.audio_clock.running = true;
+    let mut queue = ScheduledSoundQueue::new();
+    let mut cursor = 0_u64;
+    let limit = session.chart.end_time.0.max(0) + COUNTDOWN_US + OVERRUN_US;
+    loop {
+        cursor += FRAME_STEP;
+        frames.store(cursor, Ordering::Relaxed);
+        let frame = advance_offline_session_frame(session, &mut queue);
+        queue.drain_in_request_order().for_each(drop);
+        if matches!(frame.state, PlayState::Finished | PlayState::Failed) {
+            return Ok(());
+        }
+        let now_us = (cursor as i128 * 1_000_000 / 48_000) as i64;
+        anyhow::ensure!(now_us <= limit * 100 / i64::from(rate.max(1)), "the replay never finished");
+    }
+}
+
+#[cfg(test)]
+mod tests;

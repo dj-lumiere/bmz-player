@@ -123,15 +123,10 @@ impl SingleGaugeState {
             }
         }
 
-        if self.value > 0.0 || self.revives_from_zero() {
+        if self.value > 0.0 {
             self.value = (self.value + inc).clamp(self.definition.min, self.definition.max);
             self.apply_death_threshold();
         }
-    }
-
-    /// Melodia A-EZ keeps updating at 0%, so gains can raise it again.
-    fn revives_from_zero(&self) -> bool {
-        self.definition.melodia && self.definition.gauge_type == GaugeType::AssistEasy
     }
 
     pub fn is_qualified(&self) -> bool {
@@ -163,7 +158,7 @@ impl SingleGaugeState {
             self.set_legacy_hp(rule, next);
             return;
         }
-        if self.value <= 0.0 && !self.revives_from_zero() {
+        if self.value <= 0.0 {
             return;
         }
         self.value = (self.value - damage as f32).clamp(self.definition.min, self.definition.max);

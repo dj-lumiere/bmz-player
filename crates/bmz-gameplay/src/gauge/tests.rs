@@ -1186,39 +1186,3 @@ fn melodia_hcn_ticks_do_not_move_the_gauge_yet() {
     state.apply_hcn_drain();
     assert_eq!(melodia_value(&state, GaugeType::Normal), before);
 }
-
-#[test]
-fn melodia_assist_easy_climbs_back_from_zero_and_clears() {
-    let mut state = melodia_gauge(GaugeType::AssistEasy, 500);
-    for _ in 0..200 {
-        state.apply_judge(Judge::Poor, 1.0);
-    }
-    assert_eq!(melodia_value(&state, GaugeType::AssistEasy), 0.0);
-    assert!(!state.gauge(GaugeType::AssistEasy).unwrap().is_qualified());
-    for _ in 0..3 {
-        state.apply_judge(Judge::PGreat, 1.0);
-    }
-    assert!(melodia_value(&state, GaugeType::AssistEasy) > 0.0);
-    assert!(state.gauge(GaugeType::AssistEasy).unwrap().is_qualified());
-    // Other Melodia gauges stay dead at 0.
-    let mut normal = melodia_gauge(GaugeType::Normal, 500);
-    for _ in 0..30 {
-        normal.apply_judge(Judge::Poor, 1.0);
-    }
-    normal.apply_judge(Judge::PGreat, 1.0);
-    assert_eq!(melodia_value(&normal, GaugeType::Normal), 0.0);
-    // The lamp follows the gauge.
-    let mut score = crate::score::ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
-    score.past_notes = 1;
-    let mut state = melodia_gauge(GaugeType::AssistEasy, 500);
-    for _ in 0..200 {
-        state.apply_judge(Judge::Poor, 1.0);
-    }
-    state.apply_judge(Judge::PGreat, 1.0);
-    state.selected = GaugeType::AssistEasy;
-    score.judges.slow_poor = 200;
-    assert_eq!(
-        crate::score::compute_clear_type_for_rule(RuleMode::Melodia, 201, false, &score, &state),
-        bmz_core::clear::ClearType::LightAssistEasy
-    );
-}

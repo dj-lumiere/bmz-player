@@ -53,11 +53,17 @@ fn sixteenths_over_two_measures_are_one_stream_of_two_measures() {
 }
 
 #[test]
-fn an_eighth_gap_splits_a_stream_and_a_run_under_a_measure_is_none() {
-    // Measure 2 misses one 16th, which leaves an 8th note gap.
-    let broken = format!("{}00{}", every(8), every(7));
-    let sections = prepared(chart("", &[(1, "11", every(16)), (2, "11", broken)]));
-    // The first run is measure 1 and the half before the gap. The rest is too short.
+fn one_rest_in_a_beat_joins_two_split_and_a_run_under_a_measure_is_none() {
+    // Measure 2 misses one 16th: the beat still holds three notes, so the stream goes on.
+    let one_rest = format!("{}00{}", every(8), every(7));
+    let sections = prepared(chart("", &[(1, "11", every(16)), (2, "11", one_rest)]));
+    let [stream] = sections.stream.as_slice() else { panic!("{sections:?}") };
+    assert_eq!(stream.end, TimeUs(6 * SECOND - 125_000));
+    assert_eq!(measures_at(stream, stream.end), (2, 2));
+
+    // Two 16ths missing in one beat end the run. What follows is too short.
+    let two_rests = format!("{}0000{}", every(8), every(6));
+    let sections = prepared(chart("", &[(1, "11", every(16)), (2, "11", two_rests)]));
     let [stream] = sections.stream.as_slice() else { panic!("{sections:?}") };
     assert_eq!(stream.end, TimeUs(5 * SECOND - 125_000));
     assert_eq!(measures_at(stream, stream.end), (2, 2));

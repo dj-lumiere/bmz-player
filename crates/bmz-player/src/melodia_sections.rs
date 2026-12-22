@@ -11,24 +11,28 @@ use bmz_render::snapshot::{MelodiaSectionView, SectionProgress};
 
 /// Rounding room, in beats.
 const EPSILON: f64 = 1e-6;
-/// The longest gap inside a stream, in beats: a 16th note.
-const STREAM_GAP: f64 = 0.25;
-/// Half the window the density counts notes in.
-const DENSITY_HALF_WINDOW_US: i64 = 500_000;
-/// A local peak is the highest density this far to both sides.
-const PEAK_REACH_US: i64 = 1_000_000;
+/// A beat is part of a stream when it holds at least this many note times: a 16th run with at
+/// most one rest.
+const STREAM_NOTES_PER_BEAT: usize = 3;
+/// The felt density counts the notes of a two second window, sampled every 100 ms.
+const DENSITY_WINDOW_US: i64 = 2_000_000;
+const DENSITY_SAMPLE_US: i64 = 100_000;
+/// A VOLTAGE peak is the highest density this far to both sides.
+const PEAK_REACH_US: i64 = 4_000_000;
+/// A VOLTAGE peak reaches this share of the chart's highest density.
+const PEAK_OF_MAX: f64 = 0.75;
+/// A VOLTAGE peak is at least this many times the chart's median density.
+const PEAK_OVER_MEDIAN: f64 = 1.2;
 /// A VOLTAGE section keeps this share of its peak.
 const SECTION_SHARE: f64 = 0.9;
-/// A VOLTAGE peak is at least this many times the average density of the chart.
-const PEAK_OVER_AVERAGE: f64 = 1.2;
 
 /// The sections at `now`, the time the judge uses. Only a Melodia chart has any.
 pub fn section_view(chart: &PlayableChart, now: TimeUs) -> MelodiaSectionView {
     let Some(sections) = &chart.metadata.melodia_sections else { return Default::default() };
-    MelodiaSectionView {
-        stream: progress(&sections.stream, now),
-        voltage: progress(&sections.voltage, now),
-    }
+    let voltage = progress(&sections.voltage, now);
+    // VOLTAGE comes first: no STREAM is shown inside a VOLTAGE section.
+    let stream = if voltage.is_some() { None } else { progress(&sections.stream, now) };
+    MelodiaSectionView { stream, voltage }
 }
 
 /// Where `now` stands in the section of `list` it is inside of.
@@ -115,22 +119,44 @@ pub fn melodia_sections(chart: &PlayableChart) -> MelodiaSections {
 }
 
 fn streams(grid: &Grid, notes: &[(f64, TimeUs)]) -> Vec<MelodiaSection> {
+    // Note times once each (a chord counts once), as (beat, time) in order.
+    let mut beats: Vec<(f64, TimeUs)> = notes.to_vec();
+    beats.sort_by(|a, b| a.0.total_cmp(&b.0));
+    beats.dedup_by(|a, b| (a.0 - b.0).abs() < EPSILON);
+    let whole = |at: f64| (at + EPSILON).floor() as i64;
+    // The index after the last note of the beat that starts at `from`.
+    let beat_end = |from: usize| {
+        let beat = whole(beats[from].0);
+        let mut end = from;
+        while end < beats.len() && whole(beats[end].0) == beat {
+            end += 1;
+        }
+        end
+    };
     let mut sections = Vec::new();
-    let mut run_start = 0;
-    for index in 0..notes.len() {
-        let ends = notes
-            .get(index + 1)
-            .is_none_or(|next| next.0 - notes[index].0 > STREAM_GAP + EPSILON);
-        if !ends {
+    let mut index = 0;
+    while index < beats.len() {
+        let end = beat_end(index);
+        if end - index < STREAM_NOTES_PER_BEAT {
+            index = end;
             continue;
         }
-        let (first, last) = (notes[run_start], notes[index]);
-        run_start = index + 1;
-        // The run covers the 16th slot of its last note too.
-        let beats = last.0 - first.0 + STREAM_GAP;
-        if beats >= grid.measure_beats(first.0) - EPSILON {
-            sections.push(grid.section(first.1, last.1, first.0, beats));
+        // More dense beats right after it.
+        let mut last = end;
+        while last < beats.len() && whole(beats[last].0) == whole(beats[last - 1].0) + 1 {
+            let next = beat_end(last);
+            if next - last < STREAM_NOTES_PER_BEAT {
+                break;
+            }
+            last = next;
         }
+        let (first, final_note) = (beats[index], beats[last - 1]);
+        // The run covers the 16th slot of its last note too.
+        let length = final_note.0 - first.0 + 0.25;
+        if length >= grid.measure_beats(first.0) - EPSILON {
+            sections.push(grid.section(first.1, final_note.1, first.0, length));
+        }
+        index = last;
     }
     sections
 }
@@ -142,74 +168,65 @@ fn voltages(grid: &Grid, notes: &[(f64, TimeUs)]) -> Vec<MelodiaSection> {
     if last.0 <= first.0 {
         return Vec::new();
     }
-    // The density is sampled at every note time: the notes within half a second of it, both
-    // ends included.
-    let mut times: Vec<i64> = notes.iter().map(|note| note.1.0).collect();
-    times.dedup();
+    // Notes within a second of each sample, both ends included.
+    let samples = ((last.0 - first.0) / DENSITY_SAMPLE_US) as usize + 1;
     let (mut low, mut high) = (0, 0);
-    let density: Vec<usize> = times
-        .iter()
-        .map(|&at| {
-            while high < notes.len() && notes[high].1.0 <= at + DENSITY_HALF_WINDOW_US {
+    let density: Vec<usize> = (0..samples)
+        .map(|k| {
+            let at = first.0 + k as i64 * DENSITY_SAMPLE_US;
+            while high < notes.len() && notes[high].1.0 <= at + DENSITY_WINDOW_US / 2 {
                 high += 1;
             }
-            while notes[low].1.0 < at - DENSITY_HALF_WINDOW_US {
+            while low < notes.len() && notes[low].1.0 < at - DENSITY_WINDOW_US / 2 {
                 low += 1;
             }
             high - low
         })
         .collect();
-    // Two samples further apart than the window have a time without any note between them.
-    let joined = |before: usize| times[before + 1] - times[before] <= 2 * DENSITY_HALF_WINDOW_US;
-
-    // (first sample, last sample, peak density)
-    let mut found: Vec<(usize, usize, usize)> = Vec::new();
-    let (mut from, mut to) = (0, 0);
+    let mut playing: Vec<usize> = density.iter().copied().filter(|&d| d > 0).collect();
+    playing.sort_unstable();
+    let (Some(&max), Some(&median)) = (playing.last(), playing.get(playing.len() / 2)) else {
+        return Vec::new();
+    };
+    let reach = (PEAK_REACH_US / DENSITY_SAMPLE_US) as usize;
+    let mut spans: Vec<(usize, usize)> = Vec::new();
     for (index, &peak) in density.iter().enumerate() {
-        while times[from] < times[index] - PEAK_REACH_US {
-            from += 1;
-        }
-        while to < times.len() && times[to] <= times[index] + PEAK_REACH_US {
-            to += 1;
-        }
-        if density[from..to].iter().any(|&other| other > peak) {
+        let peak_f = peak as f64;
+        if peak_f < PEAK_OF_MAX * max as f64 - EPSILON
+            || peak_f < PEAK_OVER_MEDIAN * median as f64 - EPSILON
+        {
             continue;
         }
-        // A sample of the same plateau would give the same section again.
-        if found.last().is_some_and(|&(_, end, last_peak)| index <= end && peak == last_peak) {
+        let (from, to) = (index.saturating_sub(reach), (index + reach).min(samples - 1));
+        // The earliest of equal samples is the peak.
+        let higher = (from..=to)
+            .any(|other| density[other] > peak || (density[other] == peak && other < index));
+        if higher {
             continue;
         }
-        let holds = |at: usize| density[at] as f64 >= SECTION_SHARE * peak as f64 - EPSILON;
+        let holds = |at: usize| density[at] as f64 >= SECTION_SHARE * peak_f - EPSILON;
         let (mut start, mut end) = (index, index);
-        while start > 0 && joined(start - 1) && holds(start - 1) {
+        while start > 0 && holds(start - 1) {
             start -= 1;
         }
-        while end + 1 < times.len() && joined(end) && holds(end + 1) {
+        while end + 1 < samples && holds(end + 1) {
             end += 1;
         }
-        found.push((start, end, peak));
+        spans.push((start, end));
     }
-    found.sort_unstable();
-    let mut merged: Vec<(usize, usize, usize)> = Vec::new();
-    for (start, end, peak) in found {
+    spans.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in spans {
         match merged.last_mut() {
-            Some(previous)
-                if start <= previous.1 || (start == previous.1 + 1 && joined(previous.1)) =>
-            {
-                previous.1 = previous.1.max(end);
-                previous.2 = previous.2.max(peak);
-            }
-            _ => merged.push((start, end, peak)),
+            Some(previous) if start <= previous.1 + 1 => previous.1 = previous.1.max(end),
+            _ => merged.push((start, end)),
         }
     }
-
-    // Notes per second over the whole chart. The window is one second, so a density is one too.
-    let average = notes.len() as f64 * 1_000_000.0 / (last.0 - first.0) as f64;
     merged
         .into_iter()
-        .filter(|&(_, _, peak)| peak as f64 >= PEAK_OVER_AVERAGE * average - EPSILON)
-        .filter_map(|(start, end, _)| {
-            let (start, end) = (TimeUs(times[start]), TimeUs(times[end]));
+        .filter_map(|(start, end)| {
+            let start = TimeUs(first.0 + start as i64 * DENSITY_SAMPLE_US);
+            let end = TimeUs(first.0 + end as i64 * DENSITY_SAMPLE_US);
             let first_beat = grid.beat_at(start);
             let beats = grid.beat_at(end) - first_beat;
             (beats >= grid.measure_beats(first_beat) - EPSILON)

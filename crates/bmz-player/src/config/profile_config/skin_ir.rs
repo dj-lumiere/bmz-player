@@ -939,6 +939,7 @@ impl ProfileConfig {
             skin: SkinConfig::default(),
             select: SelectStateConfig::default(),
             statistics: StatisticsConfig::default(),
+            arrange_presets: Vec::new(),
         }
     }
 }

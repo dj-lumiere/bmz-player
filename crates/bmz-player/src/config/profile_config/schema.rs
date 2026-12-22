@@ -38,6 +38,45 @@ pub struct ProfileConfig {
     pub select: SelectStateConfig,
     #[serde(default)]
     pub statistics: StatisticsConfig,
+    /// Saved combinations of the lane options, at most [`MAX_ARRANGE_PRESETS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arrange_presets: Vec<ArrangePreset>,
+}
+
+pub const MAX_ARRANGE_PRESETS: usize = 8;
+
+/// One saved combination of the lane options.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrangePreset {
+    pub name: String,
+    #[serde(default)]
+    pub arrange: RandomOptionConfig,
+    #[serde(default)]
+    pub arrange_2p: RandomOptionConfig,
+    #[serde(default)]
+    pub double_option: DoubleOptionConfig,
+}
+
+/// Adds a preset. A blank name becomes "Preset N". Returns false when the list is full.
+pub fn add_arrange_preset(presets: &mut Vec<ArrangePreset>, mut preset: ArrangePreset) -> bool {
+    if presets.len() >= MAX_ARRANGE_PRESETS {
+        return false;
+    }
+    preset.name = preset.name.trim().to_string();
+    if preset.name.is_empty() {
+        preset.name = format!("Preset {}", presets.len() + 1);
+    }
+    presets.push(preset);
+    true
+}
+
+/// Renames a preset. A blank name keeps the old one.
+pub fn rename_arrange_preset(presets: &mut [ArrangePreset], index: usize, name: &str) {
+    if let Some(preset) = presets.get_mut(index)
+        && !name.trim().is_empty()
+    {
+        preset.name = name.trim().to_string();
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1528,6 +1567,7 @@ impl ProfileConfig {
             skin,
             select,
             statistics,
+            arrange_presets,
         } = self;
         let play_mode_eq = play_mode.len() == other.play_mode.len()
             && play_mode
@@ -1553,6 +1593,7 @@ impl ProfileConfig {
             && skin.persisted_eq(&other.skin)
             && *select == other.select
             && *statistics == other.statistics
+            && *arrange_presets == other.arrange_presets
     }
 }
 

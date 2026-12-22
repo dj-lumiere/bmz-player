@@ -607,6 +607,43 @@ impl WinitApp {
         );
     }
 
+    pub(in crate::app) fn handle_arrange_preset_action(
+        &mut self,
+        action: crate::ui::ArrangePresetAction,
+    ) {
+        use crate::ui::ArrangePresetAction;
+        let presets = &mut self.boot.profile_config.arrange_presets;
+        match action {
+            ArrangePresetAction::Save(name) => {
+                let options = self.current_select_play_options();
+                let preset = arrange_preset_from_options(name, options);
+                add_arrange_preset(&mut self.boot.profile_config.arrange_presets, preset);
+            }
+            ArrangePresetAction::Rename(index, name) => {
+                rename_arrange_preset(presets, index, &name);
+            }
+            ArrangePresetAction::Delete(index) => {
+                if index < presets.len() {
+                    presets.remove(index);
+                }
+            }
+            ArrangePresetAction::Apply(index) => {
+                let Some(preset) = presets.get(index).cloned() else { return };
+                let options = self.current_select_play_options();
+                let options =
+                    apply_arrange_preset(&mut self.boot.profile_config, options, &preset);
+                self.set_select_play_options(options);
+                self.finish_selected_play_mode_edit();
+                self.play.play_media_cache = None;
+                tracing::info!(preset = preset.name, "arrange preset applied");
+            }
+        }
+        self.boot.profile_config.updated_at = now_unix_seconds();
+        if let Err(error) = self.save_profile_config_now() {
+            tracing::error!(%error, "failed to save the arrange presets");
+        }
+    }
+
     pub(super) fn current_select_play_options(&self) -> CurrentPlayOptions {
         CurrentPlayOptions {
             arrange: self.select.arrange_option,

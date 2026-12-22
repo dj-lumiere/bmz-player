@@ -1015,6 +1015,9 @@ impl WinitApp {
         if let Some(action) = settings.update_dialog {
             self.handle_update_dialog_action(action);
         }
+        if let Some(action) = scene.arrange_preset {
+            self.handle_arrange_preset_action(action);
+        }
         if scene.open_delete_score_dialog {
             self.open_delete_score_dialog_for_selected();
         }

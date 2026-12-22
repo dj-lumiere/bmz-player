@@ -356,6 +356,39 @@ pub(in crate::app) fn merge_changed_select_play_options_from_profile(
     current
 }
 
+/// The preset that holds the lane options in use now.
+pub(in crate::app) fn arrange_preset_from_options(
+    name: String,
+    options: CurrentPlayOptions,
+) -> ArrangePreset {
+    ArrangePreset {
+        name,
+        arrange: random_config_from_arrange(options.arrange),
+        arrange_2p: random_config_from_arrange(options.arrange_2p),
+        double_option: double_config_from_option(options.double_option),
+    }
+}
+
+/// Sets the lane options of a preset, as the normal option controls would. BATTLE follows the
+/// auto scratch setting.
+pub(in crate::app) fn apply_arrange_preset(
+    profile: &mut ProfileConfig,
+    mut options: CurrentPlayOptions,
+    preset: &ArrangePreset,
+) -> CurrentPlayOptions {
+    options.arrange = arrange_option_from_profile(preset.arrange);
+    options.arrange_2p = arrange_option_from_profile(preset.arrange_2p);
+    options.double_option = double_option_from_profile(preset.double_option)
+        .with_auto_scratch(profile.play.assist.auto_scratch);
+    profile.play.random = preset.arrange;
+    profile.play.random2 = preset.arrange_2p;
+    profile.play.double_option = double_config_from_option(options.double_option);
+    if options.double_option.is_battle() {
+        profile.play.key_mode_conversion = KeyModeConversionConfig::Off;
+    }
+    options
+}
+
 pub(in crate::app) fn apply_current_play_options_to_profile(
     profile: &mut ProfileConfig,
     hispeed: Option<f32>,

@@ -483,3 +483,5 @@ mod startup_maintenance;
 #[cfg(windows)]
 #[path = "tests/windows_keyboard.rs"]
 mod windows_keyboard;
+#[path = "tests/arrange_presets.rs"]
+mod arrange_presets;

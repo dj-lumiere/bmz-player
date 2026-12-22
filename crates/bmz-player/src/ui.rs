@@ -125,6 +125,7 @@ mod frame;
 mod ir_manual_ui;
 mod ir_state;
 mod menu;
+mod arrange_presets;
 mod play_history;
 mod model;
 mod profile_runtime;
@@ -146,6 +147,8 @@ pub use frame::{
 use ir_manual_ui::*;
 use ir_state::*;
 use menu::*;
+use arrange_presets::build_arrange_preset_section;
+pub use arrange_presets::ArrangePresetAction;
 use play_history::build_play_history_section;
 pub use play_history::PlayHistory;
 use model::*;

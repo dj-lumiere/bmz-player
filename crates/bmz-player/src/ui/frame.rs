@@ -174,6 +174,7 @@ pub struct EguiSceneActions {
     pub course_builder: Option<SelectCourseBuilderAction>,
     pub open_delete_score_dialog: bool,
     pub delete_score_dialog: Option<DeleteScoreDialogAction>,
+    pub arrange_preset: Option<ArrangePresetAction>,
 }
 
 impl EguiSceneActions {

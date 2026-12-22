@@ -69,6 +69,7 @@ use crate::config::play::{
     input_bounce_config_from_profile,
 };
 use crate::config::profile_config::{
+    ArrangePreset, add_arrange_preset, rename_arrange_preset,
     BaseHispeedConfig, BgaExpandConfig, BgaModeConfig, BottomShiftableGaugeConfig,
     DoubleOptionConfig, FloatingPolicyConfig, GaugeAutoShiftConfig, GaugeTypeConfig,
     HispeedChangeTypeConfig, HispeedConfigPreset, HispeedDirectionConfig, HsFixConfig,

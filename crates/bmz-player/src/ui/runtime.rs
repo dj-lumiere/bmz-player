@@ -746,6 +746,12 @@ impl EguiLayer {
                                     );
                                 }
                             });
+                            build_arrange_preset_section(
+                                ui,
+                                &profile_config.arrange_presets,
+                                &mut scene,
+                                text,
+                            );
                             build_play_history_section(
                                 ui,
                                 select.play_history,

@@ -155,6 +155,8 @@ pub(super) struct PlayRuntimeState {
     /// They finish on their own; exit waits for them like `pending_finished`.
     pub(super) result_saves_left_by_renderer_loss:
         Vec<crate::screens::play_finish::PendingFinishedPlaySession>,
+    /// Single-chart records of Melodia course stages being judged. Exit waits for them.
+    pub(super) course_stage_records: Vec<super::course_flow_stage_record::PendingStageRecord>,
     pub(super) pending_practice_audio: Option<Box<super::play_flow_practice::PendingPracticeAudio>>,
     /// May outlive the draining source handle while the output reaper owns the PCM.
     pub(super) previous_play_pcm: Option<bmz_audio::sample::StretchPcmRelease>,
@@ -270,6 +272,8 @@ pub(super) struct ResultRuntimeState {
     /// 無い場面でも、実際の再生速度をskinへ渡すために保持する。
     pub(super) last_play_freq_semitones: i8,
     pub(super) result_scene_started_at: Instant,
+    /// The result scene (by its start) whose automatic screenshot was taken.
+    pub(super) auto_screenshot_scene: Option<Instant>,
     pub(super) auto_exit_pause: ResultAutoExitPause,
     pub(super) result_rule_switched_at: Option<Instant>,
     pub(super) lr2_result_progress: bmz_render::skin::Lr2ResultProgress,

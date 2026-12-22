@@ -158,6 +158,10 @@ impl WinitApp {
             );
         }
 
+        if self.play.active_course.is_some() {
+            self.start_course_stage_record(&finished);
+        }
+
         match finished_play_action(
             self.viewer_mode,
             self.skip_result && self.select_viewer.is_none(),
@@ -226,6 +230,35 @@ impl WinitApp {
         self.ensure_result_skin_ready_for_entry(ResultSkinSlot::Normal);
     }
 
+    /// Saves a screenshot of the result once its animations are done, when the play raised the
+    /// chart's best lamp or best score. Autoplay, replays and unsaved plays are left out.
+    fn take_result_auto_screenshot(&mut self) {
+        const SETTLE: Duration = Duration::from_millis(2_500);
+        let started = self.result.result_scene_started_at;
+        if self.result.auto_screenshot_scene == Some(started)
+            || self.result.result_exit.is_some()
+            || started.elapsed() < SETTLE
+        {
+            return;
+        }
+        let Some(finished) = self.result.finished_play.as_ref() else { return };
+        if finished.replay_playback || finished.result.autoplay || finished.summary.score_history_id <= 0 {
+            return;
+        }
+        let summary = &finished.summary;
+        let new_best = is_new_best(
+            summary.clear_type,
+            summary.previous_best_clear_type,
+            summary.ex_score,
+            summary.previous_best_ex_score,
+        );
+        self.result.auto_screenshot_scene = Some(started);
+        if new_best {
+            tracing::info!("result screenshot for a new best");
+            self.request_manual_screenshot();
+        }
+    }
+
     /// 終了フェードアウトの経過を監視し、通常はスキンのフェードアウト時間を、
     /// スキップ時は timer=2 の実アニメーション終端と最終フレーム保持を過ぎたら
     /// 保留していた遷移を実行する。毎フレーム描画前に呼ぶ。
@@ -233,6 +266,7 @@ impl WinitApp {
         if self.scene_skin_entry_waiting(SkinKind::Result) {
             return;
         }
+        self.take_result_auto_screenshot();
         if self.result.finished_play.is_some()
             && self.result.result_exit.is_none()
             && let Some(auto_exit_duration) = self.result_auto_exit_duration()
@@ -454,4 +488,34 @@ pub(super) const fn play_ending_waits_for_exit_hold(
     exit_hold_started: bool,
 ) -> bool {
     matches!(completion, PlayEndingCompletion::AdvanceAutoplayFolder) && exit_hold_started
+}
+
+/// Whether a play raised the best clear lamp or the best score of its chart.
+fn is_new_best(
+    lamp: ClearType,
+    previous_lamp: Option<ClearType>,
+    score: u32,
+    previous_score: Option<u32>,
+) -> bool {
+    // A first FAILED is no new best lamp.
+    let lamp_up = lamp as u8 > ClearType::Failed as u8
+        && lamp as u8 > previous_lamp.unwrap_or(ClearType::NoPlay) as u8;
+    let score_up = score > 0 && previous_score.is_none_or(|best| score > best);
+    lamp_up || score_up
+}
+
+#[cfg(test)]
+mod auto_screenshot_tests {
+    use super::*;
+
+    #[test]
+    fn a_better_lamp_or_score_is_a_new_best() {
+        use ClearType::*;
+        assert!(is_new_best(HazardClear, Some(ExHard), 100, Some(200)));
+        assert!(is_new_best(Hard, Some(Hard), 201, Some(200)));
+        assert!(is_new_best(Easy, None, 10, None));
+        assert!(!is_new_best(Hard, Some(Hard), 200, Some(200)));
+        assert!(!is_new_best(Normal, Some(HazardClear), 150, Some(200)));
+        assert!(!is_new_best(Failed, None, 0, None));
+    }
 }

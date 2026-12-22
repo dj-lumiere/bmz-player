@@ -35,15 +35,21 @@ const CLASS_GRID: [(f64, u8); 9] = [
     (24.0, TRIPLET),
 ];
 
-/// The grids (notes per beat) colour quantize snaps to, from fine to coarse.
-const SNAP_GRIDS: [u32; 11] = [192, 128, 96, 64, 48, 32, 24, 16, 12, 8, 4];
+/// Note values 4th, 8th, 12th, 16th, 24th and 32nd in notes per beat. A note exactly on one keeps
+/// its place.
+const KEPT_GRIDS: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 
-/// How far a note may sit from a simpler position and still take its colour.
+/// Note values 4th to 192nd in notes per beat, coarse to fine: where colour quantize may move
+/// other notes.
+const SNAP_GRIDS: [f64; 11] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0];
+
+/// The timing error colour quantize allows: a note that close to a simpler position takes its
+/// colour.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColorQuantize {
-    #[default]
     Off,
+    #[default]
     Light,
     Heavy,
 }
@@ -86,26 +92,33 @@ pub fn classify(beat: f64) -> u8 {
         .map_or(OTHER, |&(_, class)| class)
 }
 
-/// The coarsest grid whose step is not longer than the tolerance, `None` when even the finest
-/// step is.
-pub fn snap_grid(ms_per_beat: f64, tolerance_ms: f64) -> Option<u32> {
-    SNAP_GRIDS.into_iter().rfind(|&grid| ms_per_beat / f64::from(grid) <= tolerance_ms + 1e-9)
+fn is_on(beat: f64, per_beat: f64) -> bool {
+    let steps = beat * per_beat;
+    (steps - steps.round()).abs() <= TOLERANCE_BEATS * per_beat
 }
 
-/// Class of a position for a colour quantize level: the position moves to the nearest point of
-/// [`snap_grid`] first.
+/// Class of a position for a colour quantize level. A note exactly on a 4th to 32nd keeps its
+/// class. Any other moves to the nearest point of the coarsest grid that has one within the
+/// tolerance, and keeps its class when none has.
 pub fn classify_quantized(beat: f64, ms_per_beat: f64, level: ColorQuantize) -> u8 {
-    let grid = match snap_grid(ms_per_beat, level.tolerance_ms()) {
-        Some(grid) if level != ColorQuantize::Off => f64::from(grid),
-        _ => return classify(beat),
-    };
-    let steps = beat * grid;
-    let below = steps.floor();
-    // halfway between two points the simpler rhythm wins, so early and late notes read the same
-    if (steps - below - 0.5).abs() <= TOLERANCE_BEATS * grid {
-        return classify(below / grid).min(classify((below + 1.0) / grid));
+    let tolerance_ms = level.tolerance_ms();
+    if tolerance_ms <= 0.0 || KEPT_GRIDS.into_iter().any(|grid| is_on(beat, grid)) {
+        return classify(beat);
     }
-    classify((steps + 0.5).floor() / grid)
+    for grid in SNAP_GRIDS {
+        let steps = beat * grid;
+        let below = steps.floor();
+        let distance = (steps - below).min(below + 1.0 - steps) / grid;
+        if distance * ms_per_beat > tolerance_ms + 1e-9 {
+            continue;
+        }
+        // halfway between two points the simpler rhythm wins, so early and late notes read the same
+        if (steps - below - 0.5).abs() <= TOLERANCE_BEATS * grid {
+            return classify(below / grid).min(classify((below + 1.0) / grid));
+        }
+        return classify((steps + 0.5).floor() / grid);
+    }
+    classify(beat)
 }
 
 /// Class of a chart position: the beat is counted from the last bar line at or before it, and the
@@ -175,25 +188,39 @@ mod tests {
     }
 
     #[test]
-    fn snap_grid_is_the_coarsest_within_the_tolerance() {
-        // 150 BPM: LIGHT takes 48 (8.33 ms), 32 would be 12.5 ms
-        assert_eq!(snap_grid(400.0, 10.0), Some(48));
-        assert_eq!(snap_grid(400.0, 20.0), Some(24));
-        assert_eq!(snap_grid(2000.0, 10.0), None);
-        assert_eq!(snap_grid(40.0, 10.0), Some(4));
+    fn notes_exactly_on_a_4th_to_32nd_never_move() {
+        // a very fast beat, so every coarse point is within the tolerance
+        for beat in [0.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125, 0.875, 2.0 / 3.0] {
+            for level in ColorQuantize::ALL {
+                assert_eq!(classify_quantized(beat, 40.0, level), classify(beat), "{beat}");
+            }
+        }
     }
 
     #[test]
-    fn quantize_moves_a_slightly_late_note_onto_the_beat() {
-        let late = 1.0 + 1.0 / 192.0;
+    fn a_late_note_moves_to_the_coarsest_point_within_the_error() {
+        // 150 BPM: 1/48 beat is 8.3 ms
+        let late = 1.0 + 1.0 / 48.0;
         assert_eq!(classify_quantized(late, 400.0, ColorQuantize::Off), OTHER);
         assert_eq!(classify_quantized(late, 400.0, ColorQuantize::Light), FOURTH);
-        assert_eq!(classify_quantized(late, 400.0, ColorQuantize::Heavy), FOURTH);
+        // 1/24 beat is 16.7 ms: beyond LIGHT from the beat, the 64th point is the coarsest within
+        // 10 ms
+        assert_eq!(
+            classify_quantized(1.0 + 1.0 / 24.0, 400.0, ColorQuantize::Light),
+            THIRTY_SECOND
+        );
+        assert_eq!(classify_quantized(1.0 + 1.0 / 24.0, 400.0, ColorQuantize::Heavy), FOURTH);
     }
 
     #[test]
-    fn halfway_positions_take_the_simpler_rhythm_on_both_sides() {
-        // 135 BPM, HEAVY snaps to 24 per beat: 1/48 beat is halfway between two points
+    fn without_a_point_within_the_error_the_class_stays() {
+        let beat = 0.0625 + 1.0 / 96.0;
+        assert_eq!(classify_quantized(beat, 4000.0, ColorQuantize::Light), OTHER);
+    }
+
+    #[test]
+    fn early_and_late_read_the_same() {
+        // 135 BPM, HEAVY: 1/48 beat on either side of the beat
         for beat in [1.0 / 48.0, 1.0 - 1.0 / 48.0] {
             assert_eq!(classify_quantized(beat, 444.4, ColorQuantize::Heavy), FOURTH, "{beat}");
         }

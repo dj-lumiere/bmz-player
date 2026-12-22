@@ -154,8 +154,15 @@ pub fn apply_chart_assists_for_rule(
         mark_effect(&mut runtime, EXPAND_JUDGE_MASK, AssistLevel::Assist);
     }
 
+    if melodia {
+        // The scroll changes are always taken away, so the scroll speed is the same on every
+        // chart. The long note ticks stay on the chart's own beats.
+        fix_melodia_long_note_ticks(chart);
+        remove_scroll_changes(chart);
+    }
     match config.scroll_mode {
         AssistScrollMode::Off => {}
+        AssistScrollMode::Remove if melodia => {}
         AssistScrollMode::Remove => {
             if remove_scroll_changes(chart) && constant_is_assist {
                 mark_effect(&mut runtime, CONSTANT_MASK, AssistLevel::LightAssist);
@@ -275,6 +282,30 @@ pub(crate) fn apply_scored_note_delta(chart: &mut PlayableChart, scored_before: 
 fn mark_effect(runtime: &mut AssistRuntime, mask: u32, level: AssistLevel) {
     runtime.effective_mask |= mask;
     runtime.level = runtime.level.max(level);
+}
+
+/// Records the tick times of every long note from the chart's own timing.
+fn fix_melodia_long_note_ticks(chart: &mut PlayableChart) {
+    let timing = TimingMap::from_chart_timing_events(
+        chart.metadata.initial_bpm.max(1.0),
+        &chart.timing_events,
+    );
+    let mut map = std::collections::HashMap::new();
+    for pair in &chart.long_notes {
+        if chart.is_dummy_long(pair) || chart.is_free_zone_inner(pair.start_note_id) {
+            continue;
+        }
+        map.insert(
+            pair.start_note_id,
+            bmz_gameplay::judge::engine::melodia_tick_times(
+                &timing,
+                pair.start_tick,
+                pair.end_tick,
+                pair.start_time,
+            ),
+        );
+    }
+    chart.metadata.melodia_long_ticks = Some(map);
 }
 
 fn remove_scroll_changes(chart: &mut PlayableChart) -> bool {
@@ -936,6 +967,37 @@ mod tests {
             assert_eq!(runtime.score_update_enabled(), rate <= 100);
             assert_ne!(runtime.configured_mask & EXPAND_JUDGE_MASK, 0);
         }
+    }
+
+    #[test]
+    fn melodia_always_takes_the_scroll_changes_away_and_keeps_the_ticks_on_the_charts_beats() {
+        let original = chart();
+        let timing = TimingMap::from_chart_timing_events(
+            original.metadata.initial_bpm,
+            &original.timing_events,
+        );
+        let pair = &original.long_notes[0];
+        let expected = bmz_gameplay::judge::engine::melodia_tick_times(
+            &timing,
+            pair.start_tick,
+            pair.end_tick,
+            pair.start_time,
+        );
+        let mut melodia = original.clone();
+        let runtime = apply_chart_assists_for_rule(&mut melodia, AssistOptionConfig::default(), 1, true);
+        // The BPM change and the scroll change are gone, and it is no assist.
+        assert!(melodia.timing_events.is_empty() && melodia.scroll_events.len() <= 1);
+        assert_eq!(runtime.level, AssistLevel::None);
+        // The ticks are the ones of the original chart, not of the constant tempo.
+        let stored = melodia.metadata.melodia_long_ticks.as_ref().unwrap();
+        assert_eq!(stored.get(&NoteId(1)), Some(&expected));
+        // The note times did not move.
+        assert_eq!(melodia.lane_notes[Lane::Key1.index()][0].time, TimeUs(1_000_000));
+        // Other rules keep the chart as it is.
+        let mut other = original.clone();
+        apply_chart_assists_for_rule(&mut other, AssistOptionConfig::default(), 1, false);
+        assert_eq!(other.timing_events.len(), original.timing_events.len());
+        assert!(other.metadata.melodia_long_ticks.is_none());
     }
 
     #[test]

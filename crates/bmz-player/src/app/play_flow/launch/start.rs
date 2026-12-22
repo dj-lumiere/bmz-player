@@ -437,7 +437,7 @@ impl WinitApp {
             pending_play_start.visual_input.binding.clone(),
             &self.boot.profile_config.input,
             session_options.gamepad_slots,
-        ));
+        ).with_melodia(self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia));
         self.capture_play_table_text_for_chart(chart_id);
         self.capture_play_difficulty_tables(ChartTableHashes::from_snapshot(&snapshot));
         self.apply_course_skin_context(&mut snapshot);

@@ -146,7 +146,42 @@ pub fn stepped_value(kind: DetailValueKind, value: i64, choices: i64, direction:
     }
 }
 
+/// The Melodia rule has one scroll speed, so the green number row is the speed row.
+fn melodia_rule(p: &ProfileConfig) -> bool {
+    p.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+}
+
+/// Rows with no meaning under Melodia: the HS preset, HS auto adjust, CONSTANT and the long note
+/// mode (its one kind is fixed).
+fn melodia_unused(setting: SettingsEntryId) -> bool {
+    matches!(
+        setting,
+        SettingsEntryId::HispeedAutoAdjust
+            | SettingsEntryId::HispeedMode
+            | SettingsEntryId::Constant
+            | SettingsEntryId::LnModePolicy
+    )
+}
+
+/// The scroll speed as skins write it: "x2.05".
+pub fn format_scroll_speed(hundredths: i64) -> String {
+    format!("x{}.{:02}", hundredths / 100, hundredths % 100)
+}
+
 impl DetailOptionDef {
+    /// The value kind in the current rule. The green number row steps the scroll speed in 0.05.
+    pub fn kind_for(self, p: &ProfileConfig) -> DetailValueKind {
+        if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
+            DetailValueKind::Number {
+                min: i64::from(crate::config::play::SCROLL_SPEED_MIN_HUNDREDTHS),
+                max: i64::from(crate::config::play::SCROLL_SPEED_MAX_HUNDREDTHS),
+                step: i64::from(crate::config::play::SCROLL_SPEED_STEP_HUNDREDTHS),
+            }
+        } else {
+            self.kind
+        }
+    }
+
     pub fn guide_key(self, nine_key: bool) -> &'static str {
         match (matches!(self.kind, DetailValueKind::Number { .. }), nine_key) {
             (true, false) => "detail-options-guide-number",
@@ -180,6 +215,7 @@ impl DetailOptionDef {
                 GaugeAutoShiftConfig::BestClear => 3,
                 GaugeAutoShiftConfig::SelectToUnder => 4,
             },
+            TargetGreenNumber if melodia_rule(p) => i64::from(p.lane.melodia_speed_hundredths()),
             TargetGreenNumber => i64::from(p.lane.target_green_number),
             BgaMode => match p.play.bga {
                 BgaModeConfig::On => 0,
@@ -239,23 +275,26 @@ impl DetailOptionDef {
         if self.mode_scoped {
             p.activate_play_mode(mode.expect("checked mode"));
         }
+        if melodia_rule(p) && melodia_unused(self.setting) {
+            return false;
+        }
         let current = self.value(p);
-        let next = stepped_value(self.kind, current, self.choices, direction);
+        let next = stepped_value(self.kind_for(p), current, self.choices, direction);
         self.set_value(p, next, direction)
     }
 
     /// Sets a numeric row to `value`, clamped to its range, through the same registry
     /// mutation as stepping. Choice rows are not changed.
     pub fn set_number(self, p: &mut ProfileConfig, mode: Option<KeyMode>, value: i64) -> bool {
-        let DetailValueKind::Number { min, max, .. } = self.kind else {
-            return false;
-        };
         if self.mode_scoped && mode.is_none() {
             return false;
         }
         if self.mode_scoped {
             p.activate_play_mode(mode.expect("checked mode"));
         }
+        let DetailValueKind::Number { min, max, .. } = self.kind_for(p) else {
+            return false;
+        };
         self.set_value(p, value.clamp(min, max), 1)
     }
 
@@ -280,6 +319,12 @@ impl DetailOptionDef {
             // Same fields as the three registry toggles; their amounts stay untouched.
             p.play.lane_effect = LaneEffectConfig::from_enabled(next & 1 != 0, next & 2 != 0);
             p.lane.lift_enabled = next & 4 != 0;
+            p.sync_active_play_mode();
+            return true;
+        }
+        if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
+            p.lane.scroll_speed_hundredths =
+                crate::config::play::snap_speed_hundredths(next.max(0) as u32) as u16;
             p.sync_active_play_mode();
             return true;
         }
@@ -361,14 +406,18 @@ impl DetailOptionDef {
             && !matches!(gas, GaugeAutoShiftConfig::BestClear | GaugeAutoShiftConfig::SelectToUnder)
         {
             Some("detail-options-gas-inactive")
-        } else if matches!(
-            self.setting,
-            SettingsEntryId::HispeedAutoAdjust | SettingsEntryId::TargetGreenNumber
-        ) && !p.lane.hispeed_config().supports_floating()
+        } else if !melodia_rule(p)
+            && matches!(
+                self.setting,
+                SettingsEntryId::HispeedAutoAdjust | SettingsEntryId::TargetGreenNumber
+            )
+            && !p.lane.hispeed_config().supports_floating()
         {
             Some("detail-options-hs-inactive")
         } else if self.setting == SettingsEntryId::Constant && practice {
             Some("detail-options-practice-inactive")
+        } else if melodia_rule(p) && melodia_unused(self.setting) {
+            Some("detail-options-melodia-unused")
         } else {
             None
         };
@@ -389,6 +438,10 @@ impl DetailOptionDef {
             text.text("detail-options-unavailable")
         } else if (0..self.choices).contains(&value) {
             self.choice_label(value as usize, text)
+        } else if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
+            format_scroll_speed(value)
+        } else if melodia_rule(p) && melodia_unused(self.setting) {
+            "-".to_string()
         } else if self.setting == SettingsEntryId::VisualOffsetMs && value > 0 {
             // Signed like the FAST / SLOW guidance: SLOW is corrected in the + direction.
             format!("+{}", format_settings_value(p, self.setting))
@@ -430,7 +483,11 @@ impl DetailOptionDef {
         let reason = if editable && self.kind == DetailValueKind::Enum && value >= self.choices {
             text.text("detail-options-external-value")
         } else {
-            reason_key.map(|key| text.text(key)).unwrap_or_default()
+            match reason_key {
+                Some("detail-options-melodia-unused") => "Not used under Melodia".to_string(),
+                Some(key) => text.text(key),
+                None => String::new(),
+            }
         };
         DetailOptionRow {
             item_id: self.id,
@@ -449,17 +506,25 @@ impl DetailOptionDef {
                     label: self.choice_label(index, text),
                 })
                 .collect(),
-            kind: self.kind,
-            label: text.text(&format!("detail-options-item-{}", self.key)),
+            kind: self.kind_for(p),
+            label: if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
+                "SPEED".to_string()
+            } else {
+                text.text(&format!("detail-options-item-{}", self.key))
+            },
             value_label,
             category: text.text(&format!("detail-options-category-{}", self.category)),
-            description: text.text(match self.setting {
+            description: if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
+                "One fixed scroll speed, 1.00 to 20.00 in steps of 0.05. A note crosses the visible lane in 1000 / speed ms.".to_string()
+            } else {
+                text.text(match self.setting {
                 _ if self.id == LANE_COVER_ID => "detail-options-lane-cover-description",
                 SettingsEntryId::AssistScrollMode => "detail-options-scroll-description",
                 SettingsEntryId::AssistLongNoteMode => "detail-options-ln-description",
                 SettingsEntryId::AssistMineMode => "detail-options-mine-description",
                 _ => self.setting.description_key(),
-            }),
+                })
+            },
             reason,
             auxiliary,
             status: if !editable {
@@ -488,6 +553,43 @@ mod tests {
         let mut p = ProfileConfig::new_default("detail-test", "Test", 0);
         p.normalize_play_mode_configs();
         p
+    }
+
+    #[test]
+    fn under_melodia_the_green_number_row_is_the_scroll_speed() {
+        let text = Localizer::new(crate::i18n::AppLocale::En);
+        let context = DetailContext {
+            mode: Some(KeyMode::K7),
+            gas: GaugeAutoShiftConfig::Off,
+            practice: false,
+            course: false,
+        };
+        let item = DetailOptionDef::by_id(304).unwrap();
+        // Other rules keep the green number.
+        let mut p = profile();
+        let row = item.row(&p, context, &text);
+        assert_eq!(row.value, i64::from(p.lane.target_green_number));
+        // Melodia: the speed from green 300 is 2.00 and steps by 0.05.
+        p.play.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+        p.lane.target_green_number = 300;
+        let row = item.row(&p, context, &text);
+        assert_eq!((row.label.as_str(), row.value, row.value_label.as_str()), ("SPEED", 200, "x2.00"));
+        assert!(matches!(row.kind, DetailValueKind::Number { min: 100, max: 2000, step: 5 }));
+        assert!(item.adjust(&mut p, Some(KeyMode::K7), 1));
+        assert_eq!(p.lane.scroll_speed_hundredths, 205);
+        assert_eq!(item.row(&p, context, &text).value_label, "x2.05");
+        // The green number stays as the other rules have it.
+        assert_eq!(p.lane.target_green_number, 300);
+        // The ends hold.
+        p.lane.scroll_speed_hundredths = 2_000;
+        assert!(!item.adjust(&mut p, Some(KeyMode::K7), 1));
+        // The HS preset, HS auto adjust, CONSTANT and the long note mode are not used.
+        for id in [301, 302, 303, 401] {
+            let unused = DetailOptionDef::by_id(id).unwrap();
+            let row = unused.row(&p, context, &text);
+            assert_eq!(row.reason, "Not used under Melodia", "item {id}");
+            assert!(!unused.adjust(&mut p, Some(KeyMode::K7), 1), "item {id}");
+        }
     }
 
     #[test]

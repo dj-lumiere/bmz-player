@@ -1,3 +1,13 @@
+/// The target as a green number: the exact one of the scroll speed under Melodia.
+pub(in crate::app) fn session_target_green(
+    session: &bmz_gameplay::session::GameSession,
+) -> f32 {
+    crate::config::play::green_number_for_target(
+        session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        session.target_green_number,
+    )
+}
+
 pub(in crate::app) fn active_lane_cover_for_hispeed(
     session: &bmz_gameplay::session::GameSession,
 ) -> f32 {
@@ -160,7 +170,7 @@ fn hispeed_for_green_number_at_bpm(
     target_bpm: f64,
     scroll_multiplier: f32,
 ) -> f32 {
-    let target_green = session.target_green_number.max(1) as f32;
+    let target_green = session_target_green(session);
     let visible_max = crate::config::play::visible_lane_fraction(lane_cover, session.lift);
     let target_bpm = crate::screens::play_snapshot::effective_bpm_for_playback_rate(
         target_bpm,
@@ -168,7 +178,10 @@ fn hispeed_for_green_number_at_bpm(
     );
     let hispeed =
         hispeed_for_green_number_values(target_green, visible_max, target_bpm, scroll_multiplier);
-    clamp_hispeed(hispeed)
+    crate::config::play::clamp_hispeed_for_rule(
+        session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        hispeed,
+    )
 }
 
 pub(in crate::app) fn hispeed_for_green_number_without_lane_effects_at_bpm(
@@ -182,12 +195,15 @@ pub(in crate::app) fn hispeed_for_green_number_without_lane_effects_at_bpm(
         target_bpm,
         session.audio_clock.playback_rate_percent(),
     );
-    clamp_hispeed(hispeed_for_green_number_values(
-        session.target_green_number.max(1) as f32,
-        1.0,
-        target_bpm,
-        scroll_multiplier,
-    ))
+    crate::config::play::clamp_hispeed_for_rule(
+        session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        hispeed_for_green_number_values(
+            session_target_green(session),
+            1.0,
+            target_bpm,
+            scroll_multiplier,
+        ),
+    )
 }
 
 pub(in crate::app) fn floating_hispeed_target_bpm(

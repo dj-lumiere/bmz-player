@@ -456,6 +456,16 @@ impl WinitApp {
             self.play.presentation.extra_ready_hold_us =
                 if cycle_us > 0 && direct_viewer_start { wait_us } else { wait_us - skin_us };
             self.play.play_ready_sound_started_at = Some(now);
+            // The Melodia speed popup starts with READY.
+            let melodia_play = self.boot.profile_config.play.rule_mode
+                == bmz_gameplay::rule::RuleMode::Melodia;
+            if let Some(active) = &mut self.play.active_play
+                && melodia_play
+            {
+                active.running.gameplay.configure_prepared(|session| {
+                    session.scroll_speed_changed_at = Some(now);
+                });
+            }
             if cycle_us > 0
                 // Practice already compensates its start position for its fixed rate.
                 && self.play.practice_session.is_none()
@@ -1216,21 +1226,26 @@ impl WinitApp {
         let pressed = input.pressed();
         let was_ready_blocked =
             play_ready_blocked_by_control_holds(self.play.play_e1_held, self.play.play_e2_held);
-        let (is_e2, is_e3) = self
+        let (is_e2, is_e3, is_e4) = self
             .play
             .play_option_input
             .as_ref()
             .map(|input| {
                 if input.resolves_lane(device, control) {
-                    (false, false)
+                    (false, false, false)
                 } else {
                     (
                         input.is_action(device, control, InputActionConfig::E2),
                         input.is_action(device, control, InputActionConfig::E3),
+                        input.is_action(device, control, InputActionConfig::E4),
                     )
                 }
             })
-            .unwrap_or((false, false));
+            .unwrap_or((false, false, false));
+        let melodia = self.boot.profile_config.play.rule_mode
+            == bmz_gameplay::rule::RuleMode::Melodia;
+        // Under Melodia E4 is not E1, so it does not stop here as a hold.
+        let is_e4 = is_e4 && melodia;
         // The physical hold is synced before routing, so `play_e3_held` is already
         // true here; the press edge comes from the event itself.
         let e3_pressed_edge = is_e3 && pressed && !input.repeat();
@@ -1246,7 +1261,14 @@ impl WinitApp {
             self.play.play_e3_held = pressed;
             changed = true;
         }
+        if !changed && !(melodia && is_e4) {
+            return false;
+        }
         if !changed {
+            // E4 under Melodia: one speed step per press and repeat, nothing else.
+            if let Some(step) = melodia_speed_key_step(false, true, pressed, self.play.play_e2_held, PreStartRearrangeAction::Ignore) {
+                self.apply_play_lane_action(PlayLaneAction::GreenNumberDelta(step));
+            }
             return false;
         }
         if was_ready_blocked
@@ -1260,7 +1282,18 @@ impl WinitApp {
             return self.stop_play_like_escape("E2+E3 pressed during play");
         }
         // E2+E3 above wins; this only fires for a fresh E3 press without E2.
+        let rearrange = pre_start_rearrange_action(
+            e3_pressed_edge,
+            self.play.play_e2_held,
+            self.pre_start_rearrange_scene_for_controls(),
+        );
         self.handle_pre_start_rearrange_press(e3_pressed_edge);
+        if melodia
+            && let Some(step) =
+                melodia_speed_key_step(is_e3, false, pressed, self.play.play_e2_held, rearrange)
+        {
+            self.apply_play_lane_action(PlayLaneAction::GreenNumberDelta(step));
+        }
         false
     }
 

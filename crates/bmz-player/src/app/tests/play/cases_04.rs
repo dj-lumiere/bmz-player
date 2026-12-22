@@ -642,6 +642,7 @@ fn pending_lr2_hsfix_hispeed_tracks_chart_base_bpm() {
         floating_policy: FloatingPolicy::Disabled,
         normal_hispeed_level: 18,
         target_green_number: 300,
+        melodia: false,
         lane_cover: 0.0,
         lift: 0.0,
         hidden_cover: 0.0,

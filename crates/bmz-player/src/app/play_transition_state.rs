@@ -231,7 +231,10 @@ pub(super) struct PendingPlayLaneState {
     pub(super) base_hispeed_mode: HispeedMode,
     pub(super) floating_policy: FloatingPolicy,
     pub(super) normal_hispeed_level: u8,
+    /// The target in the unit of the rule: the scroll speed in hundredths under Melodia.
     pub(super) target_green_number: u32,
+    /// The Melodia rule is on, so the target is a scroll speed.
+    pub(super) melodia: bool,
     pub(super) lane_cover: f32,
     pub(super) lift: f32,
     pub(super) hidden_cover: f32,
@@ -263,26 +266,38 @@ impl PendingPlayLaneState {
             BaseHispeedConfig::Normal => HispeedMode::Normal,
             BaseHispeedConfig::Classic | BaseHispeedConfig::Lr2 => HispeedMode::Classic,
         };
+        let melodia = snapshot.rule_mode_index == crate::skin_extension::rule_mode_index(
+            bmz_gameplay::rule::RuleMode::Melodia,
+        );
         let hsfix_base_bpm = hsfix_base_bpm_from_snapshot(snapshot, hs_fix);
         let lr2_hispeed = mode_config.base_hispeed == BaseHispeedConfig::Lr2;
         let mut lane = Self {
             hispeed: snapshot.hispeed,
             hispeed_change_base: snapshot.hispeed,
-            hispeed_mode: if snapshot.hispeed_mode_index == 0 {
+            hispeed_mode: if snapshot.hispeed_mode_index == 0 && !melodia {
                 base_hispeed_mode
             } else {
                 HispeedMode::Floating
             },
             base_hispeed_mode,
-            floating_policy: match mode_config.floating_policy {
+            floating_policy: if melodia {
+                FloatingPolicy::Locked
+            } else {
+                match mode_config.floating_policy {
                 FloatingPolicyConfig::Disabled => FloatingPolicy::Disabled,
                 FloatingPolicyConfig::Toggle => FloatingPolicy::Toggle,
                 FloatingPolicyConfig::Locked => FloatingPolicy::Locked,
+                }
             },
             normal_hispeed_level: crate::config::play::normalize_normal_hispeed_level(
                 mode_config.normal_hispeed_level,
             ),
-            target_green_number: mode_config.target_green_number.max(1),
+            target_green_number: crate::config::play::target_value_for_rule(
+                melodia,
+                mode_config.scroll_speed_hundredths,
+                mode_config.target_green_number,
+            ),
+            melodia,
             lane_cover: crate::config::play::clamp_lane_cover_for_lift(
                 crate::config::play::lane_unit_to_f32(mode_config.sudden),
                 snapshot.lift,
@@ -316,6 +331,9 @@ impl PendingPlayLaneState {
 
     /// skin表示とprofile保存に使うHS値。LR2 + HS-FIXではBPM150基準の値を返す。
     pub(super) fn display_hispeed(self) -> f32 {
+        if self.melodia {
+            return self.target_green_number as f32 / 100.0;
+        }
         if self.hispeed_mode == HispeedMode::Classic {
             crate::config::play::classic_display_hispeed(self.hispeed, self.classic_hsfix_scale)
         } else {
@@ -341,13 +359,15 @@ impl PendingPlayLaneState {
             f64::from(now_bpm),
             self.playback_rate_percent,
         );
-        self.hispeed =
-            clamp_hispeed(crate::screens::play_snapshot::hispeed_for_green_number_values(
-                self.target_green_number.max(1) as f32,
+        self.hispeed = crate::config::play::clamp_hispeed_for_rule(
+            self.melodia,
+            crate::screens::play_snapshot::hispeed_for_green_number_values(
+                crate::config::play::green_number_for_target(self.melodia, self.target_green_number),
                 visible,
                 now_bpm,
                 1.0,
-            ));
+            ),
+        );
     }
 
     pub(super) fn refresh_floating_hispeed_without_lane_effects(
@@ -362,13 +382,15 @@ impl PendingPlayLaneState {
             f64::from(now_bpm),
             self.playback_rate_percent,
         );
-        self.hispeed =
-            clamp_hispeed(crate::screens::play_snapshot::hispeed_for_green_number_values(
-                self.target_green_number.max(1) as f32,
+        self.hispeed = crate::config::play::clamp_hispeed_for_rule(
+            self.melodia,
+            crate::screens::play_snapshot::hispeed_for_green_number_values(
+                crate::config::play::green_number_for_target(self.melodia, self.target_green_number),
                 1.0,
                 now_bpm,
                 1.0,
-            ));
+            ),
+        );
     }
 
     pub(super) fn refresh_cover_hispeed(&mut self, now_bpm: f32, speed_locked: bool) {
@@ -515,6 +537,8 @@ pub(super) struct PlayOptionInput {
     pub(super) scratch_binding: LaneBinding,
     actions: super::input_resolve::ActionTable,
     gamepad_slots: crate::input::gamepad::GamepadSlotMap,
+    /// The Melodia rule is on: E4 raises the scroll speed and is no alias of E1.
+    melodia: bool,
 }
 
 impl PlayOptionInput {
@@ -539,7 +563,13 @@ impl PlayOptionInput {
             actions,
             gamepad_slots,
             analog_rotation: Default::default(),
+            melodia: false,
         }
+    }
+
+    pub(super) fn with_melodia(mut self, melodia: bool) -> Self {
+        self.melodia = melodia;
+        self
     }
 
     /// テスト用: binding を直接与える。E1〜E4 は既定 profile の設定を使う。
@@ -557,6 +587,7 @@ impl PlayOptionInput {
             actions: super::input_resolve::ActionTable::for_play(&profile_input, key_mode),
             analog_rotation: Default::default(),
             gamepad_slots: Default::default(),
+            melodia: false,
         }
     }
 
@@ -600,6 +631,7 @@ impl PlayOptionInput {
         let slot = self.slot(device, control);
         self.actions.has_action(control, slot, action)
             || (action == InputActionConfig::E1
+                && !self.melodia
                 && self.actions.has_action(control, slot, InputActionConfig::E4))
     }
 

@@ -48,7 +48,7 @@ impl WinitApp {
                     visual.binding.clone(),
                     input,
                     slots,
-                ));
+                ).with_melodia(self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia));
                 self.sync_play_control_holds_from_pressed_controls();
             }
         }

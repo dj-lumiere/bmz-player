@@ -142,7 +142,12 @@ impl WinitApp {
                 }
             });
         let note_display_duration_ms =
-            mode_config.as_ref().map(Self::configured_note_display_duration_ms);
+            mode_config.as_ref().map(|config| {
+                Self::configured_note_display_duration_ms_for_rule(
+                    config,
+                    self.boot.profile_config.play.rule_mode == RuleMode::Melodia,
+                )
+            });
         let ln_policy_setting = self.boot.profile_config.play.effective_ln_mode_policy();
         let ln_score_policy = match selected {
             Some(SelectItem::Chart(row)) => row.chart.as_ref().map(|chart| {
@@ -417,7 +422,17 @@ impl WinitApp {
             } else {
                 selected.map(|item| item.display_name_for_locale(locale)).unwrap_or_default()
             },
-            hispeed: mode_config.as_ref().map(|config| config.hispeed).unwrap_or(0.0),
+            hispeed: mode_config
+                .as_ref()
+                .map(|config| {
+                    if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
+                        // Select skins show the scroll speed as the HS number under Melodia.
+                        f32::from(config.melodia_speed_hundredths()) / 100.0
+                    } else {
+                        config.hispeed
+                    }
+                })
+                .unwrap_or(0.0),
             hispeed_mode_index: i32::from(select_floating),
             base_hispeed_index: mode_config
                 .as_ref()
@@ -690,6 +705,18 @@ impl WinitApp {
             ln_policy: row.ln_policy.as_str().to_string(),
             rule_mode: self.boot.profile_config.play.rule_mode,
         })
+    }
+
+    /// The note display time of a mode: 1000 / S under the Melodia rule, else from the green number.
+    pub(super) fn configured_note_display_duration_ms_for_rule(
+        config: &PlayModeConfig,
+        melodia: bool,
+    ) -> i32 {
+        if melodia {
+            (100_000.0 / config.melodia_speed_hundredths() as f32).round() as i32
+        } else {
+            Self::configured_note_display_duration_ms(config)
+        }
     }
 
     pub(super) fn configured_note_display_duration_ms(config: &PlayModeConfig) -> i32 {

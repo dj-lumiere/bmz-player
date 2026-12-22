@@ -110,7 +110,12 @@ pub fn apply_placeholder_session_visuals(
     snapshot.normal_hispeed_level =
         crate::config::play::normalize_normal_hispeed_level(mode_config.normal_hispeed_level);
     snapshot.hispeed_config_index = mode_config.hispeed_config().index();
-    let target_green_number = mode_config.target_green_number.max(1);
+    let melodia = rule_mode == RuleMode::Melodia;
+    let target_green_number = crate::config::play::target_value_for_rule(
+        melodia,
+        mode_config.scroll_speed_hundredths,
+        mode_config.target_green_number,
+    );
     let classic_hsfix_scale = crate::screens::play_snapshot::classic_hsfix_scale_for_option(
         mode_config.base_hispeed == BaseHispeedConfig::Lr2,
         hs_fix,
@@ -123,7 +128,8 @@ pub fn apply_placeholder_session_visuals(
         placeholder_hispeed_for_mode(
             &mode_config,
             hispeed_mode,
-            target_green_number,
+            crate::config::play::green_number_for_target(melodia, target_green_number),
+            melodia,
             snapshot.lane_cover,
             snapshot.lift,
             snapshot.now_bpm as f32,
@@ -131,7 +137,9 @@ pub fn apply_placeholder_session_visuals(
             classic_hsfix_scale,
         )
     };
-    snapshot.hispeed_display = Some(if !speed_locked && hispeed_mode == HispeedMode::Classic {
+    snapshot.hispeed_display = Some(if melodia {
+        target_green_number as f32 / 100.0
+    } else if !speed_locked && hispeed_mode == HispeedMode::Classic {
         crate::config::play::classic_display_hispeed(snapshot.hispeed, classic_hsfix_scale)
     } else {
         snapshot.hispeed
@@ -809,7 +817,11 @@ fn build_rule_session(
         hispeed_change_base: hispeed,
         hispeed_mode,
         base_hispeed_mode: base_hispeed_mode(mode_config.base_hispeed),
-        floating_policy: floating_policy(mode_config.floating_policy),
+        floating_policy: if options.rule_mode == RuleMode::Melodia {
+            FloatingPolicy::Locked
+        } else {
+            floating_policy(mode_config.floating_policy)
+        },
         normal_hispeed_level: crate::config::play::normalize_normal_hispeed_level(
             mode_config.normal_hispeed_level,
         ),
@@ -855,6 +867,7 @@ fn build_rule_session(
         manually_stopped: false,
         finished_early: false,
         scoring_closed_at: None,
+        scroll_speed_changed_at: None,
         natural_result_settled_at: None,
         last_hcn_gauge_at: None,
         lane_hcn_gauge_at: std::array::from_fn(|_| None),
@@ -907,7 +920,11 @@ fn initial_lane_speed(
     let hs_fix = options.hs_fix;
     let speed_locked = options.speed_constraint == bmz_core::course::CourseSpeedConstraint::NoSpeed;
     let hispeed_mode = initial_hispeed_mode(mode_config, hs_fix, speed_locked, options.melodia);
-    let target_green_number = mode_config.target_green_number.max(1);
+    let target_green_number = crate::config::play::target_value_for_rule(
+        options.melodia,
+        mode_config.scroll_speed_hundredths,
+        mode_config.target_green_number,
+    );
     let lift = if speed_locked { 0.0 } else { lift_from_mode_config(mode_config) };
     let lane_cover = if speed_locked {
         0.0
@@ -924,7 +941,8 @@ fn initial_lane_speed(
         initial_hispeed_for_mode(
             mode_config,
             hispeed_mode,
-            target_green_number,
+            crate::config::play::green_number_for_target(options.melodia, target_green_number),
+            options.melodia,
             // SUDDEN+無効時の保存値はFloatingの可視範囲に含めない。
             if lanecover_enabled_from_mode_config(mode_config) { lane_cover } else { 0.0 },
             lift,
@@ -1069,6 +1087,10 @@ pub(super) fn initial_hispeed_mode(
     if speed_locked {
         return HispeedMode::Classic;
     }
+    // Under Melodia the speed is one fixed scroll speed, which is the Floating mode.
+    if melodia {
+        return HispeedMode::Floating;
+    }
     match config.floating_policy {
         FloatingPolicyConfig::Disabled => base_hispeed_mode(config.base_hispeed),
         FloatingPolicyConfig::Locked => HispeedMode::Floating,
@@ -1094,7 +1116,8 @@ pub(super) fn hispeed_mode_index(mode: HispeedMode) -> i32 {
 pub(super) fn initial_hispeed_for_mode(
     mode_config: &PlayModeConfig,
     hispeed_mode: HispeedMode,
-    target_green_number: u32,
+    target_green: f32,
+    melodia: bool,
     lane_cover: f32,
     lift: f32,
     chart: &PlayableChart,
@@ -1140,12 +1163,15 @@ pub(super) fn initial_hispeed_for_mode(
         }
         HispeedMode::Floating => {
             let visible_max = crate::config::play::visible_lane_fraction(lane_cover, lift);
-            clamp_hispeed(crate::screens::play_snapshot::hispeed_for_green_number_values(
-                target_green_number as f32,
-                visible_max,
-                now_bpm,
-                scroll_multiplier,
-            ))
+            crate::config::play::clamp_hispeed_for_rule(
+                melodia,
+                crate::screens::play_snapshot::hispeed_for_green_number_values(
+                    target_green,
+                    visible_max,
+                    now_bpm,
+                    scroll_multiplier,
+                ),
+            )
         }
     }
 }
@@ -1255,7 +1281,8 @@ fn placeholder_hsfix_base_bpm(
 pub(super) fn placeholder_hispeed_for_mode(
     mode_config: &PlayModeConfig,
     hispeed_mode: HispeedMode,
-    target_green_number: u32,
+    target_green: f32,
+    melodia: bool,
     lane_cover: f32,
     lift: f32,
     now_bpm: f32,
@@ -1282,12 +1309,15 @@ pub(super) fn placeholder_hispeed_for_mode(
         }
         HispeedMode::Floating => {
             let visible_max = crate::config::play::visible_lane_fraction(lane_cover, lift);
-            clamp_hispeed(crate::screens::play_snapshot::hispeed_for_green_number_values(
-                target_green_number as f32,
-                visible_max,
-                now_bpm,
-                1.0,
-            ))
+            crate::config::play::clamp_hispeed_for_rule(
+                melodia,
+                crate::screens::play_snapshot::hispeed_for_green_number_values(
+                    target_green,
+                    visible_max,
+                    now_bpm,
+                    1.0,
+                ),
+            )
         }
     }
 }

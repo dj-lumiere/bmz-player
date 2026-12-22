@@ -27,6 +27,7 @@ pub(in crate::app) fn profile_lane_settings_changed(
         || before.hispeed_auto_adjust != after.hispeed_auto_adjust
         || before.hidden != after.hidden
         || before.target_green_number != after.target_green_number
+        || before.scroll_speed_hundredths != after.scroll_speed_hundredths
         || before.constant_enabled != after.constant_enabled
         || before.constant_fade_ms != after.constant_fade_ms
 }
@@ -60,7 +61,15 @@ pub(in crate::app) fn apply_profile_lane_settings_to_session(
     let hidden_changed = before.hidden != profile.hidden;
     let hidden_enabled_changed =
         before_lane_effect.hidden_enabled() != lane_effect.hidden_enabled();
-    let target_green_changed = before.target_green_number != profile.target_green_number;
+    let melodia = session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
+    let target_of = |lane: &LaneViewConfig| {
+        crate::config::play::target_value_for_rule(
+            melodia,
+            lane.scroll_speed_hundredths,
+            lane.target_green_number,
+        )
+    };
+    let target_green_changed = target_of(before) != target_of(profile);
     let constant_changed = before.constant_enabled != profile.constant_enabled;
     let constant_fade_changed = before.constant_fade_ms != profile.constant_fade_ms;
     let cover_changed =
@@ -128,6 +137,10 @@ pub(in crate::app) fn apply_profile_lane_settings_to_session(
     if config_changed {
         session.base_hispeed_mode = base_hispeed_mode_from_config(profile.base_hispeed);
         session.floating_policy = floating_policy_from_config(profile.floating_policy);
+        if melodia {
+            // One scroll speed, which is the Floating mode, and no toggle.
+            session.floating_policy = FloatingPolicy::Locked;
+        }
         let previous_mode = session.hispeed_mode;
         session.hispeed_mode = match session.floating_policy {
             FloatingPolicy::Locked => HispeedMode::Floating,
@@ -158,7 +171,7 @@ pub(in crate::app) fn apply_profile_lane_settings_to_session(
     }
 
     if target_green_changed {
-        session.target_green_number = profile.target_green_number.max(1);
+        session.target_green_number = target_of(profile);
     }
     if constant_fade_changed {
         session.constant_fade_ms = profile.constant_fade_ms.clamp(
@@ -181,7 +194,7 @@ pub(in crate::app) fn apply_profile_lane_settings_to_session(
             session.hispeed = hispeed_for_normal_level(session, session.normal_hispeed_level, now);
         }
     } else if session.hispeed_mode == HispeedMode::Floating {
-        if direct_hispeed_change && !target_green_changed {
+        if direct_hispeed_change && !target_green_changed && !melodia {
             // Floating中に設定UIで倍率を変更した場合は、現在の見た目を目標値にする。
             session.target_green_number = current_green_number(session, now);
         } else if target_green_changed
@@ -394,8 +407,11 @@ pub(in crate::app) fn apply_lane_state_to_profile(
     let base_mode = lane_state
         .map(|state| state.base_hispeed_mode)
         .unwrap_or_else(|| base_hispeed_mode_from_config(profile.lane.base_hispeed));
+    // Under Melodia the play only has a scroll speed, so the HS and the policy stay as they were.
+    let melodia = profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
     if let Some(hispeed) = hispeed
         && base_mode == HispeedMode::Classic
+        && !melodia
     {
         profile.lane.hispeed = match profile.lane.hispeed_change_type {
             // 比率方式の変更量は固定刻みと揃わないため、表示上のHS値をそのまま残す。
@@ -426,10 +442,16 @@ pub(in crate::app) fn apply_lane_state_to_profile(
         {
             profile.lane.base_hispeed = base_hispeed;
         }
-        profile.lane.floating_policy = floating_policy_config(state.floating_policy);
-        profile.lane.normal_hispeed_level =
-            crate::config::play::normalize_normal_hispeed_level(state.normal_hispeed_level);
-        profile.lane.target_green_number = state.target_green_number.max(1);
+        if melodia {
+            profile.lane.scroll_speed_hundredths = crate::config::play::snap_speed_hundredths(
+                state.target_green_number,
+            ) as u16;
+        } else {
+            profile.lane.floating_policy = floating_policy_config(state.floating_policy);
+            profile.lane.normal_hispeed_level =
+                crate::config::play::normalize_normal_hispeed_level(state.normal_hispeed_level);
+            profile.lane.target_green_number = state.target_green_number.max(1);
+        }
     }
 }
 

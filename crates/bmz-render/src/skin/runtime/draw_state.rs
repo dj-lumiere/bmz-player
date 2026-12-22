@@ -116,6 +116,8 @@ pub struct SkinDrawState {
     pub melodia_judged_max: u32,
     /// Melodia: the long note ticks of the chart. The total notes skins see are notes + ticks.
     pub melodia_ticks: u32,
+    /// Melodia: milliseconds since the scroll speed popup last started, `None` when it is off.
+    pub scroll_speed_shown_ms: Option<i32>,
     /// Melodia: the selected row's exact max score and ticks, 0 when unknown.
     pub select_melodia_max_score: u32,
     pub select_melodia_ticks: u32,
@@ -710,6 +712,7 @@ impl Default for SkinDrawState {
             melodia_max_score: 0,
             melodia_judged_max: 0,
             melodia_ticks: 0,
+            scroll_speed_shown_ms: None,
             select_melodia_max_score: 0,
             select_melodia_ticks: 0,
             total_notes: 0,

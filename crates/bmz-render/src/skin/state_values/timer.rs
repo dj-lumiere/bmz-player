@@ -38,6 +38,9 @@ pub(super) fn skin_timer_elapsed_ms(timer: Option<i32>, state: &SkinDrawState) -
         }
         Some(SKIN_TIMER_BMZ_BPM_CHANGE_PREVIEW) => bpm_change_preview_elapsed_ms(state),
         Some(SKIN_TIMER_BMZ_BPM_CHANGED) => bpm_changed_elapsed_ms(state),
+        Some(crate::skin::melodia_skin::SKIN_TIMER_MELODIA_SPEED_SHOWN) => {
+            state.scroll_speed_shown_ms
+        }
         Some(SKIN_TIMER_BMZ_EXIT_HOLD) => state.exit_hold.elapsed_ms,
         Some(SKIN_TIMER_BMZ_RESULT_SETTLED) => state.result_settled_ms,
         Some(SKIN_TIMER_BMZ_CHART_TEXT_EVENT) => state.chart_text_event_ms,

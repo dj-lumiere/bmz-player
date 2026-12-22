@@ -419,6 +419,8 @@ pub struct GameSession {
     /// 停止境界で一度だけ設定する。以後の入力はスコア・ゲージ・コンボ・判定詳細・
     /// 記録用リプレイを変更せず、表示とキー音だけを進める。新しいセッションでは `None`。
     pub scoring_closed_at: Option<TimeUs>,
+    /// Melodia: when the scroll speed popup last started, at READY and at every speed change.
+    pub scroll_speed_changed_at: Option<std::time::Instant>,
     /// Natural result settlement for play effects. Manual exits and failures do not start it.
     pub natural_result_settled_at: Option<TimeUs>,
     /// HCN ゲージ増減の前回更新時刻。

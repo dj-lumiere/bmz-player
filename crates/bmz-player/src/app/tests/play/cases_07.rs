@@ -190,6 +190,7 @@ fn pending_ratio_change_uses_pending_base_and_replays_on_session() {
         floating_policy: FloatingPolicy::Disabled,
         normal_hispeed_level: 18,
         target_green_number: 300,
+        melodia: false,
         lane_cover: 0.0,
         lift: 0.0,
         hidden_cover: 0.0,

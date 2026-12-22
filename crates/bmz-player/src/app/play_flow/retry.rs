@@ -332,6 +332,11 @@ impl WinitApp {
             && self.select.autoplay_folder.is_none()
     }
 
+    /// The same scene for the play controls, which decide whether an E3 press is a retry.
+    pub(in crate::app) fn pre_start_rearrange_scene_for_controls(&self) -> PreStartRearrangeScene {
+        self.pre_start_rearrange_scene()
+    }
+
     fn pre_start_rearrange_scene(&self) -> PreStartRearrangeScene {
         PreStartRearrangeScene {
             e3_shortcut_enabled: self.boot.profile_config.play.pre_start_e3_quick_retry,

@@ -666,8 +666,8 @@ fn build_game_session_uses_hsfix_to_select_hispeed_mode() {
 #[test]
 fn build_game_session_maps_all_hispeed_configurations() {
     let cases = [
-        (HispeedConfigPreset::Normal, HispeedMode::Normal),
-        (HispeedConfigPreset::Classic, HispeedMode::Classic),
+        (HispeedConfigPreset::Normal, HispeedMode::Floating),
+        (HispeedConfigPreset::Classic, HispeedMode::Floating),
         (HispeedConfigPreset::Floating, HispeedMode::Floating),
         (HispeedConfigPreset::NormalFloating, HispeedMode::Normal),
         (HispeedConfigPreset::ClassicFloating, HispeedMode::Classic),
@@ -2694,10 +2694,10 @@ fn d4_a_recorded_branch_that_differs_from_the_recalculation_is_played_and_report
 }
 
 #[test]
-fn melodia_plays_start_in_floating_when_it_is_a_toggle() {
+fn melodia_plays_are_always_floating_with_one_scroll_speed() {
     let cases = [
-        (HispeedConfigPreset::Normal, HispeedMode::Normal),
-        (HispeedConfigPreset::Classic, HispeedMode::Classic),
+        (HispeedConfigPreset::Normal, HispeedMode::Floating),
+        (HispeedConfigPreset::Classic, HispeedMode::Floating),
         (HispeedConfigPreset::Floating, HispeedMode::Floating),
         (HispeedConfigPreset::NormalFloating, HispeedMode::Floating),
         (HispeedConfigPreset::ClassicFloating, HispeedMode::Floating),

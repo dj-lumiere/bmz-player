@@ -897,6 +897,7 @@ impl ProfileConfig {
                 hispeed_auto_adjust: true,
                 hidden: DEFAULT_LANE_COVER_AMOUNT,
                 target_green_number: 300,
+                scroll_speed_hundredths: 0,
                 constant_enabled: false,
                 constant_fade_ms: default_constant_fade_ms(),
             },

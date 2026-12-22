@@ -597,6 +597,8 @@ pub struct RenderSnapshot {
     pub melodia_judged_max: u32,
     /// Melodia: the long note ticks of the chart, which count as judgements.
     pub melodia_ticks: u32,
+    /// Melodia: when the scroll speed popup last started (READY, then every speed change).
+    pub scroll_speed_changed_at: Option<std::time::Instant>,
     /// BMZ extension: normalized LN policy index stored in the score key.
     pub ln_score_policy_index: Option<usize>,
     /// プラクティス再生中かどうか。beatoraja OPTION_PRACTICE (1080) 用。

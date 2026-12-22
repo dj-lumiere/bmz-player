@@ -12,6 +12,8 @@ pub(in crate::app) fn apply_pending_play_lane_action_to_state(
     if speed_locked {
         return false;
     }
+    // Under Melodia every speed key changes the one scroll speed, by one step.
+    let action = melodia_speed_action(lane.melodia, action);
     match action {
         PlayLaneAction::ToggleHispeedMode => {
             if lane.lift_enabled && lane.hidden_enabled {
@@ -73,7 +75,8 @@ pub(in crate::app) fn apply_pending_play_lane_action_to_state(
                 HispeedMode::Normal | HispeedMode::Classic => lane.current_green_number(now_bpm),
                 HispeedMode::Floating => lane.target_green_number,
             };
-            lane.target_green_number = adjusted_green_number(current, delta);
+            lane.target_green_number =
+                crate::config::play::adjusted_target_value(lane.melodia, current, delta);
             lane.hispeed_mode = HispeedMode::Floating;
             lane.refresh_floating_hispeed(now_bpm, false);
         }
@@ -182,6 +185,10 @@ pub(in crate::app) fn apply_play_lane_action_to_session(
     if speed_locked {
         return false;
     }
+    let action = melodia_speed_action(
+        session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        action,
+    );
     match action {
         PlayLaneAction::ToggleHispeedMode => {
             if session.lift_enabled && session.hidden_enabled {
@@ -240,7 +247,12 @@ pub(in crate::app) fn apply_play_lane_action_to_session(
             hispeed_steps.cover,
         ),
         PlayLaneAction::GreenNumberDelta(delta) => {
-            apply_green_number_step_to_session(session, delta, false)
+            let changed = apply_green_number_step_to_session(session, delta, false);
+            if changed && session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+                // The speed popup starts again at every change.
+                session.scroll_speed_changed_at = Some(Instant::now());
+            }
+            changed
         }
         PlayLaneAction::ToggleLaneCoverVisibility => toggle_lane_cover_visibility(session, false),
         PlayLaneAction::VisualOffsetDelta(_) | PlayLaneAction::ToggleVisualOffsetAutoAdjust => {
@@ -351,7 +363,11 @@ pub(in crate::app) fn apply_green_number_step_to_session(
         }
         HispeedMode::Floating => session.target_green_number,
     };
-    session.target_green_number = adjusted_green_number(current, delta);
+    session.target_green_number = crate::config::play::adjusted_target_value(
+        session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        current,
+        delta,
+    );
     session.hispeed_mode = HispeedMode::Floating;
     let now = session.audio_clock.now();
     session.hispeed =
@@ -451,3 +467,15 @@ pub(in crate::app) fn toggle_lane_cover_visibility(
     true
 }
 use super::*;
+
+/// Under the Melodia rule the HS keys (E1 + key, the arrows) step the scroll speed like the green
+/// number keys, so nothing fights the one speed.
+pub(in crate::app) fn melodia_speed_action(melodia: bool, action: PlayLaneAction) -> PlayLaneAction {
+    match (melodia, action) {
+        (true, PlayLaneAction::Hispeed(HispeedChange::Up)) => PlayLaneAction::GreenNumberDelta(1),
+        (true, PlayLaneAction::Hispeed(HispeedChange::Down)) => {
+            PlayLaneAction::GreenNumberDelta(-1)
+        }
+        _ => action,
+    }
+}

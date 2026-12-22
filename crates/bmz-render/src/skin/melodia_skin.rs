@@ -117,6 +117,9 @@ pub(in crate::skin) fn melodia_gauge_bar_border(
     if rule_mode_index == 4 && (0..=2).contains(&gauge_type) { max + 1.0 } else { border }
 }
 
+/// The skin timer that restarts at READY and at every scroll speed change under Melodia.
+pub(in crate::skin) const SKIN_TIMER_MELODIA_SPEED_SHOWN: i32 = 40_500;
+
 /// The lamp of this play (40350) and the previous best lamp (40351), as the 370 and 371 values
 /// except that HAZARD CLEAR is 11 under the Melodia rule. Other rules get the plain values.
 pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
@@ -351,6 +354,28 @@ mod tests {
         // Outside the Melodia rule the plain 370 value comes back.
         let other = SkinDrawState { score_per_note: 2, ..select };
         assert_eq!(skin_number(40350, &other), Some(7));
+    }
+
+    #[test]
+    fn the_hs_refs_show_the_scroll_speed_and_the_popup_timer_follows_the_change() {
+        let state = SkinDrawState {
+            score_per_note: 300,
+            hispeed_display: Some(2.05),
+            scroll_speed_shown_ms: Some(120),
+            ..Default::default()
+        };
+        // 310 is the whole part and 311 the hundredths.
+        assert_eq!(crate::skin::skin_state_number(310, &state), Some(2));
+        assert_eq!(crate::skin::skin_state_number(311, &state), Some(5));
+        // The timer 40500 reads the time since the popup started, and is off when none is.
+        let timer = |state: &SkinDrawState| {
+            skin_timer_elapsed_ms(Some(SKIN_TIMER_MELODIA_SPEED_SHOWN), state)
+        };
+        assert_eq!(timer(&state), Some(120));
+        let restarted = SkinDrawState { scroll_speed_shown_ms: Some(0), ..state.clone() };
+        assert_eq!(timer(&restarted), Some(0));
+        let off = SkinDrawState { scroll_speed_shown_ms: None, ..state };
+        assert_eq!(timer(&off), None);
     }
 
     #[test]

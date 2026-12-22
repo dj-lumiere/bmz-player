@@ -278,6 +278,7 @@ fn session_with_autoplay_chart(chart: Arc<PlayableChart>) -> GameSession {
         manually_stopped: false,
         finished_early: false,
         scoring_closed_at: None,
+        scroll_speed_changed_at: None,
         natural_result_settled_at: None,
         last_hcn_gauge_at: None,
         lane_hcn_gauge_at: std::array::from_fn(|_| None),

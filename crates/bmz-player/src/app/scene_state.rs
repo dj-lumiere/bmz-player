@@ -77,8 +77,9 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         total_notes: summary.total_notes,
         lane_scores: [None; LANE_COUNT],
         duration_ms: summary.duration_ms,
-        note_display_duration_ms: Some(WinitApp::configured_note_display_duration_ms(
+        note_display_duration_ms: Some(WinitApp::configured_note_display_duration_ms_for_rule(
             &profile.play_mode_config(profile.active_play_mode),
+            profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
         )),
         initial_bpm: summary.initial_bpm,
         min_bpm: result_min_bpm(summary),

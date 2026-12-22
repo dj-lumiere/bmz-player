@@ -106,6 +106,7 @@ impl ProfileConfig {
             hispeed_auto_adjust: self.lane.hispeed_auto_adjust,
             hidden: self.lane.hidden,
             target_green_number: self.lane.target_green_number,
+            scroll_speed_hundredths: self.lane.scroll_speed_hundredths,
             constant_enabled: self.lane.constant_enabled,
             constant_fade_ms: self.lane.constant_fade_ms,
             visual_offset_us: self.judge.visual_offset_us,
@@ -125,6 +126,7 @@ impl ProfileConfig {
         self.lane.hispeed_auto_adjust = config.hispeed_auto_adjust;
         self.lane.hidden = config.hidden;
         self.lane.target_green_number = config.target_green_number;
+        self.lane.scroll_speed_hundredths = config.scroll_speed_hundredths;
         self.lane.constant_enabled = config.constant_enabled;
         self.lane.constant_fade_ms = config.constant_fade_ms;
         self.judge.visual_offset_us = config.visual_offset_us;

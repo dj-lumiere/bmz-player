@@ -469,6 +469,9 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         melodia_max_score: session.score.melodia_max,
         melodia_judged_max: session.score.melodia_judged_max,
         melodia_ticks: session.score.melodia_ticks,
+        scroll_speed_changed_at: (session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia)
+            .then_some(session.scroll_speed_changed_at)
+            .flatten(),
         ln_score_policy_index: None,
         practice_mode: false,
         practice_preview: false,

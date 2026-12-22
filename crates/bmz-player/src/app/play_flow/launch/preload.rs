@@ -389,8 +389,9 @@ impl WinitApp {
                 )
             })
             .unwrap_or_else(|| self.play_skin_key_mode_for_chart(chart_id, &options));
-        snapshot.note_display_duration_ms = Self::configured_note_display_duration_ms(
+        snapshot.note_display_duration_ms = Self::configured_note_display_duration_ms_for_rule(
             &self.boot.profile_config.play_mode_config(play_skin_key_mode),
+            self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
         );
         snapshot.effective_target_name =
             ResolvedTarget::prepared_chart_name(options.resolved_target.as_ref(), options.target);

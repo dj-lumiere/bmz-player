@@ -521,6 +521,11 @@ impl WinitApp {
     }
 
     pub(super) fn adjust_select_hispeed(&mut self, arg: i32) {
+        if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
+            // One fixed scroll speed: the HS keys step it by 0.05.
+            self.adjust_select_scroll_speed(if arg >= 0 { 1 } else { -1 });
+            return;
+        }
         if !self.begin_selected_play_mode_edit() {
             return;
         }
@@ -565,6 +570,11 @@ impl WinitApp {
     }
 
     pub(super) fn adjust_select_note_display_duration(&mut self, arg: i32) {
+        if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
+            // A longer note time is a slower speed.
+            self.adjust_select_scroll_speed(if arg >= 0 { -1 } else { 1 });
+            return;
+        }
         if !self.begin_selected_play_mode_edit() {
             return;
         }

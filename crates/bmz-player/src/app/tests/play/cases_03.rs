@@ -819,3 +819,125 @@ fn lane_cover_wheel_step_uses_profile_value_and_e2_fine_step() {
     input.lane_cover_wheel_step = 5_000;
     assert_eq!(lane_cover_wheel_step_units(&input, false), 1_000);
 }
+
+fn melodia_speed_session(sudden: u32) -> bmz_gameplay::session::GameSession {
+    let mut profile = ProfileConfig::new_default("default", "Default", 1);
+    profile.play.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+    profile.lane.sudden = sudden;
+    profile.sync_active_play_mode();
+    crate::screens::play_session::build_game_session(
+        std::sync::Arc::new(app_test_chart()),
+        &profile,
+        crate::screens::play_session::PlaySessionOptions {
+            rule_mode: bmz_gameplay::rule::RuleMode::Melodia,
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn the_default_scroll_speed_comes_from_green_300_and_is_2_00() {
+    // The profile has a target green of 300, which is 500 ms, so S = 2.00 (200 hundredths).
+    let session = melodia_speed_session(0);
+    assert_eq!(session.target_green_number, 200);
+    assert_eq!(session.hispeed_mode, HispeedMode::Floating);
+    assert_eq!(session.floating_policy, FloatingPolicy::Locked);
+    assert_eq!(crate::config::play::speed_hundredths_for_green_number(300), 200);
+    // The green number of a speed is exact, so fast 0.05 steps stay apart.
+    assert_eq!(crate::config::play::green_number_for_speed_hundredths(200), 300.0);
+    assert_ne!(
+        crate::config::play::green_number_for_speed_hundredths(1_995),
+        crate::config::play::green_number_for_speed_hundredths(2_000)
+    );
+}
+
+#[test]
+fn a_note_crosses_the_visible_lane_in_1000_over_s_ms_whatever_the_cover_and_lift() {
+    for (sudden, lift) in [(0, 0.0), (300, 0.0), (500, 0.2)] {
+        let mut session = melodia_speed_session(sudden);
+        session.lift = lift;
+        session.lift_enabled = lift > 0.0;
+        for speed in [100_u32, 205, 1_000, 2_000] {
+            session.target_green_number = speed;
+            let now = bmz_core::time::TimeUs(1_000_000);
+            session.hispeed =
+                hispeed_for_green_number(&session, active_lane_cover_for_hispeed(&session), now);
+            let duration = note_display_duration_ms_for_hispeed(
+                &session,
+                session.hispeed,
+                active_lane_cover_for_hispeed(&session),
+                now,
+            );
+            let expected = 100_000.0 / speed as f32;
+            assert!(
+                (duration - expected).abs() <= 1.0 + expected * 0.002,
+                "speed {speed} sudden {sudden} lift {lift}: {duration} vs {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_speed_steps_by_0_05_and_clamps_and_the_hs_keys_step_it_too() {
+    let mut session = melodia_speed_session(0);
+    let mut lane_target = PlayLaneTarget::Lift;
+    let steps = PlayHispeedSteps::for_profile(
+        &ProfileConfig::new_default("default", "Default", 1),
+        HispeedMode::Floating,
+        1.0,
+    );
+    let mut apply = |session: &mut bmz_gameplay::session::GameSession, action| {
+        apply_play_lane_action_to_session(session, &mut lane_target, action, false, steps)
+    };
+    assert!(apply(&mut session, PlayLaneAction::GreenNumberDelta(1)));
+    assert_eq!(session.target_green_number, 205);
+    // The HS keys change the same speed.
+    assert!(apply(&mut session, PlayLaneAction::Hispeed(HispeedChange::Up)));
+    assert_eq!(session.target_green_number, 210);
+    assert!(apply(&mut session, PlayLaneAction::Hispeed(HispeedChange::Down)));
+    assert!(apply(&mut session, PlayLaneAction::GreenNumberDelta(-1)));
+    assert_eq!(session.target_green_number, 200);
+    // The popup timer restarted at the change.
+    assert!(session.scroll_speed_changed_at.is_some());
+    // Clamps at both ends.
+    session.target_green_number = 2_000;
+    apply(&mut session, PlayLaneAction::GreenNumberDelta(1));
+    assert_eq!(session.target_green_number, 2_000);
+    session.target_green_number = 100;
+    apply(&mut session, PlayLaneAction::GreenNumberDelta(-1));
+    assert_eq!(session.target_green_number, 100);
+}
+
+#[test]
+fn other_rules_keep_green_number_steps_and_hs_keys() {
+    let profile = ProfileConfig::new_default("default", "Default", 1);
+    let mut session = crate::screens::play_session::build_game_session(
+        std::sync::Arc::new(app_test_chart()),
+        &profile,
+        crate::screens::play_session::PlaySessionOptions::default(),
+    );
+    assert_ne!(session.target_green_number, 200);
+    assert!(apply_green_number_step_to_session(&mut session, 1, false));
+    // The green number steps by one, as before.
+    assert_eq!(session.target_green_number, 601);
+    assert!(session.scroll_speed_changed_at.is_none());
+    assert_eq!(
+        melodia_speed_action(false, PlayLaneAction::Hispeed(HispeedChange::Up)),
+        PlayLaneAction::Hispeed(HispeedChange::Up)
+    );
+}
+
+#[test]
+fn e3_and_e4_step_the_speed_and_e2_e3_never_does() {
+    use crate::app::play_support::{PreStartRearrangeAction as Action, melodia_speed_key_step};
+    // E3 slows, E4 speeds up, and a held key repeats the step.
+    assert_eq!(melodia_speed_key_step(true, false, true, false, Action::Ignore), Some(-1));
+    assert_eq!(melodia_speed_key_step(false, true, true, false, Action::Ignore), Some(1));
+    // A release is no step.
+    assert_eq!(melodia_speed_key_step(true, false, false, false, Action::Ignore), None);
+    // E2 + E3 is the abort.
+    assert_eq!(melodia_speed_key_step(true, false, true, true, Action::Ignore), None);
+    // A fresh E3 before READY with the quick retry option on is the retry.
+    assert_eq!(melodia_speed_key_step(true, false, true, false, Action::RetryNow), None);
+    assert_eq!(melodia_speed_key_step(true, false, true, false, Action::Defer), None);
+}

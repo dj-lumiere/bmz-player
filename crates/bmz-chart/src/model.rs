@@ -41,6 +41,10 @@ pub struct ChartMetadata {
     pub kaleid: crate::kaleid::KaleidProvenance,
     /// Counts of the original chart retained when BATTLE AS transforms it for scoring.
     pub source_note_counts: Option<ChartNoteCounts>,
+    /// Melodia: the tick times of each long note (by its start note), fixed before the scroll
+    /// changes are taken away, so the ticks follow the chart's own beats. `None` computes them
+    /// from the chart's timing.
+    pub melodia_long_ticks: Option<std::collections::HashMap<NoteId, Vec<TimeUs>>>,
     /// The first player's note count of a G-BATTLE chart whose second-player lanes copy the first
     /// player's chart (no opponent given): the count before the copy, plus what the assists changed
     /// on the first player's lanes. `None` for every other chart.
@@ -172,6 +176,7 @@ impl Default for ChartMetadata {
         Self {
             kaleid: Default::default(),
             source_note_counts: None,
+            melodia_long_ticks: None,
             battle_first_player_total: None,
             start_note_margin: TimeUs(0),
             free_zones: Vec::new(),

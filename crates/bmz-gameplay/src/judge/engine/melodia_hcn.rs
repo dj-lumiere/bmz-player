@@ -54,10 +54,23 @@ pub fn melodia_long_parts(chart: &PlayableChart) -> (u32, u32) {
             continue;
         }
         ends += 1;
-        ticks +=
-            melodia_tick_times(&timing, pair.start_tick, pair.end_tick, pair.start_time).len() as u32;
+        ticks += chart_tick_times(chart, &timing, pair).len() as u32;
     }
     (ends, ticks)
+}
+
+/// The tick times of a long note: the ones fixed on the chart, else from its timing.
+fn chart_tick_times(
+    chart: &PlayableChart,
+    timing: &TimingMap,
+    pair: &bmz_chart::model::LongNotePair,
+) -> Vec<TimeUs> {
+    if let Some(ticks) =
+        chart.metadata.melodia_long_ticks.as_ref().and_then(|map| map.get(&pair.start_note_id))
+    {
+        return ticks.clone();
+    }
+    melodia_tick_times(timing, pair.start_tick, pair.end_tick, pair.start_time)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,7 +161,7 @@ impl MelodiaHcn {
                 end_note: pair.end_note_id,
                 start_time: pair.start_time,
                 end_time: pair.end_time,
-                ticks: melodia_tick_times(&timing, pair.start_tick, pair.end_tick, pair.start_time),
+                ticks: chart_tick_times(chart, &timing, pair),
                 next_tick: 0,
                 pending: Vec::new(),
                 head: Head::Waiting,

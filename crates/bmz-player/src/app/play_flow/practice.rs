@@ -1017,7 +1017,7 @@ impl WinitApp {
             pending_play_start.visual_input.binding.clone(),
             &self.boot.profile_config.input,
             session_options.gamepad_slots,
-        ));
+        ).with_melodia(self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia));
         self.play.last_play_snapshot = Some(snapshot);
         self.play.pending_play_start = Some(pending_play_start);
         self.refresh_practice_preview_snapshot();

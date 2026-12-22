@@ -279,7 +279,7 @@ pub(in crate::app) fn compare_select_chart_rows(
         SelectSort::Bpm => chart_main_bpm(a).total_cmp(&chart_main_bpm(b)),
         SelectSort::Length => chart_length_ms(a).cmp(&chart_length_ms(b)),
         SelectSort::Level => compare_play_level(a, b),
-        SelectSort::Clear => clear_rank(a).cmp(&clear_rank(b)),
+        SelectSort::Clear => clear_sort_key(a).cmp(&clear_sort_key(b)),
         SelectSort::Score => ex_score_percent(a).total_cmp(&ex_score_percent(b)),
         SelectSort::Bp => bp(a).cmp(&bp(b)),
     };
@@ -325,6 +325,15 @@ pub(in crate::app) fn clear_rank(row: &crate::screens::select_model::SelectChart
     ClearType::rank_from_label(
         row.best_score.as_ref().map(|score| score.clear_type.as_str()).unwrap_or_default(),
     )
+}
+
+/// The order of the CLEAR sort: FAILED up to the best lamp, then the charts not played yet.
+/// Charts not in the library come after all of them (compare_select_chart_rows does that for every sort).
+pub(in crate::app) fn clear_sort_key(row: &crate::screens::select_model::SelectChartRow) -> u8 {
+    match clear_rank(row) {
+        0 => u8::MAX,
+        rank => rank,
+    }
 }
 
 /// EXスコア率。スコアが無い行と、ノーツ数が分からない未所持譜面は0として扱う。

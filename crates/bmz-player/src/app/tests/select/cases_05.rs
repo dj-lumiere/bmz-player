@@ -469,7 +469,8 @@ fn select_score_sort_counts_notes_with_the_score_ln_policy() {
 
 #[test]
 fn select_score_sorts_keep_unplayed_first_and_missing_last() {
-    for sort in [SelectSort::Clear, SelectSort::Score] {
+    // The CLEAR sort puts the charts not played yet after the lamps (see the next test).
+    for sort in [SelectSort::Score] {
         let played = scored_select_chart_row(1, "Played", 100, 10);
         let mut unplayed = select_chart_row(2);
         unplayed.chart.as_mut().unwrap().title = "Unplayed".to_string();
@@ -487,6 +488,31 @@ fn select_score_sorts_keep_unplayed_first_and_missing_last() {
         assert_eq!(items[1].display_name(), "Played", "{sort:?}");
         assert_eq!(items[2].display_name(), "Missing", "{sort:?}");
     }
+}
+
+#[test]
+fn select_clear_sort_goes_from_failed_up_then_not_played_then_not_owned() {
+    let lamp = |id: usize, title: &str, clear: &str| {
+        let mut row = scored_select_chart_row(id, title, 100, 10);
+        row.best_score.as_mut().unwrap().clear_type = clear.to_string();
+        row
+    };
+    let mut unplayed = select_chart_row(9);
+    unplayed.chart.as_mut().unwrap().title = "Unplayed".to_string();
+    let mut missing = missing_select_chart_row("Missing");
+    missing.best_score = Some(best_score_with_replay(1000, ""));
+    let mut items = vec![
+        SelectItem::Chart(missing),
+        SelectItem::Chart(unplayed),
+        SelectItem::Chart(lamp(1, "Max", "Max")),
+        SelectItem::Chart(lamp(2, "Hard", "Hard")),
+        SelectItem::Chart(lamp(3, "Failed", "Failed")),
+    ];
+
+    apply_select_sort(&mut items, SelectSort::Clear);
+
+    let names: Vec<_> = items.iter().map(|item| item.display_name()).collect();
+    assert_eq!(names, ["Failed", "Hard", "Max", "Unplayed", "Missing"]);
 }
 
 #[test]
@@ -512,6 +538,11 @@ fn restored_select_index_keeps_chart_when_clear_sort_moves_after_score_update() 
     played.chart.as_mut().unwrap().title = "Played".to_string();
     let mut other = select_chart_row(2);
     other.chart.as_mut().unwrap().title = "Other".to_string();
+    // a FAILED lamp sorts before HARD, so the played chart moves from the first place to the second
+    other.best_score = Some(BestScoreSummary {
+        clear_type: "Failed".to_string(),
+        ..best_score_with_replay(50, "other.json")
+    });
     let old_items = [SelectItem::Chart(played.clone()), SelectItem::Chart(other.clone())];
     let selected_key = select_item_key(&old_items[0]);
 

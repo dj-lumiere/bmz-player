@@ -666,8 +666,8 @@ fn build_game_session_uses_hsfix_to_select_hispeed_mode() {
 #[test]
 fn build_game_session_maps_all_hispeed_configurations() {
     let cases = [
-        (HispeedConfigPreset::Normal, HispeedMode::Floating),
-        (HispeedConfigPreset::Classic, HispeedMode::Floating),
+        (HispeedConfigPreset::Normal, HispeedMode::Normal),
+        (HispeedConfigPreset::Classic, HispeedMode::Classic),
         (HispeedConfigPreset::Floating, HispeedMode::Floating),
         (HispeedConfigPreset::NormalFloating, HispeedMode::Normal),
         (HispeedConfigPreset::ClassicFloating, HispeedMode::Classic),

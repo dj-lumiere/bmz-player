@@ -1440,6 +1440,17 @@ define_settings! {
             format_bool_on_off(profile.select.random_select_not_ex_hard)
         },
     }
+    SelectRandomNotHazard(bool) {
+        value: [field select.random_select_not_hazard],
+        adjust: |profile, _delta| {
+                profile.select.random_select_not_hazard =
+                    !profile.select.random_select_not_hazard;
+                true
+            },
+        format: |profile| {
+            format_bool_on_off(profile.select.random_select_not_hazard)
+        },
+    }
     SelectRandomNotFullCombo(bool) {
         value: [field select.random_select_not_full_combo],
         adjust: |profile, _delta| {
@@ -1449,6 +1460,28 @@ define_settings! {
             },
         format: |profile| {
             format_bool_on_off(profile.select.random_select_not_full_combo)
+        },
+    }
+    SelectRandomNotPerfect(bool) {
+        value: [field select.random_select_not_perfect],
+        adjust: |profile, _delta| {
+                profile.select.random_select_not_perfect =
+                    !profile.select.random_select_not_perfect;
+                true
+            },
+        format: |profile| {
+            format_bool_on_off(profile.select.random_select_not_perfect)
+        },
+    }
+    SelectRandomNotExcellent(bool) {
+        value: [field select.random_select_not_excellent],
+        adjust: |profile, _delta| {
+                profile.select.random_select_not_excellent =
+                    !profile.select.random_select_not_excellent;
+                true
+            },
+        format: |profile| {
+            format_bool_on_off(profile.select.random_select_not_excellent)
         },
     }
     RandomMixTargetLevel(u32) {

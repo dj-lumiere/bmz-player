@@ -170,6 +170,10 @@ pub(super) static PLAY_FIELDS: [Field; 17] = [
             ("flip", Plain("FLIP")),
             ("battle", Plain("BATTLE")),
             ("battle-auto-scratch", Plain("BATTLE AUTO SCRATCH")),
+            ("f-ran", Plain("FULL RANDOM")),
+            ("fs-ran", Plain("FULL S-RANDOM")),
+            ("f-ran+", Plain("FULL RANDOM+")),
+            ("fs-ran+", Plain("FULL S-RANDOM+")),
         ],
     ),
     choice_field(
@@ -334,7 +338,10 @@ impl VideoExportPanel {
                         ),
                         summary.ex_score,
                         summary.bp,
-                        summary.arrange,
+                        match play.applied_arrange.double_option {
+                            full if full.is_full() => full.as_str(),
+                            _ => summary.arrange.as_str(),
+                        },
                         crate::screenshot_filename::shown_gauge_name(
                             summary.gauge_type.as_str(),
                             play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,

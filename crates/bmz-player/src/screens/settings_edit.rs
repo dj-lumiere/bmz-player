@@ -317,18 +317,21 @@ mod tests {
             SettingsEntryId::SelectRandomNotClear,
             SettingsEntryId::SelectRandomNotHard,
             SettingsEntryId::SelectRandomNotExHard,
+            SettingsEntryId::SelectRandomNotHazard,
             SettingsEntryId::SelectRandomNotFullCombo,
+            SettingsEntryId::SelectRandomNotPerfect,
+            SettingsEntryId::SelectRandomNotExcellent,
         ];
         for (index, entry) in entries.into_iter().enumerate() {
             assert!(SettingsEntryId::SELECT_ENTRIES.contains(&entry));
             let session = SettingsEditSession::capture(&profile, entry);
             assert!(!adjust_settings_draft(&mut profile, &session, 0));
             assert!(adjust_settings_draft(&mut profile, &session, 1));
-            let mut expected = [false; 8];
+            let mut expected = [false; 11];
             expected[index] = true;
             assert_eq!(profile.select.random_select_flags(), expected);
             session.restore(&mut profile);
-            assert_eq!(profile.select.random_select_flags(), [false; 8]);
+            assert_eq!(profile.select.random_select_flags(), [false; 11]);
         }
     }
 }

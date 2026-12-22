@@ -4,7 +4,7 @@ use crate::config::profile_config::SongPreviewMode;
 /// Captured before editing or restoring a profile, independently of the UI.
 pub(super) struct ProfileSettingsSnapshot {
     locale: crate::i18n::AppLocale,
-    random_select: [bool; 8],
+    random_select: [bool; 11],
     play: PlayDefaultsConfig,
     lane: LaneViewConfig,
     input: ProfileInputConfig,

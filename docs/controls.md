@@ -492,7 +492,10 @@ LR2のリザルトスキンでは、次のように進みます。
 | NOT CLEAR RANDOM SELECT | NORMAL未満 |
 | NOT HARD RANDOM SELECT | HARD未満 |
 | NOT EX-HARD RANDOM SELECT | EX-HARD未満 |
+| NOT HAZARD RANDOM SELECT | HAZARD CLEAR未満 (Melodiaルールでのみ表示) |
 | NOT FULL COMBO RANDOM SELECT | FULL COMBO未満 |
+| NOT PERFECT RANDOM SELECT | PERFECT未満 |
+| NOT EXCELLENT RANDOM SELECT | EXCELLENT (MAX) 未満 |
 
 - 「NOT 〜」には未プレイの譜面も含みます。
 - 判定には、選曲画面の表示と同じ保存スコア（現在のプロファイル・LN設定・ルールモード）を使います。

@@ -429,6 +429,10 @@ pub(super) fn extract(
                         ("flip", "Flip"),
                         ("battle", "Battle"),
                         ("battle-auto-scratch", "BattleAutoScratch"),
+                        ("f-ran", "FullRandom"),
+                        ("fs-ran", "FullSRandom"),
+                        ("f-ran+", "FullRandomPlus"),
+                        ("fs-ran+", "FullSRandomPlus"),
                     ],
                     "gauge" => &[
                         ("assist-easy", "AssistEasy"),
@@ -630,6 +634,21 @@ mod tests {
         };
         assert_eq!(o.seed, Some(42));
         assert_eq!(o.play_overrides.values["arrange"], "Mirror");
+    }
+    #[test]
+    fn double_option_accepts_the_short_full_names() {
+        for (name, stored) in [
+            ("f-ran", "FullRandom"),
+            ("fs-ran", "FullSRandom"),
+            ("f-ran+", "FullRandomPlus"),
+            ("fs-ran+", "FullSRandomPlus"),
+        ] {
+            let Command::Run(o) = parse(&format!("chart.bms --double-option {name}")).command
+            else {
+                panic!()
+            };
+            assert_eq!(o.play_overrides.values["double-option"], stored);
+        }
     }
     #[test]
     fn no_chart_discards_only_play_overrides_and_validates_values() {

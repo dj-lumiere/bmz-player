@@ -446,11 +446,15 @@ pub(super) fn cycle_double_option(
     current: DoubleOptionConfig,
     forward: bool,
 ) -> DoubleOptionConfig {
-    const VALUES: [DoubleOptionConfig; 4] = [
+    const VALUES: [DoubleOptionConfig; 8] = [
         DoubleOptionConfig::Off,
         DoubleOptionConfig::Flip,
         DoubleOptionConfig::Battle,
         DoubleOptionConfig::BattleAutoScratch,
+        DoubleOptionConfig::FullRandom,
+        DoubleOptionConfig::FullSRandom,
+        DoubleOptionConfig::FullRandomPlus,
+        DoubleOptionConfig::FullSRandomPlus,
     ];
     cycle_in_slice(&VALUES, current, forward)
 }

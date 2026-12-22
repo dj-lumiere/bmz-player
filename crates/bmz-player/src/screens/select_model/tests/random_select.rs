@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::profile_config::SelectStateConfig;
+use bmz_gameplay::rule::RuleMode;
 
 fn all_enabled() -> SelectStateConfig {
     SelectStateConfig {
@@ -11,12 +12,23 @@ fn all_enabled() -> SelectStateConfig {
         random_select_not_hard: true,
         random_select_not_ex_hard: true,
         random_select_not_full_combo: true,
+        random_select_not_hazard: true,
+        random_select_not_perfect: true,
+        random_select_not_excellent: true,
         ..Default::default()
     }
 }
 
 fn bars(items: &[SelectItem], config: &SelectStateConfig) -> Vec<(String, Vec<i64>)> {
-    random_select_items_from_items(items, config)
+    bars_for_rule(items, config, RuleMode::Melodia)
+}
+
+fn bars_for_rule(
+    items: &[SelectItem],
+    config: &SelectStateConfig,
+    rule_mode: RuleMode,
+) -> Vec<(String, Vec<i64>)> {
+    random_select_items_from_items(items, config, rule_mode)
         .into_iter()
         .map(|item| {
             let SelectItem::Executable(row) = item else {
@@ -42,6 +54,7 @@ fn random_select_uses_persisted_scores_and_all_clear_boundaries() {
         ClearType::Normal,
         ClearType::Hard,
         ClearType::ExHard,
+        ClearType::HazardClear,
         ClearType::FullCombo,
         ClearType::Perfect,
         ClearType::Max,
@@ -65,14 +78,17 @@ fn random_select_uses_persisted_scores_and_all_clear_boundaries() {
     let result = bars(&items, &all_enabled());
     assert_eq!(
         result.iter().map(|(_, ids)| ids.len()).collect::<Vec<_>>(),
-        vec![12, 1, 1, 5, 6, 7, 8, 9]
+        vec![13, 1, 1, 5, 6, 7, 8, 9, 10, 11, 12]
     );
     for (index, threshold) in [
         (3, ClearType::Easy),
         (4, ClearType::Normal),
         (5, ClearType::Hard),
         (6, ClearType::ExHard),
-        (7, ClearType::FullCombo),
+        (7, ClearType::HazardClear),
+        (8, ClearType::FullCombo),
+        (9, ClearType::Perfect),
+        (10, ClearType::Max),
     ] {
         for item in &items {
             let SelectItem::Chart(row) = item else {
@@ -84,6 +100,13 @@ fn random_select_uses_persisted_scores_and_all_clear_boundaries() {
             assert_eq!(result[index].1.contains(&row.chart.as_ref().unwrap().chart_id), expected);
         }
     }
+    // Other rules give no HAZARD CLEAR lamp, so they do not list NOT HAZARD.
+    let other = bars_for_rule(&items, &all_enabled(), RuleMode::Beatoraja);
+    let titles: Vec<_> = other.iter().map(|(title, _)| title.as_str()).collect();
+    assert!(!titles.contains(&"NOT HAZARD RANDOM SELECT"));
+    assert!(titles.contains(&"NOT PERFECT RANDOM SELECT"));
+    assert!(titles.contains(&"NOT EXCELLENT RANDOM SELECT"));
+    assert_eq!(other.len(), 10);
     // A successful play removes a chart from NO PLAY on the next list reload.
     scores.insert_score(&score_for_chart(unplayed.identity.file_sha256)).unwrap();
     assert!(
@@ -129,6 +152,6 @@ fn random_select_legacy_config_keeps_new_types_disabled() {
     let config: SelectStateConfig = toml::from_str("random_select = true").unwrap();
     assert_eq!(
         config.random_select_flags(),
-        [true, false, false, false, false, false, false, false]
+        [true, false, false, false, false, false, false, false, false, false, false]
     );
 }

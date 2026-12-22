@@ -81,6 +81,7 @@ impl RandomSelectFilter {
 pub fn random_select_items_from_items(
     items: &[SelectItem],
     config: &crate::config::profile_config::SelectStateConfig,
+    rule_mode: bmz_gameplay::rule::RuleMode,
 ) -> Vec<SelectItem> {
     use RandomSelectFilter::*;
     use bmz_core::clear::ClearType;
@@ -92,13 +93,18 @@ pub fn random_select_items_from_items(
         ("NOT CLEAR RANDOM SELECT", Below(ClearType::Normal)),
         ("NOT HARD RANDOM SELECT", Below(ClearType::Hard)),
         ("NOT EX-HARD RANDOM SELECT", Below(ClearType::ExHard)),
+        ("NOT HAZARD RANDOM SELECT", Below(ClearType::HazardClear)),
         ("NOT FULL COMBO RANDOM SELECT", Below(ClearType::FullCombo)),
+        ("NOT PERFECT RANDOM SELECT", Below(ClearType::Perfect)),
+        ("NOT EXCELLENT RANDOM SELECT", Below(ClearType::Max)),
     ];
     definitions
         .into_iter()
         .zip(config.random_select_flags())
         .filter_map(|((title, filter), enabled)| {
-            if !enabled {
+            // Only the Melodia rule gives the HAZARD CLEAR lamp.
+            let hazard = matches!(filter, Below(ClearType::HazardClear));
+            if !enabled || (hazard && rule_mode != bmz_gameplay::rule::RuleMode::Melodia) {
                 return None;
             }
             let chart_ids: Vec<_> = items

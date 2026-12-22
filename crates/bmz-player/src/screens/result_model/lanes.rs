@@ -26,10 +26,20 @@ pub struct ResultLaneStats {
 pub struct ResultLaneDetails {
     pub key_mode: KeyMode,
     pub arrange: [ArrangeOption; 2],
+    pub double_option: DoubleOption,
     pub lanes: [ResultLaneStats; LANE_COUNT],
 }
 
 impl ResultLaneDetails {
+    /// The arrangement shown for side 0 (1P) or 1 (2P). A FULL option stands for both sides.
+    pub(crate) fn arrange_label(&self, side: usize) -> &'static str {
+        if self.double_option.is_full() {
+            self.double_option.as_str()
+        } else {
+            self.arrange[side].as_str()
+        }
+    }
+
     pub(crate) fn skin_scores(&self) -> [Option<ResultLaneScore>; LANE_COUNT] {
         let mut scores = [None; LANE_COUNT];
         for lane in self.key_mode.active_lanes() {
@@ -58,6 +68,7 @@ impl ResultLaneDetails {
         Self {
             key_mode,
             arrange: [arrange.arrange, arrange.arrange_2p],
+            double_option: arrange.double_option,
             lanes: Lane::ALL.map(|lane| {
                 let index = lane.index();
                 let score = result.score.lane_score(lane);
@@ -133,6 +144,29 @@ fn lane_source(applied: &AppliedArrange, lane: Lane, key_mode: KeyMode) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_option_names_both_sides() {
+        let mut details = ResultLaneDetails {
+            key_mode: KeyMode::K14,
+            arrange: Default::default(),
+            double_option: DoubleOption::Off,
+            lanes: Lane::ALL.map(|_| ResultLaneStats {
+                score: ResultLaneScore { notes: 0, ex_score: 0, bp: 0, auto_scratch: false },
+                source: ResultLaneSource::Unknown,
+            }),
+        };
+        assert_eq!(details.arrange_label(0), "NORMAL");
+        for (option, label) in [
+            (DoubleOption::FullRandom, "FULL RANDOM"),
+            (DoubleOption::FullSRandom, "FULL S-RANDOM"),
+            (DoubleOption::FullRandomPlus, "FULL RANDOM+"),
+            (DoubleOption::FullSRandomPlus, "FULL S-RANDOM+"),
+        ] {
+            details.double_option = option;
+            assert_eq!([details.arrange_label(0), details.arrange_label(1)], [label; 2]);
+        }
+    }
 
     #[test]
     fn dp_flip_looks_up_fixed_sources_and_marks_only_the_shuffled_side() {

@@ -154,7 +154,11 @@ fn load_items_for_stack_with_startup(
         {
             tracing::error!(%error, "failed to apply collection flags to select items");
         }
-        let random_items = random_select_items_from_items(&items, &boot.profile_config.select);
+        let random_items = random_select_items_from_items(
+            &items,
+            &boot.profile_config.select,
+            boot.profile_config.play.rule_mode,
+        );
         items.splice(0..0, random_items);
         Ok((items, resolved))
     })();

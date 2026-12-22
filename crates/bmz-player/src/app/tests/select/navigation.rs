@@ -484,7 +484,11 @@ fn same_folder_entry_preserves_the_chart_after_random_select_rows() {
         random_select: true,
         ..Default::default()
     };
-    let mut items = random_select_items_from_items(&charts, &config);
+    let mut items = random_select_items_from_items(
+        &charts,
+        &config,
+        bmz_gameplay::rule::RuleMode::Beatoraja,
+    );
     assert!(matches!(items.as_slice(), [SelectItem::Executable(_)]));
     items.extend(charts);
 

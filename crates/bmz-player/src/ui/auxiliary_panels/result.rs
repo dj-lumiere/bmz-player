@@ -113,11 +113,11 @@ fn build_play_result_content(
     let is_double = details.key_mode.is_double();
     if is_double {
         let (left, right) = lanes.split_at(lanes.len() / 2);
-        show_lane_grid(ui, details, left, "1P", details.arrange[0].as_str(), text);
+        show_lane_grid(ui, details, left, "1P", details.arrange_label(0), text);
         ui.add_space(5.0);
-        show_lane_grid(ui, details, right, "2P", details.arrange[1].as_str(), text);
+        show_lane_grid(ui, details, right, "2P", details.arrange_label(1), text);
     } else {
-        show_lane_grid(ui, details, lanes, "", details.arrange[0].as_str(), text);
+        show_lane_grid(ui, details, lanes, "", details.arrange_label(0), text);
     }
 }
 

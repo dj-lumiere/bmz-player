@@ -78,7 +78,7 @@ Launch overrides (never saved):
   --arrange MODE               off, mirror, random, r-random, s-random, spiral, h-random,
                                all-scratch, random-ex, s-random-ex, f-random, mf-random
   --arrange-2p MODE            P2 arrangement
-  --double-option off|flip|battle|battle-auto-scratch
+  --double-option off|flip|battle|battle-auto-scratch|f-ran|fs-ran|f-ran+|fs-ran+
   --gauge assist-easy|easy|normal|hard|ex-hard|hazard
   --gas off|continue|hard-to-groove|best-clear|select-to-under
   --gas-bottom assist-easy|easy|normal

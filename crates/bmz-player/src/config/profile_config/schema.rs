@@ -123,6 +123,13 @@ pub struct SelectStateConfig {
     pub random_select_not_ex_hard: bool,
     #[serde(default)]
     pub random_select_not_full_combo: bool,
+    /// Listed only under the Melodia rule.
+    #[serde(default)]
+    pub random_select_not_hazard: bool,
+    #[serde(default)]
+    pub random_select_not_perfect: bool,
+    #[serde(default)]
+    pub random_select_not_excellent: bool,
     #[serde(default)]
     pub random_mix: RandomMixConfig,
 }
@@ -195,7 +202,7 @@ pub fn default_select_difficulty_filter() -> String {
 }
 
 impl SelectStateConfig {
-    pub fn random_select_flags(&self) -> [bool; 8] {
+    pub fn random_select_flags(&self) -> [bool; 11] {
         [
             self.random_select,
             self.random_select_no_play,
@@ -204,7 +211,10 @@ impl SelectStateConfig {
             self.random_select_not_clear,
             self.random_select_not_hard,
             self.random_select_not_ex_hard,
+            self.random_select_not_hazard,
             self.random_select_not_full_combo,
+            self.random_select_not_perfect,
+            self.random_select_not_excellent,
         ]
     }
 }
@@ -226,6 +236,9 @@ impl Default for SelectStateConfig {
             random_select_not_hard: false,
             random_select_not_ex_hard: false,
             random_select_not_full_combo: false,
+            random_select_not_hazard: false,
+            random_select_not_perfect: false,
+            random_select_not_excellent: false,
             random_mix: RandomMixConfig::default(),
         }
     }

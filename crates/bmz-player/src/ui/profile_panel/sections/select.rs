@@ -26,8 +26,20 @@ pub(in crate::ui::profile_panel) fn build_profile_select_section(
                     "NOT EX-HARD RANDOM SELECT",
                 );
                 ui.checkbox(
+                    &mut profile.select.random_select_not_hazard,
+                    "NOT HAZARD RANDOM SELECT",
+                );
+                ui.checkbox(
                     &mut profile.select.random_select_not_full_combo,
                     "NOT FULL COMBO RANDOM SELECT",
+                );
+                ui.checkbox(
+                    &mut profile.select.random_select_not_perfect,
+                    "NOT PERFECT RANDOM SELECT",
+                );
+                ui.checkbox(
+                    &mut profile.select.random_select_not_excellent,
+                    "NOT EXCELLENT RANDOM SELECT",
                 );
             });
             ui.small(tr!(text, "settings-entry-description-random-select"));

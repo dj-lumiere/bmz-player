@@ -179,7 +179,10 @@ impl SettingsEntryId {
         Self::SelectRandomNotClear,
         Self::SelectRandomNotHard,
         Self::SelectRandomNotExHard,
+        Self::SelectRandomNotHazard,
         Self::SelectRandomNotFullCombo,
+        Self::SelectRandomNotPerfect,
+        Self::SelectRandomNotExcellent,
         Self::RandomMixTargetLevel,
         Self::RandomMixMaxLevel,
         Self::RandomMixMinLevel,
@@ -342,7 +345,10 @@ impl SettingsEntryId {
             Self::SelectRandomNotClear => "NOT CLEAR RANDOM SELECT",
             Self::SelectRandomNotHard => "NOT HARD RANDOM SELECT",
             Self::SelectRandomNotExHard => "NOT EX-HARD RANDOM SELECT",
+            Self::SelectRandomNotHazard => "NOT HAZARD RANDOM SELECT",
             Self::SelectRandomNotFullCombo => "NOT FULL COMBO RANDOM SELECT",
+            Self::SelectRandomNotPerfect => "NOT PERFECT RANDOM SELECT",
+            Self::SelectRandomNotExcellent => "NOT EXCELLENT RANDOM SELECT",
             Self::RandomMixTargetLevel => "MIX TARGET LEVEL",
             Self::RandomMixMaxLevel => "MIX MAX LEVEL",
             Self::RandomMixMinLevel => "MIX MIN LEVEL",
@@ -505,7 +511,10 @@ impl SettingsEntryId {
             Self::SelectRandomNotClear => "settings-entry-description-random-select",
             Self::SelectRandomNotHard => "settings-entry-description-random-select",
             Self::SelectRandomNotExHard => "settings-entry-description-random-select",
+            Self::SelectRandomNotHazard => "settings-entry-description-random-select",
             Self::SelectRandomNotFullCombo => "settings-entry-description-random-select",
+            Self::SelectRandomNotPerfect => "settings-entry-description-random-select",
+            Self::SelectRandomNotExcellent => "settings-entry-description-random-select",
             Self::RandomMixTargetLevel => "settings-entry-description-random-mix-target-level",
             Self::RandomMixMaxLevel => "settings-entry-description-random-mix-max-level",
             Self::RandomMixMinLevel => "settings-entry-description-random-mix-min-level",
@@ -854,6 +863,21 @@ mod tests {
         assert!(adjust_settings_value(&mut profile, SettingsEntryId::AssistKeyPgreatRate, -5));
         assert_eq!(profile.play.assist.key_pgreat_rate, 395);
         assert_eq!(format_settings_value(&profile, SettingsEntryId::AssistKeyPgreatRate), "395%");
+    }
+
+    #[test]
+    fn dp_option_entry_reaches_the_four_full_options() {
+        let mut profile = ProfileConfig::new_default("default", "Default", 0);
+        let mut shown = Vec::new();
+        for _ in 0..8 {
+            shown.push(format_settings_value(&profile, SettingsEntryId::DoubleOption));
+            assert!(adjust_settings_value(&mut profile, SettingsEntryId::DoubleOption, 1));
+        }
+        assert_eq!(
+            shown[4..],
+            ["FULL RANDOM", "FULL S-RANDOM", "FULL RANDOM+", "FULL S-RANDOM+"]
+        );
+        assert_eq!(profile.play.double_option, DoubleOptionConfig::Off);
     }
 
     #[test]

@@ -494,6 +494,9 @@ fn select_state_roundtrips_through_toml() {
         random_select_not_hard: true,
         random_select_not_ex_hard: true,
         random_select_not_full_combo: true,
+        random_select_not_hazard: true,
+        random_select_not_perfect: true,
+        random_select_not_excellent: true,
         random_mix: RandomMixConfig {
             target_level: 12,
             max_level: 15,
@@ -515,7 +518,7 @@ fn select_state_roundtrips_through_toml() {
     assert_eq!(parsed.new_title_hours, 48);
     assert_eq!(parsed.difficulty_table_level_display, DifficultyTableLevelDisplay::Chart);
     assert!(parsed.random_select);
-    assert_eq!(parsed.random_select_flags(), [true; 8]);
+    assert_eq!(parsed.random_select_flags(), [true; 11]);
     assert_eq!(parsed.random_mix.target_level, 12);
     assert_eq!(parsed.random_mix.stages, 4);
 }

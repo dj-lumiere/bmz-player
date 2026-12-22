@@ -175,13 +175,15 @@ macro_rules! skin_document_render_select_songlist_methods {
                 }
                 if select_row_shows_lamp(row) {
                     let clear_index = select_row_clear_index(row);
+                    // A skin whose lamp list has a 12th image draws HAZARD CLEAR with it.
+                    let lamp_index = |list_len: usize| select_row_lamp_slot(row, list_len);
                     if snapshot.rival_selected
                         && (!self.lr2 || row.rival_ex_score.is_some_and(|ex| ex > 0))
                     {
                         items.extend(
                             self.select_songlist_child_items_by_index(
                                 &songlist.playerlamp,
-                                clear_index,
+                                lamp_index(songlist.playerlamp.len()),
                                 row_origin,
                                 images,
                                 enabled_options,
@@ -189,7 +191,7 @@ macro_rules! skin_document_render_select_songlist_methods {
                                 sources,
                             )
                             .into_iter()
-                            .map(tag("playerlamp", clear_index, &row_state)),
+                            .map(tag("playerlamp", lamp_index(songlist.playerlamp.len()), &row_state)),
                         );
                         items.extend(
                             self.select_songlist_child_items_by_index(
@@ -212,7 +214,7 @@ macro_rules! skin_document_render_select_songlist_methods {
                         items.extend(
                             self.select_songlist_child_items_by_index(
                                 &songlist.lamp,
-                                clear_index,
+                                lamp_index(songlist.lamp.len()),
                                 row_origin,
                                 images,
                                 enabled_options,
@@ -220,7 +222,7 @@ macro_rules! skin_document_render_select_songlist_methods {
                                 sources,
                             )
                             .into_iter()
-                            .map(tag("lamp", clear_index, &row_state)),
+                            .map(tag("lamp", lamp_index(songlist.lamp.len()), &row_state)),
                         );
                     }
                 }

@@ -107,6 +107,24 @@ pub(in crate::skin) fn melodia_gauge_bar_border(
     if rule_mode_index == 4 && (0..=2).contains(&gauge_type) { max + 1.0 } else { border }
 }
 
+/// The lamp of this play (40350) and the previous best lamp (40351), as the 370 and 371 values
+/// except that HAZARD CLEAR is 11 under the Melodia rule. Other rules get the plain values.
+pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    let (plain_id, hazard) = match ref_id {
+        40350 => (370, state.hazard_clear),
+        40351 => (371, state.previous_best_hazard_clear),
+        _ => return None,
+    };
+    let melodia = state.score_per_note == MELODIA_SCORE_PER_NOTE;
+    if melodia && hazard {
+        return Some(HAZARD_CLEAR_LAMP_INDEX);
+    }
+    crate::skin::skin_state_number(plain_id, state)
+}
+
+/// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
+pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
+
 /// Melodia number ids: 40301, 40320-40326, 40340, 40341, 40400-40412.
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
@@ -270,6 +288,55 @@ mod tests {
         assert_eq!(current_rank_index(&select), Some(1));
         let select = SkinDrawState { select_ex_score: Some(2_430), ..select };
         assert_eq!(current_rank_index(&select), Some(0));
+    }
+
+    #[test]
+    fn a_skin_with_a_12th_lamp_draws_hazard_clear_on_the_song_bars() {
+        use crate::scene::SelectRowSnapshot;
+        let hazard =
+            SelectRowSnapshot { clear_type: "HazardClear".to_string(), ..Default::default() };
+        let exhard = SelectRowSnapshot { clear_type: "ExHard".to_string(), ..Default::default() };
+        // A list of 12 or more lamps has the HAZARD CLEAR slot. Shorter lists look as before.
+        assert_eq!(select_row_lamp_slot(&hazard, 12), 11);
+        assert_eq!(select_row_lamp_slot(&hazard, 20), 11);
+        assert_eq!(select_row_lamp_slot(&hazard, 11), 7);
+        assert_eq!(select_row_lamp_slot(&exhard, 12), 7);
+        assert_eq!(select_row_clear_index(&hazard), 7);
+    }
+
+    #[test]
+    fn refs_40350_and_40351_are_the_lamps_with_hazard_clear_as_11() {
+        // Result: the lamp of this play and the previous best.
+        let result = SkinDrawState {
+            score_per_note: 300,
+            select_clear_index: 7,
+            hazard_clear: true,
+            previous_best_clear_index: Some(7),
+            previous_best_hazard_clear: true,
+            result_failed: Some(false),
+            ..Default::default()
+        };
+        let skin_number = crate::skin::skin_state_number;
+        assert_eq!(skin_number(40350, &result), Some(11));
+        assert_eq!(skin_number(40351, &result), Some(11));
+        // 370 and 371 stay the EXHARD slot.
+        assert_eq!(skin_number(370, &result), Some(7));
+        assert_eq!(skin_number(371, &result), Some(7));
+        // Another lamp keeps its plain value.
+        let normal = SkinDrawState { select_clear_index: 5, hazard_clear: false, ..result.clone() };
+        assert_eq!(skin_number(40350, &normal), Some(5));
+        // Select: the selected row's lamp.
+        let select = SkinDrawState {
+            score_per_note: 300,
+            select_screen: true,
+            select_clear_index: 7,
+            hazard_clear: true,
+            ..Default::default()
+        };
+        assert_eq!(skin_number(40350, &select), Some(11));
+        // Outside the Melodia rule the plain 370 value comes back.
+        let other = SkinDrawState { score_per_note: 2, ..select };
+        assert_eq!(skin_number(40350, &other), Some(7));
     }
 
     #[test]

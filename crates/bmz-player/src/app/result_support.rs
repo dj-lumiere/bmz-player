@@ -239,7 +239,19 @@ pub(super) fn result_lua_runtime_number_values_for_summary(
         number_values.extend([(108, target_diff), (128, target_diff), (153, target_diff)]);
     }
     number_values.insert(370, i32::from(summary.clear_type.lamp_index()));
-    number_values.insert(371, summary.previous_best_clear_type.unwrap_or(ClearType::NoPlay) as i32);
+    number_values
+        .insert(371, i32::from(summary.previous_best_clear_type.unwrap_or(ClearType::NoPlay).lamp_index()));
+    // The same lamps for a skin with its own HAZARD CLEAR image: it is 11 under Melodia.
+    let melodia_lamp = |clear: ClearType| {
+        if summary.melodia && clear == ClearType::HazardClear {
+            11
+        } else {
+            i32::from(clear.lamp_index())
+        }
+    };
+    number_values.insert(40350, melodia_lamp(summary.clear_type));
+    number_values
+        .insert(40351, melodia_lamp(summary.previous_best_clear_type.unwrap_or(ClearType::NoPlay)));
     if let Some((average_timing_ms, _)) = summary.graph.timing_distribution.stats() {
         number_values.insert(374, average_timing_ms as i32);
         number_values.insert(375, (average_timing_ms * 100.0) as i32 % 100);
@@ -425,6 +437,7 @@ pub(super) fn apply_result_summary_lua_load_state(
         melodia_max_score: summary.melodia_max_score,
         melodia_judged_max: summary.melodia_max_score,
         melodia_ticks: summary.melodia_ticks,
+        hazard_clear: summary.clear_type == ClearType::HazardClear,
         difficulty: bmz_render::plan::skin_difficulty_code(&summary.difficulty_name),
         ex_score: summary.ex_score,
         total_notes: summary.total_notes,
@@ -437,7 +450,8 @@ pub(super) fn apply_result_summary_lua_load_state(
         result_failed: Some(false),
         ..Default::default()
     };
-    for option in (150..=155).chain(300..=308).chain([
+    for option in (150..=155).chain(300..=308).chain(40200..=40203).chain([
+        40210,
         bmz_render::skin::SKIN_OPTION_BMZ_FIRST_PLAY,
         330,
         331,

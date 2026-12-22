@@ -186,6 +186,16 @@ pub(super) fn select_row_slot_with_fallbacks<'a, T>(
         .or_else(|| slots.first())
 }
 
+/// The lamp slot of a row in a lamp list of `list_len` images. A skin with a 12th image has its
+/// own HAZARD CLEAR lamp there. Other skins get the EXHARD slot, as before.
+pub(super) fn select_row_lamp_slot(row: &SelectRowSnapshot, list_len: usize) -> usize {
+    if row.clear_type == "HazardClear" && list_len >= 12 {
+        super::melodia_skin::HAZARD_CLEAR_LAMP_INDEX as usize
+    } else {
+        select_row_clear_index(row)
+    }
+}
+
 pub(super) fn select_row_clear_index(row: &SelectRowSnapshot) -> usize {
     match row.clear_type.as_str() {
         "Failed" => 1,

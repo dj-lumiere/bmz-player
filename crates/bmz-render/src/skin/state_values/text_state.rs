@@ -430,7 +430,7 @@ fn lr2_option_label(id: i32, draw: &SkinDrawState, state: &SkinTextState<'_>) ->
     Some(match id {
         60 => state.select_mode.to_string(),
         61 => state.select_sort.to_string(),
-        62 => ["ALL", "BEGINNER", "NORMAL", "HYPER", "ANOTHER", "INSANE"]
+        62 => ["ALL", "BEGINNER", "NORMAL", "HYPER", "ANOTHER", "LEGGENDARIA"]
             .get(draw.select_difficulty_filter_index)
             .map_or_else(String::new, |label| label.to_string()),
         63 => state.select_arrange.to_string(),

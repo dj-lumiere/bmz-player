@@ -56,6 +56,9 @@ pub(in crate::skin) fn skin_number_with_window(
     if state.key_mode.is_keyboard() && SkinKeyProperty::Judge.contains(ref_id) {
         return skin_state_lane_judge_event_index(ref_id, state).map(i64::from);
     }
+    if let Some(value) = melodia_lamp_number(ref_id, state) {
+        return Some(value);
+    }
     if let Some(value) = melodia_number(ref_id, state) {
         return Some(value);
     }

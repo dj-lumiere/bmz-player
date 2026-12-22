@@ -2812,3 +2812,33 @@ fn folder_autoplay_ending_waits_only_while_the_exit_hold_is_running() {
         assert!(!play_ending_waits_for_exit_hold(completion, true));
     }
 }
+
+#[test]
+fn a_melodia_result_answers_the_hazard_clear_lamp_refs_and_grade_options_at_load_time() {
+    let mut summary = debug_boot_result_summary();
+    summary.melodia = true;
+    summary.total_notes = 10;
+    summary.melodia_max_score = 3_000;
+    // Every note a COOL is S, and the lamp and the previous best lamp are HAZARD CLEAR.
+    summary.ex_score = 3_000;
+    summary.clear_type = ClearType::HazardClear;
+    summary.previous_best_clear_type = Some(ClearType::HazardClear);
+    let mut state = bmz_skin::LuaLoadRuntimeState::default();
+    super::apply_result_summary_lua_load_state(&mut state, &summary, "", "", "");
+    let values = &result_lua_runtime_number_values_for_summary(&summary, false);
+    // 40350 and 40351 give the new slot, and 370 and 371 keep the EXHARD one.
+    assert_eq!(values.get(&40350), Some(&11));
+    assert_eq!(values.get(&40351), Some(&11));
+    assert_eq!(values.get(&370), Some(&7));
+    assert_eq!(values.get(&371), Some(&7));
+    // The options a skin reads while it loads.
+    assert_eq!(state.option_values.get(&40210), Some(&true));
+    assert_eq!(state.option_values.get(&40200), Some(&true));
+    assert_eq!(state.option_values.get(&40201), Some(&false));
+    // Another rule gets the plain lamp number and no Melodia option.
+    summary.melodia = false;
+    let mut state = bmz_skin::LuaLoadRuntimeState::default();
+    super::apply_result_summary_lua_load_state(&mut state, &summary, "", "", "");
+    assert_eq!(result_lua_runtime_number_values_for_summary(&summary, false).get(&40350), Some(&7));
+    assert_eq!(state.option_values.get(&40210), Some(&false));
+}

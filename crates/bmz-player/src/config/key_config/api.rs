@@ -55,20 +55,26 @@ pub fn apply_play_binding_for_device(
                         Some(control),
                     );
                 }
-                KeyBindingSlot::Controller if named_device.is_some() => {
-                    let device = named_device.expect("checked");
-                    remove_lane_device_bindings(&mut bindings, lane, "gamepad");
-                    bindings.push(gamepad_play_binding_for_device(device, control, lane));
-                }
-                KeyBindingSlot::Controller
-                | KeyBindingSlot::Controller1P
-                | KeyBindingSlot::Controller2P
-                | KeyBindingSlot::Midi => {
+                KeyBindingSlot::Midi => {
                     write_lane_gamepad_bindings_for_device(
                         &mut bindings,
                         lane,
                         slot.device(),
                         &[control.to_string()],
+                    );
+                }
+                controller => {
+                    // Only the shared rows can name one controller.
+                    let device = named_device
+                        .filter(|_| controller.is_shared_controller())
+                        .unwrap_or(controller.device());
+                    set_lane_button(
+                        &mut bindings,
+                        lane,
+                        controller.device(),
+                        None,
+                        controller.controller_ordinal(),
+                        Some((device.to_string(), control.to_string())),
                     );
                 }
             }
@@ -79,22 +85,28 @@ pub fn apply_play_binding_for_device(
                 keyboard.set(direction, slot, Some(control.to_string()));
                 write_scratch_keyboard_bindings(&mut bindings, lane, &keyboard);
             }
-            KeyBindingSlot::Controller
-            | KeyBindingSlot::Controller1P
-            | KeyBindingSlot::Controller2P
-            | KeyBindingSlot::Midi => {
+            KeyBindingSlot::Midi => {
                 let mut gamepad =
                     read_scratch_gamepad_slots_for_device(&bindings, lane, slot.device());
                 gamepad.set(direction, Some(control.to_string()));
-                let named = named_device.filter(|_| slot == KeyBindingSlot::Controller);
-                if named.is_some() {
-                    remove_lane_device_bindings(&mut bindings, lane, "gamepad");
-                }
                 write_scratch_gamepad_bindings_for_device(
                     &mut bindings,
                     lane,
-                    named.unwrap_or(slot.device()),
+                    slot.device(),
                     &gamepad,
+                );
+            }
+            controller => {
+                let device = named_device
+                    .filter(|_| controller.is_shared_controller())
+                    .unwrap_or(controller.device());
+                set_lane_button(
+                    &mut bindings,
+                    lane,
+                    controller.device(),
+                    Some(scratch_direction_config(direction)),
+                    controller.controller_ordinal(),
+                    Some((device.to_string(), control.to_string())),
                 );
             }
         },
@@ -127,8 +139,12 @@ pub fn clear_play_binding(
     if target.slot().is_controller()
         && has_lane_unassigned_marker(&bindings, lane, target.slot().device())
     {
-        remove_lane_unassigned_marker(&mut bindings, lane, target.slot().device());
-        return persist_bindings(input, key_mode, bindings);
+        if target.slot().controller_ordinal() == 0 {
+            remove_lane_unassigned_marker(&mut bindings, lane, target.slot().device());
+            return persist_bindings(input, key_mode, bindings);
+        }
+        // An unassigned row has no second or third button to clear.
+        return Ok(());
     }
 
     match target {
@@ -146,12 +162,17 @@ pub fn clear_play_binding(
                     remove_lane_device_bindings(&mut bindings, lane, "keyboard");
                     write_lane_keyboard_bindings(&mut bindings, lane, primary.as_deref(), None);
                 }
-                KeyBindingSlot::Controller
-                | KeyBindingSlot::Controller1P
-                | KeyBindingSlot::Controller2P
-                | KeyBindingSlot::Midi => {
+                KeyBindingSlot::Midi => {
                     write_lane_gamepad_bindings_for_device(&mut bindings, lane, slot.device(), &[]);
                 }
+                controller => set_lane_button(
+                    &mut bindings,
+                    lane,
+                    controller.device(),
+                    None,
+                    controller.controller_ordinal(),
+                    None,
+                ),
             }
         }
         KeyBindingTarget::Scratch { lane, direction, slot } => match slot {
@@ -160,10 +181,7 @@ pub fn clear_play_binding(
                 keyboard.set(direction, slot, None);
                 write_scratch_keyboard_bindings(&mut bindings, lane, &keyboard);
             }
-            KeyBindingSlot::Controller
-            | KeyBindingSlot::Controller1P
-            | KeyBindingSlot::Controller2P
-            | KeyBindingSlot::Midi => {
+            KeyBindingSlot::Midi => {
                 let mut gamepad =
                     read_scratch_gamepad_slots_for_device(&bindings, lane, slot.device());
                 gamepad.set(direction, None);
@@ -174,6 +192,14 @@ pub fn clear_play_binding(
                     &gamepad,
                 );
             }
+            controller => set_lane_button(
+                &mut bindings,
+                lane,
+                controller.device(),
+                Some(scratch_direction_config(direction)),
+                controller.controller_ordinal(),
+                None,
+            ),
         },
         KeyBindingTarget::Action { .. } => unreachable!("action binding is handled above"),
     }
@@ -208,10 +234,7 @@ pub fn restore_action_group_defaults(
                 KeyBindingSlot::KeyboardSecondary => (entry.keyboard_slot
                     == Some(KeyboardBindingSlotConfig::Secondary))
                 .then(|| entry.control.clone()),
-                KeyBindingSlot::Controller
-                | KeyBindingSlot::Controller1P
-                | KeyBindingSlot::Controller2P
-                | KeyBindingSlot::Midi => Some(entry.control.clone()),
+                _ => (slot.controller_ordinal() == 0).then(|| entry.control.clone()),
             }
         });
         match default_control {
@@ -264,45 +287,53 @@ fn default_control_for_target(
     target: KeyBindingTarget,
 ) -> Option<String> {
     match target {
-        KeyBindingTarget::Key { lane, slot } => defaults.iter().find_map(|entry| {
-            (entry.lane == Some(lane)
-                && entry.action.is_none()
-                && device_matches(&entry.device, slot.device())
-                && (slot.is_controller()
-                    || match slot {
-                        KeyBindingSlot::KeyboardPrimary => {
-                            entry.keyboard_slot.is_none()
-                                || entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Primary)
-                        }
-                        KeyBindingSlot::KeyboardSecondary => {
-                            entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Secondary)
-                        }
-                        _ => unreachable!(),
-                    }))
-            .then(|| entry.control.clone())
-        }),
-        KeyBindingTarget::Scratch { lane, direction, slot } => defaults.iter().find_map(|entry| {
-            (entry.lane == Some(lane)
-                && entry.action.is_none()
-                && entry.scratch
-                    == Some(match direction {
-                        ScratchDirection::Up => ScratchDirectionConfig::Up,
-                        ScratchDirection::Down => ScratchDirectionConfig::Down,
-                    })
-                && device_matches(&entry.device, slot.device())
-                && (slot.is_controller()
-                    || match slot {
-                        KeyBindingSlot::KeyboardPrimary => {
-                            entry.keyboard_slot.is_none()
-                                || entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Primary)
-                        }
-                        KeyBindingSlot::KeyboardSecondary => {
-                            entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Secondary)
-                        }
-                        _ => unreachable!(),
-                    }))
-            .then(|| entry.control.clone())
-        }),
+        KeyBindingTarget::Key { lane, slot } => defaults
+            .iter()
+            .filter_map(|entry| {
+                (entry.lane == Some(lane)
+                    && entry.action.is_none()
+                    && device_matches(&entry.device, slot.device())
+                    && (slot.is_controller()
+                        || match slot {
+                            KeyBindingSlot::KeyboardPrimary => {
+                                entry.keyboard_slot.is_none()
+                                    || entry.keyboard_slot
+                                        == Some(KeyboardBindingSlotConfig::Primary)
+                            }
+                            KeyBindingSlot::KeyboardSecondary => {
+                                entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Secondary)
+                            }
+                            _ => unreachable!(),
+                        }))
+                .then(|| entry.control.clone())
+            })
+            .nth(slot.controller_ordinal()),
+        KeyBindingTarget::Scratch { lane, direction, slot } => defaults
+            .iter()
+            .filter_map(|entry| {
+                (entry.lane == Some(lane)
+                    && entry.action.is_none()
+                    && entry.scratch
+                        == Some(match direction {
+                            ScratchDirection::Up => ScratchDirectionConfig::Up,
+                            ScratchDirection::Down => ScratchDirectionConfig::Down,
+                        })
+                    && device_matches(&entry.device, slot.device())
+                    && (slot.is_controller()
+                        || match slot {
+                            KeyBindingSlot::KeyboardPrimary => {
+                                entry.keyboard_slot.is_none()
+                                    || entry.keyboard_slot
+                                        == Some(KeyboardBindingSlotConfig::Primary)
+                            }
+                            KeyBindingSlot::KeyboardSecondary => {
+                                entry.keyboard_slot == Some(KeyboardBindingSlotConfig::Secondary)
+                            }
+                            _ => unreachable!(),
+                        }))
+                .then(|| entry.control.clone())
+            })
+            .nth(slot.controller_ordinal()),
         KeyBindingTarget::Action { .. } => None,
     }
 }

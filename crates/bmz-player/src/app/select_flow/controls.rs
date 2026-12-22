@@ -443,7 +443,7 @@ impl WinitApp {
         target: KeyBindingTarget,
     ) -> Option<String> {
         if !self.boot.profile_config.input.bind_controllers_to_device
-            || target.slot() != KeyBindingSlot::Controller
+            || !target.slot().is_shared_controller()
         {
             return None;
         }

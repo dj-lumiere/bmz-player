@@ -88,11 +88,16 @@ pub(super) fn apply_action_binding(
             );
         }
         // 共通・1P・2P は互いの entry を消さず、編集した側だけを書き換える。
-        KeyBindingSlot::Controller
-        | KeyBindingSlot::Controller1P
-        | KeyBindingSlot::Controller2P
-        | KeyBindingSlot::Midi => {
-            write_action_gamepad_bindings(input, action, slot.device(), &[control.to_string()]);
+        // 2・3番目のスロットは、同じ機器の何番目かのボタンだけを入れ替える。
+        _ => {
+            let mut controls = action_controls_for_slot(input, action, slot.first_of_device());
+            let ordinal = slot.controller_ordinal();
+            if ordinal < controls.len() {
+                controls[ordinal] = control.to_string();
+            } else {
+                controls.push(control.to_string());
+            }
+            write_action_gamepad_bindings(input, action, slot.device(), &controls);
         }
     }
 }
@@ -111,11 +116,13 @@ pub(super) fn clear_action_binding(
             write_action_keyboard_bindings(input, action, keyboard.primary.as_deref(), None);
         }
         // 1P / 2P は明示的な未割り当てとして保存し、共通設定へ戻さない。
-        KeyBindingSlot::Controller
-        | KeyBindingSlot::Controller1P
-        | KeyBindingSlot::Controller2P
-        | KeyBindingSlot::Midi => {
-            write_action_gamepad_bindings(input, action, slot.device(), &[]);
+        _ => {
+            let mut controls = action_controls_for_slot(input, action, slot.first_of_device());
+            let ordinal = slot.controller_ordinal();
+            if ordinal < controls.len() {
+                controls.remove(ordinal);
+            }
+            write_action_gamepad_bindings(input, action, slot.device(), &controls);
         }
     }
 }
@@ -244,5 +251,52 @@ pub(super) fn lane_for_target(target: KeyBindingTarget) -> LaneConfig {
     match target {
         KeyBindingTarget::Key { lane, .. } | KeyBindingTarget::Scratch { lane, .. } => lane,
         KeyBindingTarget::Action { .. } => LaneConfig::Key1,
+    }
+}
+
+/// Replaces (`Some((device, control))`) or removes (`None`) the `ordinal`th controller button of
+/// a lane and, on a scratch lane, of one direction. The other buttons of the lane stay as they are.
+/// A shared-row button keeps the `gamepad:<id>` device it was bound with.
+pub(super) fn set_lane_button(
+    bindings: &mut Vec<BindingConfigEntry>,
+    lane: LaneConfig,
+    group: &str,
+    direction: Option<ScratchDirectionConfig>,
+    ordinal: usize,
+    value: Option<(String, String)>,
+) {
+    let mut buttons = read_lane_buttons(bindings, lane, group);
+    let position = nth_lane_button(&buttons, direction, ordinal);
+    match (value, position) {
+        (Some((device, control)), Some(index)) => {
+            buttons[index] = LaneButton { device, control, direction };
+        }
+        (Some((device, control)), None) => buttons.push(LaneButton { device, control, direction }),
+        (None, Some(index)) => {
+            buttons.remove(index);
+        }
+        (None, None) => {}
+    }
+    // The row's own entries go, and so do the shared ones a side row stood in for, so no button
+    // matches twice. The markers of the row go too.
+    bindings.retain(|entry| {
+        let own = entry.lane == Some(lane)
+            && entry.action.is_none()
+            && in_controller_group(&entry.device, group);
+        let shared = is_side_specific_gamepad_device(group)
+            && entry.lane == Some(lane)
+            && entry.action.is_none()
+            && entry.device.eq_ignore_ascii_case("gamepad");
+        !(own || shared)
+    });
+    let written = !buttons.is_empty();
+    for button in buttons {
+        let mut entry = gamepad_play_binding_for_device(&button.device, &button.control, lane);
+        entry.scratch = button.direction;
+        bindings.push(entry);
+    }
+    if !written && is_gamepad_device(group) {
+        // An explicit empty row keeps the select input from inheriting another mode's buttons.
+        bindings.push(gamepad_play_binding_for_device(group, "", lane));
     }
 }

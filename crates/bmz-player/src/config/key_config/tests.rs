@@ -1187,3 +1187,178 @@ fn stable_ids_inside_a_device_string_are_parsed_exactly() {
     assert!(crate::config::play_input::is_gamepad_device("gamepad:gilrs:0"));
     assert_eq!(crate::config::play_input::gamepad_player_index("gamepad:gilrs:0"), None);
 }
+
+fn controller_label(
+    profile: &ProfileConfig,
+    key_mode: KeyMode,
+    target: KeyBindingTarget,
+) -> String {
+    format_play_binding(profile, key_mode, target)
+}
+
+#[test]
+fn a_key_holds_three_controller_buttons_that_survive_a_profile_round_trip() {
+    let mut profile = ProfileConfig::new_default("multi", "Multi", 0);
+    let lane = LaneConfig::Key3;
+    let slots =
+        [KeyBindingSlot::Controller, KeyBindingSlot::Controller2, KeyBindingSlot::Controller3];
+    for (slot, control) in slots.into_iter().zip(["Button41", "Button42", "Button43"]) {
+        apply_play_binding(&mut profile.input, KeyMode::K7, key_target(lane, slot), control)
+            .unwrap();
+    }
+    // An action takes three too, and so does a scratch direction.
+    for (slot, control) in slots.into_iter().zip(["Button44", "Button45", "Button46"]) {
+        apply_play_binding(
+            &mut profile.input,
+            KeyMode::K7,
+            action_target(InputActionConfig::E1, slot),
+            control,
+        )
+        .unwrap();
+    }
+    for (slot, control) in slots.into_iter().zip(["Button47", "Button48", "Button49"]) {
+        apply_play_binding(
+            &mut profile.input,
+            KeyMode::K7,
+            scratch_target(LaneConfig::Scratch, ScratchDirection::Up, slot),
+            control,
+        )
+        .unwrap();
+    }
+
+    let decoded: ProfileConfig = toml::from_str(&toml::to_string(&profile).unwrap()).unwrap();
+    for (slot, control) in slots.into_iter().zip(["Button41", "Button42", "Button43"]) {
+        assert_eq!(controller_label(&decoded, KeyMode::K7, key_target(lane, slot)), control);
+    }
+    for (slot, control) in slots.into_iter().zip(["Button44", "Button45", "Button46"]) {
+        let target = action_target(InputActionConfig::E1, slot);
+        assert_eq!(controller_label(&decoded, KeyMode::K7, target), control);
+    }
+    for (slot, control) in slots.into_iter().zip(["Button47", "Button48", "Button49"]) {
+        let target = scratch_target(LaneConfig::Scratch, ScratchDirection::Up, slot);
+        assert_eq!(controller_label(&decoded, KeyMode::K7, target), control);
+    }
+
+    // All three buttons play the lane.
+    let binding =
+        crate::config::play_input::lane_binding_for_key_mode(&decoded.input, KeyMode::K7).unwrap();
+    for control in ["Button41", "Button42", "Button43"] {
+        assert_eq!(
+            binding.resolve(
+                bmz_gameplay::input::backend::DeviceId(1),
+                &bmz_gameplay::input::backend::PhysicalControl::GamepadButton(control.into())
+            ),
+            Some(lane_from_config(lane))
+        );
+    }
+
+    // Clearing works per binding: the buttons after it move up, the others stay.
+    let mut cleared = decoded.clone();
+    clear_play_binding(
+        &mut cleared.input,
+        KeyMode::K7,
+        key_target(lane, KeyBindingSlot::Controller2),
+    )
+    .unwrap();
+    assert_eq!(controller_label(&cleared, KeyMode::K7, key_target(lane, slots[0])), "Button41");
+    assert_eq!(controller_label(&cleared, KeyMode::K7, key_target(lane, slots[1])), "Button43");
+    assert_eq!(controller_label(&cleared, KeyMode::K7, key_target(lane, slots[2])), "(none)");
+}
+
+#[test]
+fn an_old_profile_keeps_its_one_button_as_the_first_and_extra_rows_are_empty() {
+    let mut profile = ProfileConfig::new_default("old", "Old", 0);
+    apply_play_binding(
+        &mut profile.input,
+        KeyMode::K7,
+        key_target(LaneConfig::Key1, KeyBindingSlot::Controller),
+        "Button9",
+    )
+    .unwrap();
+    // An old file has no field that names an extra button: the one entry is the first.
+    let decoded: ProfileConfig = toml::from_str(&toml::to_string(&profile).unwrap()).unwrap();
+    assert_eq!(
+        controller_label(
+            &decoded,
+            KeyMode::K7,
+            key_target(LaneConfig::Key1, KeyBindingSlot::Controller)
+        ),
+        "Button9"
+    );
+    for slot in [KeyBindingSlot::Controller2, KeyBindingSlot::Controller3] {
+        assert_eq!(
+            controller_label(&decoded, KeyMode::K7, key_target(LaneConfig::Key1, slot)),
+            "(none)"
+        );
+    }
+    // The default profile loads the same way: one button per lane, nothing in the extra rows.
+    let fresh = ProfileConfig::new_default("fresh", "Fresh", 0);
+    assert_eq!(
+        controller_label(
+            &fresh,
+            KeyMode::K7,
+            key_target(LaneConfig::Key2, KeyBindingSlot::Controller2)
+        ),
+        "(none)"
+    );
+    assert_ne!(
+        controller_label(
+            &fresh,
+            KeyMode::K7,
+            key_target(LaneConfig::Key2, KeyBindingSlot::Controller)
+        ),
+        "(none)"
+    );
+}
+
+#[test]
+fn each_extra_button_keeps_its_own_controller() {
+    let mut profile = ProfileConfig::new_default("named", "Named", 0);
+    let lane = LaneConfig::Key1;
+    for (slot, device, control) in [
+        (KeyBindingSlot::Controller, "gamepad:pad-a", "Button1"),
+        (KeyBindingSlot::Controller2, "gamepad:pad-b", "Button1"),
+        (KeyBindingSlot::Controller3, "gamepad", "Button5"),
+    ] {
+        apply_play_binding_for_device(
+            &mut profile.input,
+            KeyMode::K7,
+            key_target(lane, slot),
+            control,
+            (device != "gamepad").then_some(device),
+        )
+        .unwrap();
+    }
+    let entries = resolve_play_bindings(&profile.input, KeyMode::K7).unwrap();
+    let devices: Vec<_> = entries
+        .iter()
+        .filter(|entry| entry.lane == Some(lane) && is_gamepad_device(&entry.device))
+        .map(|entry| (entry.device.as_str(), entry.control.as_str()))
+        .collect();
+    assert_eq!(
+        devices,
+        [("gamepad:pad-a", "Button1"), ("gamepad:pad-b", "Button1"), ("gamepad", "Button5")]
+    );
+    // Rewriting the second button keeps the first one's controller.
+    apply_play_binding(
+        &mut profile.input,
+        KeyMode::K7,
+        key_target(lane, KeyBindingSlot::Controller2),
+        "Button7",
+    )
+    .unwrap();
+    let entries = resolve_play_bindings(&profile.input, KeyMode::K7).unwrap();
+    assert!(entries.iter().any(|e| e.device == "gamepad:pad-a" && e.control == "Button1"));
+}
+
+#[test]
+fn double_play_sides_take_extra_buttons_on_their_own_controller() {
+    let mut profile = ProfileConfig::new_default("dp", "DP", 0);
+    let p2_lane = LaneConfig::Key8;
+    let slot = resolve_binding_slot(KeyBindingSlot::Controller2, KeyMode::K14, p2_lane);
+    assert_eq!(slot, KeyBindingSlot::Controller2P2);
+    assert_eq!(slot.device(), "gamepad2");
+    apply_play_binding(&mut profile.input, KeyMode::K14, key_target(p2_lane, slot), "Button12")
+        .unwrap();
+    assert_eq!(controller_label(&profile, KeyMode::K14, key_target(p2_lane, slot)), "Button12");
+}

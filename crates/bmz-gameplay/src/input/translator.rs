@@ -115,7 +115,9 @@ impl InputTranslator for KeyLaneInputTranslator {
             DeviceTimestamp::MonotonicNs(ns) => Some(ns),
             DeviceTimestamp::Unknown | DeviceTimestamp::BackendTicks(_) => None,
         };
-        // LR2 gives a release priority over holds and new presses from other keys.
+        // The key is held while any bound input is held (OR rule): a press is a new press only
+        // from a fully released key, and the release comes with the last input let go.
+        // A release at the same time as another input's press wins over that press (LR2 order).
         // Keep the timestamp even when the same set of events spans two drains.
         let other_key_released_at_same_time = lane
             .last_release
@@ -135,6 +137,10 @@ impl InputTranslator for KeyLaneInputTranslator {
                 if let Some(position) = position {
                     lane.held.swap_remove(position);
                 } else if !lane.held.is_empty() {
+                    return None;
+                }
+                if !lane.held.is_empty() {
+                    // Another bound input is still held, so the key stays held.
                     return None;
                 }
                 if other_key_released_at_same_time {
@@ -408,9 +414,11 @@ mod tests {
         let release = DeviceInputEvent { kind: InputKind::Release, ..press(1, button.clone(), 20) };
         let simultaneous = press(2, button.clone(), 20);
         for separate_drains in [false, true] {
-            for events in [
-                vec![release.clone(), simultaneous.clone()],
-                vec![simultaneous.clone(), release.clone()],
+            // Release first: the release wins and the press is dropped. Press first: the second
+            // device is held when the first lets go, so the key stays held and nothing is sent.
+            for (events, released) in [
+                (vec![release.clone(), simultaneous.clone()], true),
+                (vec![simultaneous.clone(), release.clone()], false),
             ] {
                 let mut translator = translator.clone();
                 assert!(translator.translate(press(1, button.clone(), 10), &ctx).is_some());
@@ -422,10 +430,12 @@ mod tests {
                 } else {
                     translator.translate_batch(events, &ctx)
                 };
-                assert_eq!(inputs.len(), 1);
-                assert_eq!(inputs[0].kind, InputKind::Release);
-                assert_eq!(inputs[0].time, TimeUs(20));
-                assert_eq!(inputs[0].device_kind, InputDeviceKind::Controller);
+                assert_eq!(inputs.len(), usize::from(released));
+                if released {
+                    assert_eq!(inputs[0].kind, InputKind::Release);
+                    assert_eq!(inputs[0].time, TimeUs(20));
+                    assert_eq!(inputs[0].device_kind, InputDeviceKind::Controller);
+                }
                 // The suppressed physical press still becomes held.
                 assert!(translator.translate(press(1, button.clone(), 30), &ctx).is_none());
                 translator.reset();
@@ -458,7 +468,8 @@ mod tests {
         for (control, should_emit) in [(z(), true), (x(), false)] {
             assert_eq!(translator.translate(press(1, control, 10), &ctx).is_some(), should_emit);
         }
-        for (control, should_emit) in [(z(), true), (x(), false)] {
+        // The key is released with the last input, so the first release sends nothing.
+        for (control, should_emit) in [(z(), false), (x(), true)] {
             let release = DeviceInputEvent { kind: InputKind::Release, ..press(1, control, 20) };
             assert_eq!(translator.translate(release, &ctx).is_some(), should_emit);
         }
@@ -541,7 +552,6 @@ mod tests {
                 (Lane::Key2, InputKind::Press, TimeUs(10), None),
                 (Lane::Scratch, InputKind::Press, TimeUs(10), Some(ScratchDirection::Up)),
                 (Lane::Scratch, InputKind::Press, TimeUs(10), Some(ScratchDirection::Down)),
-                (Lane::Key1, InputKind::Release, TimeUs(15), None),
                 (Lane::Key1, InputKind::Release, TimeUs(17), None),
                 (Lane::Key1, InputKind::Press, TimeUs(22), None),
             ]
@@ -575,5 +585,90 @@ mod tests {
             let inputs = translator.clone().translate_batch(events, &ctx);
             assert_eq!(inputs.iter().map(|input| input.kind).collect::<Vec<_>>(), kinds);
         }
+    }
+
+    fn release(device: u32, control: PhysicalControl, at: u128) -> DeviceInputEvent {
+        DeviceInputEvent { kind: InputKind::Release, ..press(device, control, at) }
+    }
+
+    fn key1_with(controls: &[PhysicalControl]) -> KeyLaneInputTranslator {
+        merge_key_lanes(
+            controls
+                .iter()
+                .map(|control| BindingEntry {
+                    device: None,
+                    control: control.clone(),
+                    lane: Lane::Key1,
+                    scratch_direction: None,
+                })
+                .collect(),
+        )
+    }
+
+    fn timing<'a>(clock: &'a AudioClock) -> InputTimingContext<'a> {
+        InputTimingContext {
+            audio_clock: clock,
+            offsets: PlayOffsets { input_offset_us: 0, visual_offset_us: 0 },
+            timestamp_anchor: Some(InputTimestampAnchor { monotonic_ns: 0, audio_time: TimeUs(0) }),
+        }
+    }
+
+    #[test]
+    fn a_down_b_down_a_up_keeps_the_key_held_until_the_last_input_is_released() {
+        let clock = AudioClock::stopped(48_000);
+        let ctx = timing(&clock);
+        let (a, b, c) = (
+            PhysicalControl::GamepadButton("Button1".into()),
+            PhysicalControl::GamepadButton("Button2".into()),
+            keyboard_control("Z"),
+        );
+        let mut translator = key1_with(&[a.clone(), b.clone(), c.clone()]);
+        let kinds = |translator: &mut KeyLaneInputTranslator, events| {
+            translator
+                .translate_batch(events, &ctx)
+                .into_iter()
+                .map(|input| (input.kind, input.time))
+                .collect::<Vec<_>>()
+        };
+        // A is pressed (one press), B and C are pressed while held (no new press).
+        let sequence = vec![
+            press(1, a.clone(), 10),
+            press(1, b.clone(), 20),
+            press(2, c.clone(), 25),
+            release(1, a.clone(), 30),
+            release(1, b.clone(), 40),
+        ];
+        assert_eq!(kinds(&mut translator, sequence), [(InputKind::Press, TimeUs(10))]);
+        // Releasing the last held input releases the key.
+        assert_eq!(
+            kinds(&mut translator, vec![release(2, c.clone(), 50)]),
+            [(InputKind::Release, TimeUs(50))]
+        );
+        // Now a new press starts from a fully released key.
+        assert_eq!(
+            kinds(&mut translator, vec![press(1, b.clone(), 60)]),
+            [(InputKind::Press, TimeUs(60))]
+        );
+    }
+
+    #[test]
+    fn releasing_both_inputs_releases_the_key_once() {
+        let clock = AudioClock::stopped(48_000);
+        let ctx = timing(&clock);
+        let (a, b) = (keyboard_control("Z"), keyboard_control("X"));
+        let mut translator = key1_with(&[a.clone(), b.clone()]);
+        let inputs = translator.translate_batch(
+            vec![
+                press(1, a.clone(), 10),
+                press(1, b.clone(), 12),
+                release(1, b.clone(), 20),
+                release(1, a.clone(), 30),
+            ],
+            &ctx,
+        );
+        assert_eq!(
+            inputs.iter().map(|input| (input.kind, input.time)).collect::<Vec<_>>(),
+            [(InputKind::Press, TimeUs(10)), (InputKind::Release, TimeUs(30))]
+        );
     }
 }

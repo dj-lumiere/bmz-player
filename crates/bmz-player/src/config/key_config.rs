@@ -30,6 +30,14 @@ pub enum KeyBindingSlot {
     /// 2P 側コントローラ (`device = "gamepad2"`)。10K/14K 用。
     Controller2P,
     Midi,
+    /// 同じ鍵盤の2・3番目のコントローラー割り当て。OR 条件で扱う。7K 等の単一パッド用。
+    /// 10K/14K ではレーン側に応じて `Controller1P2` などへ解決する。
+    Controller2,
+    Controller3,
+    Controller1P2,
+    Controller1P3,
+    Controller2P2,
+    Controller2P3,
 }
 
 /// キー設定 UI のスロット雛形。`Controller` はレーン側に応じて 1P/2P へ解決する。
@@ -37,6 +45,8 @@ pub const KEY_BINDING_SLOTS: &[KeyBindingSlot] = &[
     KeyBindingSlot::KeyboardPrimary,
     KeyBindingSlot::KeyboardSecondary,
     KeyBindingSlot::Controller,
+    KeyBindingSlot::Controller2,
+    KeyBindingSlot::Controller3,
     KeyBindingSlot::Midi,
 ];
 
@@ -45,6 +55,8 @@ pub const COMMON_KEY_BINDING_SLOTS: &[KeyBindingSlot] = &[
     KeyBindingSlot::KeyboardPrimary,
     KeyBindingSlot::KeyboardSecondary,
     KeyBindingSlot::Controller,
+    KeyBindingSlot::Controller2,
+    KeyBindingSlot::Controller3,
     KeyBindingSlot::Controller1P,
     KeyBindingSlot::Controller2P,
     KeyBindingSlot::Midi,
@@ -69,16 +81,42 @@ impl KeyBindingSlot {
             Self::Controller1P => "CONTROLLER 1P",
             Self::Controller2P => "CONTROLLER 2P",
             Self::Midi => "MIDI",
+            Self::Controller2 => "CONTROLLER 2",
+            Self::Controller3 => "CONTROLLER 3",
+            Self::Controller1P2 => "CONTROLLER 1P 2",
+            Self::Controller1P3 => "CONTROLLER 1P 3",
+            Self::Controller2P2 => "CONTROLLER 2P 2",
+            Self::Controller2P3 => "CONTROLLER 2P 3",
+        }
+    }
+
+    /// 2・3番目の割り当てを除いた、同じ機器の最初のスロット。
+    pub fn first_of_device(self) -> Self {
+        match self {
+            Self::Controller2 | Self::Controller3 => Self::Controller,
+            Self::Controller1P2 | Self::Controller1P3 => Self::Controller1P,
+            Self::Controller2P2 | Self::Controller2P3 => Self::Controller2P,
+            other => other,
+        }
+    }
+
+    /// 同じ鍵盤に割り当てたコントローラーの何番目か (0 から)。
+    pub fn controller_ordinal(self) -> usize {
+        match self {
+            Self::Controller2 | Self::Controller1P2 | Self::Controller2P2 => 1,
+            Self::Controller3 | Self::Controller1P3 | Self::Controller2P3 => 2,
+            _ => 0,
         }
     }
 
     pub fn device(self) -> &'static str {
-        match self {
+        match self.first_of_device() {
             Self::KeyboardPrimary | Self::KeyboardSecondary => "keyboard",
             Self::Controller => "gamepad",
             Self::Controller1P => "gamepad1",
             Self::Controller2P => "gamepad2",
             Self::Midi => "midi",
+            _ => unreachable!("first_of_device returns a first slot"),
         }
     }
 
@@ -86,12 +124,17 @@ impl KeyBindingSlot {
         matches!(self, Self::KeyboardPrimary | Self::KeyboardSecondary)
     }
 
+    /// 任意のコントローラーに結び付く (`gamepad`) 共通の行。2・3番目を含む。
+    pub fn is_shared_controller(self) -> bool {
+        self.first_of_device() == Self::Controller
+    }
+
     pub fn accepts_button(self, midi: bool) -> bool {
         if midi { self == Self::Midi } else { self.is_controller() }
     }
 
     pub fn is_controller(self) -> bool {
-        matches!(self, Self::Controller | Self::Controller1P | Self::Controller2P)
+        matches!(self.first_of_device(), Self::Controller | Self::Controller1P | Self::Controller2P)
     }
 
     pub fn listen_hint(self) -> &'static str {
@@ -99,8 +142,8 @@ impl KeyBindingSlot {
             Self::KeyboardPrimary | Self::KeyboardSecondary => {
                 "PRESS KEY  Deleteキーで割り当てを解除"
             }
-            Self::Controller | Self::Controller1P | Self::Controller2P => "PRESS BTN",
             Self::Midi => "MIDI NOTE / PITCH BEND",
+            _ => "PRESS BTN",
         }
     }
 }
@@ -116,13 +159,33 @@ pub fn controller_slot_for_lane(key_mode: KeyMode, lane: LaneConfig) -> KeyBindi
     }
 }
 
+/// `Controller` / `Controller2` / `Controller3` の雛形を、同じ番号のレーン側スロットへ解決する。
+fn controller_slot_with_ordinal(base: KeyBindingSlot, ordinal: usize) -> KeyBindingSlot {
+    match (base, ordinal) {
+        (KeyBindingSlot::Controller, 1) => KeyBindingSlot::Controller2,
+        (KeyBindingSlot::Controller, 2) => KeyBindingSlot::Controller3,
+        (KeyBindingSlot::Controller1P, 1) => KeyBindingSlot::Controller1P2,
+        (KeyBindingSlot::Controller1P, 2) => KeyBindingSlot::Controller1P3,
+        (KeyBindingSlot::Controller2P, 1) => KeyBindingSlot::Controller2P2,
+        (KeyBindingSlot::Controller2P, 2) => KeyBindingSlot::Controller2P3,
+        (base, _) => base,
+    }
+}
+
 /// `KEY_BINDING_SLOTS` の `Controller` 雛形をレーン側の実スロットへ解決する。
 pub fn resolve_binding_slot(
     slot: KeyBindingSlot,
     key_mode: KeyMode,
     lane: LaneConfig,
 ) -> KeyBindingSlot {
-    if slot == KeyBindingSlot::Controller { controller_slot_for_lane(key_mode, lane) } else { slot }
+    if slot.first_of_device() == KeyBindingSlot::Controller {
+        controller_slot_with_ordinal(
+            controller_slot_for_lane(key_mode, lane),
+            slot.controller_ordinal(),
+        )
+    } else {
+        slot
+    }
 }
 
 /// スクラッチの上下方向（UI / 選曲入力用。`Lane::Scratch` は増やさない）。
@@ -499,10 +562,9 @@ fn target_controls(
                     .map(|control| ("keyboard".to_string(), control))
                     .collect()
             }
-            KeyBindingSlot::Controller
-            | KeyBindingSlot::Controller1P
-            | KeyBindingSlot::Controller2P
-            | KeyBindingSlot::Midi => action_controls_for_slot(&profile.input, action, slot)
+            _ => action_controls_for_slot(&profile.input, action, slot.first_of_device())
+                .into_iter()
+                .nth(slot.controller_ordinal())
                 .into_iter()
                 .map(|control| (slot.device().to_string(), control))
                 .collect(),
@@ -516,12 +578,18 @@ fn target_controls(
                     .map(|control| ("keyboard".to_string(), control))
                     .collect();
             }
-            bindings
+            if slot == KeyBindingSlot::Midi {
+                return bindings
+                    .into_iter()
+                    .filter(|entry| {
+                        entry.lane == Some(lane) && devices_conflict(&entry.device, slot.device())
+                    })
+                    .map(|entry| (entry.device, entry.control))
+                    .collect();
+            }
+            lane_button_control(&bindings, lane, slot.device(), None, slot.controller_ordinal())
                 .into_iter()
-                .filter(|entry| {
-                    entry.lane == Some(lane) && devices_conflict(&entry.device, slot.device())
-                })
-                .map(|entry| (entry.device, entry.control))
+                .map(|button| (button.device, button.control))
                 .collect()
         }
         KeyBindingTarget::Scratch { lane, direction, slot } => {
@@ -534,16 +602,23 @@ fn target_controls(
                         .map(|control| ("keyboard".to_string(), control))
                         .collect()
                 }
-                KeyBindingSlot::Controller
-                | KeyBindingSlot::Controller1P
-                | KeyBindingSlot::Controller2P
-                | KeyBindingSlot::Midi => {
+                KeyBindingSlot::Midi => {
                     read_scratch_gamepad_slots_for_device(&bindings, lane, slot.device())
                         .get(direction)
                         .into_iter()
                         .map(|control| (slot.device().to_string(), control))
                         .collect()
                 }
+                controller => lane_button_control(
+                    &bindings,
+                    lane,
+                    controller.device(),
+                    Some(scratch_direction_config(direction)),
+                    controller.controller_ordinal(),
+                )
+                .into_iter()
+                .map(|button| (button.device, button.control))
+                .collect(),
             }
         }
     }
@@ -713,8 +788,9 @@ pub fn format_play_binding(
                 let lane = write::lane_for_target(target);
                 let with_markers = resolve_play_bindings_with_markers(&profile.input, key_mode)
                     .unwrap_or_else(|_| default_play_bindings(key_mode));
-                if lane_controller_binding_in(&with_markers, lane, target.slot().device())
-                    == LaneControllerBinding::Inherit
+                if target.slot().controller_ordinal() == 0
+                    && lane_controller_binding_in(&with_markers, lane, target.slot().device())
+                        == LaneControllerBinding::Inherit
                     && let Some(label) = format_select_fallback(&profile.input, key_mode, target)
                 {
                     return label;
@@ -722,11 +798,11 @@ pub fn format_play_binding(
             }
             let label = format_target_control(&bindings, target);
             // A button that belongs to one controller shows which.
-            if target.slot() == KeyBindingSlot::Controller
-                && let Some(stable_id) = bindings
-                    .iter()
-                    .filter(|entry| entry.lane == Some(write::lane_for_target(target)))
-                    .find_map(|entry| crate::input::gamepad::named_gamepad_stable_id(&entry.device))
+            if target.slot().is_shared_controller()
+                && let Some(stable_id) = shown_button(&bindings, target).and_then(|button| {
+                    crate::input::gamepad::named_gamepad_stable_id(&button.device)
+                        .map(str::to_string)
+                })
             {
                 return format!("{label} @ {stable_id}");
             }
@@ -826,13 +902,12 @@ fn format_target_control(bindings: &[BindingConfigEntry], target: KeyBindingTarg
                     .get(slot)
                     .unwrap_or_else(|| "(none)".to_string())
             }
-            KeyBindingSlot::Controller
-            | KeyBindingSlot::Controller1P
-            | KeyBindingSlot::Controller2P
-            | KeyBindingSlot::Midi => {
+            KeyBindingSlot::Midi => {
                 let controls = gamepad_controls_for_lane_device(bindings, lane, slot.device());
                 if controls.is_empty() { "(none)".to_string() } else { controls.join(" / ") }
             }
+            _ => shown_button(bindings, target)
+                .map_or_else(|| "(none)".to_string(), |button| button.control),
         },
         KeyBindingTarget::Scratch { lane, direction, slot } => match slot {
             KeyBindingSlot::KeyboardPrimary | KeyBindingSlot::KeyboardSecondary => {
@@ -840,16 +915,32 @@ fn format_target_control(bindings: &[BindingConfigEntry], target: KeyBindingTarg
                     .get(direction, slot)
                     .unwrap_or_else(|| "(none)".to_string())
             }
-            KeyBindingSlot::Controller
-            | KeyBindingSlot::Controller1P
-            | KeyBindingSlot::Controller2P
-            | KeyBindingSlot::Midi => {
+            KeyBindingSlot::Midi => {
                 read_scratch_gamepad_slots_for_device(bindings, lane, slot.device())
                     .get(direction)
                     .unwrap_or_else(|| "(none)".to_string())
             }
+            _ => shown_button(bindings, target)
+                .map_or_else(|| "(none)".to_string(), |button| button.control),
         },
         KeyBindingTarget::Action { .. } => "(none)".to_string(),
+    }
+}
+
+/// The controller button a key or scratch row shows: the nth one of its lane (and direction).
+fn shown_button(bindings: &[BindingConfigEntry], target: KeyBindingTarget) -> Option<LaneButton> {
+    match target {
+        KeyBindingTarget::Key { lane, slot } => {
+            lane_button_control(bindings, lane, slot.device(), None, slot.controller_ordinal())
+        }
+        KeyBindingTarget::Scratch { lane, direction, slot } => lane_button_control(
+            bindings,
+            lane,
+            slot.device(),
+            Some(scratch_direction_config(direction)),
+            slot.controller_ordinal(),
+        ),
+        KeyBindingTarget::Action { .. } => None,
     }
 }
 
@@ -863,12 +954,15 @@ fn format_action_binding(input: &ProfileInputConfig, target: KeyBindingTarget) -
                 .get(slot)
                 .unwrap_or_else(|| "(none)".to_string())
         }
-        KeyBindingSlot::Controller
-        | KeyBindingSlot::Controller1P
-        | KeyBindingSlot::Controller2P
-        | KeyBindingSlot::Midi => match action_controller_binding(input, action, slot) {
+        _ if slot.controller_ordinal() > 0 => {
+            action_controls_for_slot(input, action, slot.first_of_device())
+                .into_iter()
+                .nth(slot.controller_ordinal())
+                .unwrap_or_else(|| "(none)".to_string())
+        }
+        _ => match action_controller_binding(input, action, slot) {
             ActionControllerBinding::Explicit(controls) if !controls.is_empty() => {
-                controls.join(" / ")
+                controls.into_iter().next().unwrap_or_default()
             }
             ActionControllerBinding::Explicit(_) | ActionControllerBinding::Unassigned => {
                 "(none)".to_string()

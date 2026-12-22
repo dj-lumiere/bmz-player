@@ -133,7 +133,7 @@ fn multiple_key_bindings_share_scoring_keysounds_and_replay_for_every_rule() {
 }
 
 #[test]
-fn releasing_one_binding_ends_an_ln_even_if_another_key_stays_down() {
+fn releasing_one_binding_keeps_an_ln_while_another_key_stays_down() {
     let mut chart = key1_chart(&[1_000_000, 2_000_000]);
     let notes = &mut chart.lane_notes[Lane::Key1.index()];
     notes[0].kind = NoteKind::LongStart;
@@ -170,7 +170,13 @@ fn releasing_one_binding_ends_an_ln_even_if_another_key_stays_down() {
     assert_eq!(session.score.past_notes, 0);
 
     key_event(&backend, "X", InputKind::Release, 1_500_000);
-    let early = advance(&mut session, &mut audio, 1_500_000);
+    let held = advance(&mut session, &mut audio, 1_500_000);
+    assert!(held.judgements.is_empty());
+    assert_eq!(session.score.past_notes, 0);
+    assert_eq!(session.replay_recorder.events.len(), 1);
+
+    key_event(&backend, "Z", InputKind::Release, 1_600_000);
+    let early = advance(&mut session, &mut audio, 1_600_000);
     assert!(early.judgements.iter().any(|event| event.judge == Judge::Bad));
     assert_eq!(session.score.past_notes, 1);
     assert_eq!(session.lane_keyon_started_at[Lane::Key1.index()], None);

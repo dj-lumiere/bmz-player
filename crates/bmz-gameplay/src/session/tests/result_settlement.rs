@@ -1798,3 +1798,71 @@ fn installed_chart_settles_before_trailing_invisible_notes() {
         result.clear_type
     );
 }
+
+/// Two keyboard keys bound to KEY1, merged by the OR rule.
+fn bind_z_and_x(session: &mut GameSession) {
+    let binding = LaneBinding {
+        entries: ["Z", "X"]
+            .into_iter()
+            .map(|name| BindingEntry {
+                device: None,
+                control: PhysicalControl::KeyboardKey(name.to_string()),
+                lane: Lane::Key1,
+                scratch_direction: None,
+            })
+            .collect(),
+    };
+    session.input_system.translator =
+        Box::new(DefaultInputTranslator { binding }.with_key_lane_merging());
+}
+
+fn key_event(keys: &SharedBackend, name: &str, kind: InputKind) {
+    keys.0.lock().unwrap().push(DeviceInputEvent {
+        device: DeviceId(1),
+        control: PhysicalControl::KeyboardKey(name.to_string()),
+        kind,
+        timestamp: DeviceTimestamp::Unknown,
+        bounce_policy: Default::default(),
+    });
+}
+
+#[test]
+fn a_down_b_down_a_up_keeps_a_long_note_held_until_b_is_up() {
+    let (mut live, keys) = hcn_regrab_session(RuleMode::Beatoraja, false);
+    bind_z_and_x(&mut live);
+    let mut audio = TestAudio::default();
+    let held = |session: &GameSession| session.lane_key_hold[Lane::Key1.index()].is_held();
+    key_event(&keys, "Z", InputKind::Press);
+    advance_at(&mut live, &mut audio, 1_000_000);
+    key_event(&keys, "X", InputKind::Press);
+    advance_at(&mut live, &mut audio, 1_100_000);
+    key_event(&keys, "Z", InputKind::Release);
+    advance_at(&mut live, &mut audio, 1_200_000);
+    advance_at(&mut live, &mut audio, 1_300_000);
+    assert!(held(&live), "the long note keeps going while X is held");
+    key_event(&keys, "X", InputKind::Release);
+    advance_at(&mut live, &mut audio, 1_400_000);
+    advance_at(&mut live, &mut audio, 1_500_000);
+    assert!(!held(&live), "the key releases with the last input");
+}
+
+#[test]
+fn a_down_b_down_a_up_on_a_normal_note_is_one_press_and_both_up_is_one_release() {
+    let (mut live, keys) = dx_human_session(tap_chart(TimeUs(1_000_000)), 0);
+    bind_z_and_x(&mut live);
+    let mut audio = TestAudio::default();
+    key_event(&keys, "Z", InputKind::Press);
+    advance_at(&mut live, &mut audio, 1_000_000);
+    key_event(&keys, "X", InputKind::Press);
+    advance_at(&mut live, &mut audio, 1_050_000);
+    key_event(&keys, "Z", InputKind::Release);
+    advance_at(&mut live, &mut audio, 1_100_000);
+    let kinds = |session: &GameSession| {
+        session.replay_recorder.events.iter().map(|event| event.kind).collect::<Vec<_>>()
+    };
+    assert_eq!(kinds(&live), [InputKind::Press]);
+    assert_eq!(live.score.past_notes, 1);
+    key_event(&keys, "X", InputKind::Release);
+    advance_at(&mut live, &mut audio, 1_150_000);
+    assert_eq!(kinds(&live), [InputKind::Press, InputKind::Release]);
+}

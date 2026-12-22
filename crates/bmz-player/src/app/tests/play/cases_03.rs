@@ -941,3 +941,29 @@ fn e3_and_e4_step_the_speed_and_e2_e3_never_does() {
     assert_eq!(melodia_speed_key_step(true, false, true, false, Action::RetryNow), None);
     assert_eq!(melodia_speed_key_step(true, false, true, false, Action::Defer), None);
 }
+
+#[test]
+fn hiding_and_showing_the_cover_keeps_the_time_across_the_visible_lane() {
+    let mut session = melodia_speed_session(300);
+    session.lanecover_enabled = true;
+    session.lane_cover_visible = true;
+    let now = session.audio_clock.now();
+    reset_floating_hispeed_if_enabled(&mut session, false);
+    let covered = session.hispeed;
+    let time_across = |session: &bmz_gameplay::session::GameSession| {
+        note_display_duration_ms_for_hispeed(
+            session,
+            session.hispeed,
+            active_lane_cover_for_hispeed(session),
+            now,
+        )
+    };
+    let covered_ms = time_across(&session);
+    // Hiding the cover shows a longer lane, so the notes move faster over the same time.
+    assert!(toggle_lane_cover_visibility(&mut session, false));
+    assert!(session.hispeed > covered, "{} <= {covered}", session.hispeed);
+    assert!((time_across(&session) - covered_ms).abs() < 2.0);
+    // Showing it again goes back to the first speed.
+    assert!(toggle_lane_cover_visibility(&mut session, false));
+    assert!((session.hispeed - covered).abs() < 1e-3);
+}

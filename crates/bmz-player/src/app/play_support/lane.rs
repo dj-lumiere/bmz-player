@@ -86,7 +86,8 @@ pub(in crate::app) fn apply_pending_play_lane_action_to_state(
             }
             let was_visible = lane.lane_cover_visible;
             lane.lane_cover_visible = !lane.lane_cover_visible;
-            if !was_visible && lane.lane_cover_visible {
+            // Melodia keeps the time across the visible lane, so hiding the cover speeds up too.
+            if lane.melodia || (!was_visible && lane.lane_cover_visible) {
                 lane.refresh_cover_hispeed(now_bpm, false);
             }
         }
@@ -461,7 +462,9 @@ pub(in crate::app) fn toggle_lane_cover_visibility(
     }
     let was_visible = session.lane_cover_visible;
     session.lane_cover_visible = !session.lane_cover_visible;
-    if !was_visible && session.lane_cover_visible {
+    // Melodia keeps the time across the visible lane, so hiding the cover speeds up too.
+    let melodia = session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
+    if melodia || (!was_visible && session.lane_cover_visible) {
         reset_floating_hispeed_if_enabled(session, speed_locked);
     }
     true

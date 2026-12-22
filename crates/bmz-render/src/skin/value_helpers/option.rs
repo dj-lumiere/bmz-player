@@ -36,6 +36,10 @@ pub fn select_double_option_index(double_option: &str) -> usize {
         "FLIP" => 1,
         "BATTLE" => 2,
         "BATTLE AS" => 3,
+        "FULL RANDOM" => 4,
+        "FULL S-RANDOM" => 5,
+        "FULL RANDOM+" => 6,
+        "FULL S-RANDOM+" => 7,
         _ => 0,
     }
 }

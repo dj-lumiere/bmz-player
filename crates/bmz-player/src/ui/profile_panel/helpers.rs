@@ -154,6 +154,10 @@ pub(in crate::ui) fn double_option_label(value: DoubleOptionConfig) -> &'static 
         DoubleOptionConfig::Flip => "FLIP",
         DoubleOptionConfig::Battle => "BATTLE",
         DoubleOptionConfig::BattleAutoScratch => "BATTLE AS",
+        DoubleOptionConfig::FullRandom => "FULL RANDOM",
+        DoubleOptionConfig::FullSRandom => "FULL S-RANDOM",
+        DoubleOptionConfig::FullRandomPlus => "FULL RANDOM+",
+        DoubleOptionConfig::FullSRandomPlus => "FULL S-RANDOM+",
     }
 }
 

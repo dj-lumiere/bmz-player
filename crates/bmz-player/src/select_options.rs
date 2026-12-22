@@ -523,6 +523,14 @@ pub enum DoubleOption {
     Flip,
     Battle,
     BattleAutoScratch,
+    /// DP only. The key lanes of both sides are shuffled together, once per play.
+    FullRandom,
+    /// DP only. The key lanes of both sides are shuffled together, per note.
+    FullSRandom,
+    /// DP only. FULL RANDOM with the two scratch lanes shuffled too.
+    FullRandomPlus,
+    /// DP only. FULL S-RANDOM with the two scratch lanes shuffled too.
+    FullSRandomPlus,
 }
 
 impl DoubleOption {
@@ -531,7 +539,11 @@ impl DoubleOption {
             Self::Off => Self::Flip,
             Self::Flip => Self::Battle,
             Self::Battle => Self::BattleAutoScratch,
-            Self::BattleAutoScratch => Self::Off,
+            Self::BattleAutoScratch => Self::FullRandom,
+            Self::FullRandom => Self::FullSRandom,
+            Self::FullSRandom => Self::FullRandomPlus,
+            Self::FullRandomPlus => Self::FullSRandomPlus,
+            Self::FullSRandomPlus => Self::Off,
         }
     }
 
@@ -541,6 +553,10 @@ impl DoubleOption {
             Self::Flip => "FLIP",
             Self::Battle => "BATTLE",
             Self::BattleAutoScratch => "BATTLE AS",
+            Self::FullRandom => "FULL RANDOM",
+            Self::FullSRandom => "FULL S-RANDOM",
+            Self::FullRandomPlus => "FULL RANDOM+",
+            Self::FullSRandomPlus => "FULL S-RANDOM+",
         }
     }
 
@@ -553,6 +569,10 @@ impl DoubleOption {
             Self::Flip => "Flip",
             Self::Battle => "Battle",
             Self::BattleAutoScratch => "BattleAutoScratch",
+            Self::FullRandom => "FullRandom",
+            Self::FullSRandom => "FullSRandom",
+            Self::FullRandomPlus => "FullRandomPlus",
+            Self::FullSRandomPlus => "FullSRandomPlus",
         }
     }
 
@@ -561,6 +581,10 @@ impl DoubleOption {
             "Flip" => Self::Flip,
             "Battle" => Self::Battle,
             "BattleAutoScratch" | "BattleAssist" => Self::BattleAutoScratch,
+            "FullRandom" => Self::FullRandom,
+            "FullSRandom" => Self::FullSRandom,
+            "FullRandomPlus" => Self::FullRandomPlus,
+            "FullSRandomPlus" => Self::FullSRandomPlus,
             _ => Self::Off,
         }
     }
@@ -571,6 +595,10 @@ impl DoubleOption {
             Self::Flip => "flip",
             Self::Battle => "battle",
             Self::BattleAutoScratch => "battle_auto_scratch",
+            Self::FullRandom => "full_random",
+            Self::FullSRandom => "full_s_random",
+            Self::FullRandomPlus => "full_random_plus",
+            Self::FullSRandomPlus => "full_s_random_plus",
         }
     }
 
@@ -587,11 +615,41 @@ impl DoubleOption {
         matches!(self, Self::Battle | Self::BattleAutoScratch)
     }
 
+    /// One of the FULL options, which arrange both DP sides together.
+    pub const fn is_full(self) -> bool {
+        matches!(
+            self,
+            Self::FullRandom | Self::FullSRandom | Self::FullRandomPlus | Self::FullSRandomPlus
+        )
+    }
+
+    /// A FULL option that shuffles each note, not the lanes once.
+    pub const fn is_full_per_note(self) -> bool {
+        matches!(self, Self::FullSRandom | Self::FullSRandomPlus)
+    }
+
+    /// A FULL option that shuffles the scratch lanes too.
+    pub const fn full_includes_scratch(self) -> bool {
+        matches!(self, Self::FullRandomPlus | Self::FullSRandomPlus)
+    }
+
     pub fn normalize_for_key_mode(self, key_mode: KeyMode) -> Self {
         match self {
             Self::Off => Self::Off,
             Self::Flip if key_mode.is_double() => Self::Flip,
             Self::Flip => Self::Off,
+            Self::FullRandom
+            | Self::FullSRandom
+            | Self::FullRandomPlus
+            | Self::FullSRandomPlus
+                if matches!(key_mode, KeyMode::K10 | KeyMode::K14) =>
+            {
+                self
+            }
+            Self::FullRandom
+            | Self::FullSRandom
+            | Self::FullRandomPlus
+            | Self::FullSRandomPlus => Self::Off,
             Self::Battle | Self::BattleAutoScratch if key_mode.battle_mode().is_some() => self,
             Self::Battle | Self::BattleAutoScratch => Self::Off,
         }
@@ -612,7 +670,12 @@ impl DoubleOption {
 
     pub fn score_bucket(self) -> DoubleOptionScoreBucket {
         match self {
-            Self::Off | Self::Flip => DoubleOptionScoreBucket::Off,
+            Self::Off
+            | Self::Flip
+            | Self::FullRandom
+            | Self::FullSRandom
+            | Self::FullRandomPlus
+            | Self::FullSRandomPlus => DoubleOptionScoreBucket::Off,
             Self::Battle => DoubleOptionScoreBucket::Battle,
             Self::BattleAutoScratch => DoubleOptionScoreBucket::BattleAutoScratch,
         }

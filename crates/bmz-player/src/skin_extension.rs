@@ -62,6 +62,10 @@ pub(crate) const fn double_option_index(option: DoubleOption) -> usize {
         DoubleOption::Flip => 1,
         DoubleOption::Battle => 2,
         DoubleOption::BattleAutoScratch => 3,
+        DoubleOption::FullRandom => 4,
+        DoubleOption::FullSRandom => 5,
+        DoubleOption::FullRandomPlus => 6,
+        DoubleOption::FullSRandomPlus => 7,
     }
 }
 

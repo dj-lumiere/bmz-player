@@ -40,6 +40,10 @@ pub(in crate::app) fn double_option_from_profile(
         DoubleOptionConfig::Flip => DoubleOption::Flip,
         DoubleOptionConfig::Battle => DoubleOption::Battle,
         DoubleOptionConfig::BattleAutoScratch => DoubleOption::BattleAutoScratch,
+        DoubleOptionConfig::FullRandom => DoubleOption::FullRandom,
+        DoubleOptionConfig::FullSRandom => DoubleOption::FullSRandom,
+        DoubleOptionConfig::FullRandomPlus => DoubleOption::FullRandomPlus,
+        DoubleOptionConfig::FullSRandomPlus => DoubleOption::FullSRandomPlus,
     }
 }
 
@@ -49,6 +53,10 @@ pub(in crate::app) fn double_config_from_option(double_option: DoubleOption) -> 
         DoubleOption::Flip => DoubleOptionConfig::Flip,
         DoubleOption::Battle => DoubleOptionConfig::Battle,
         DoubleOption::BattleAutoScratch => DoubleOptionConfig::BattleAutoScratch,
+        DoubleOption::FullRandom => DoubleOptionConfig::FullRandom,
+        DoubleOption::FullSRandom => DoubleOptionConfig::FullSRandom,
+        DoubleOption::FullRandomPlus => DoubleOptionConfig::FullRandomPlus,
+        DoubleOption::FullSRandomPlus => DoubleOptionConfig::FullSRandomPlus,
     }
 }
 
@@ -68,12 +76,22 @@ pub(in crate::app) fn play_skin_key_mode_for_options(
         DoubleOption::Battle | DoubleOption::BattleAutoScratch => {
             DoubleOption::battle_key_mode(chart_key_mode)
         }
-        DoubleOption::Off | DoubleOption::Flip
+        DoubleOption::Off
+        | DoubleOption::Flip
+        | DoubleOption::FullRandom
+        | DoubleOption::FullSRandom
+        | DoubleOption::FullRandomPlus
+        | DoubleOption::FullSRandomPlus
             if key_mode_conversion.applies_to(chart_key_mode) =>
         {
             key_mode_conversion.effective_key_mode(chart_key_mode)
         }
-        DoubleOption::Off | DoubleOption::Flip => chart_key_mode,
+        DoubleOption::Off
+        | DoubleOption::Flip
+        | DoubleOption::FullRandom
+        | DoubleOption::FullSRandom
+        | DoubleOption::FullRandomPlus
+        | DoubleOption::FullSRandomPlus => chart_key_mode,
     }
 }
 

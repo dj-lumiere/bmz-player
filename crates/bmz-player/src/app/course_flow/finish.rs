@@ -218,7 +218,16 @@ impl WinitApp {
         let course_arrange = course
             .entry_results
             .first()
-            .map(|entry| entry.finished.arrange.to_persistent_str().to_string())
+            .map(|entry| {
+                // A FULL option stands for the arrangement, so the course says so and earns no
+                // trophy as a NORMAL play would.
+                let double = entry.finished.applied_arrange.double_option;
+                if double.is_full() {
+                    double.to_persistent_str().to_string()
+                } else {
+                    entry.finished.arrange.to_persistent_str().to_string()
+                }
+            })
             .unwrap_or_else(|| "Normal".to_string());
 
         let bokutachi_dan = crate::ir::bokutachi::dan::capture(&course);

@@ -874,6 +874,8 @@ fn finish_session_snapshot_result(
     }
     if !ir_privacy.disabled
         && finish_mode.enqueue_score_ir()
+        // Other players cannot reproduce a FULL layout from the IR data.
+        && !applied_arrange.double_option.is_full()
         && snapshot.assist.score_update_enabled()
         && !conversion_persistence_disabled
     {

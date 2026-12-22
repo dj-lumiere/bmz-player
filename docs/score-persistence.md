@@ -306,6 +306,12 @@ clear-only経路を使います。
 | S-RANDOM-EX | Light Assist、clear-only、IRなし | Light Assist、clear-only、IRなし | 一致 |
 | F-RANDOM / MF-RANDOM | 通常保存・IR候補 | 同名の直接比較対象なし | BMZ / provider固有方針 |
 | BATTLE / BATTLE AS | 専用bucketに通常保存です。BMZ公式IR候補、rianIRは除外 | Light Assist、clear-only、IRなし | **設計差** |
+| FULL RANDOM / FULL S-RANDOM (+) | 通常bucketに通常保存、IRなし | 該当なし | BMZのMelodia独自 |
+
+FULL系は10K・14Kだけで選べるDP専用の配置です。1P/2Pの配置の代わりになり、両側のレーンをまとめて混ぜます。
+FULL RANDOMは鍵盤をプレイごとに一度、FULL S-RANDOMはノートごとに混ぜます (ロングノート中のレーンには置きません)。
++が付くものはスクラッチレーンも混ぜます。シードはReplayと履歴に保存し、同じ配置を再現できます。
+ほかのプレイヤーが配置を再現できないため、IRには送りません。段位 (class制約のあるコース) では選べず、コースのトロフィー対象にもなりません。
 
 SPIRALなど5種はprovider判定より前に共通の実効アシストで除外されるため、
 BMZ公式IR、rianIR、BMS-IRのいずれにもenqueueされません。scratchのないmodeでscratch系配置が

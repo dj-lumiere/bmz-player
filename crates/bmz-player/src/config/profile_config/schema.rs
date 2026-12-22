@@ -694,6 +694,10 @@ pub enum DoubleOptionConfig {
     Battle,
     #[serde(alias = "BattleAssist")]
     BattleAutoScratch,
+    FullRandom,
+    FullSRandom,
+    FullRandomPlus,
+    FullSRandomPlus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

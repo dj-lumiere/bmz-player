@@ -127,7 +127,16 @@ impl SkinBestScoreOptions {
         ];
         let labels: &[&str] = match ref_id {
             SKIN_REF_BMZ_BEST_SCORE_ARRANGE_1P | SKIN_REF_BMZ_BEST_SCORE_ARRANGE_2P => &ARRANGE,
-            SKIN_REF_BMZ_BEST_SCORE_DOUBLE_OPTION => &["OFF", "FLIP", "BATTLE", "BATTLE AS"],
+            SKIN_REF_BMZ_BEST_SCORE_DOUBLE_OPTION => &[
+                "OFF",
+                "FLIP",
+                "BATTLE",
+                "BATTLE AS",
+                "FULL RANDOM",
+                "FULL S-RANDOM",
+                "FULL RANDOM+",
+                "FULL S-RANDOM+",
+            ],
             _ => return "",
         };
         self.index(ref_id).and_then(|index| labels.get(index).copied()).unwrap_or_default()

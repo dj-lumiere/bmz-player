@@ -99,6 +99,11 @@ fn lane_source(applied: &AppliedArrange, lane: Lane, key_mode: KeyMode) -> Resul
         return ResultLaneSource::PerNote;
     }
     let scratch = lane.is_scratch_or_wheel();
+    if applied.double_option.is_full_per_note()
+        && (applied.double_option.full_includes_scratch() || !scratch)
+    {
+        return ResultLaneSource::PerNote;
+    }
     if (applied.pattern.is_none() || applied.pattern_is_partial)
         && match arrange {
             ArrangeOption::SRandom | ArrangeOption::Spiral | ArrangeOption::HRandom => !scratch,

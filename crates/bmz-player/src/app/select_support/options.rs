@@ -136,11 +136,15 @@ pub(in crate::app) fn cycle_double_option_with_direction(
     current: DoubleOption,
     direction: i32,
 ) -> DoubleOption {
-    const VALUES: [DoubleOption; 4] = [
+    const VALUES: [DoubleOption; 8] = [
         DoubleOption::Off,
         DoubleOption::Flip,
         DoubleOption::Battle,
         DoubleOption::BattleAutoScratch,
+        DoubleOption::FullRandom,
+        DoubleOption::FullSRandom,
+        DoubleOption::FullRandomPlus,
+        DoubleOption::FullSRandomPlus,
     ];
     cycle_enum(VALUES, current, direction)
 }

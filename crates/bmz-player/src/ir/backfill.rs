@@ -636,6 +636,7 @@ fn load_score_history_page(
          JOIN score_history_ir_identity
            ON score_history_ir_identity.score_history_id = score_history.id
          WHERE score_history.normal_best_eligible = 1
+           AND score_history.applied_double_option NOT LIKE 'Full%'
            AND (?1 IS NULL
                 OR played_at > ?1
                 OR (played_at = ?1 AND score_history.id > ?2))

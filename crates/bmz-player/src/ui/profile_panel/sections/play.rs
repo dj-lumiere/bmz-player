@@ -151,6 +151,10 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                         (DoubleOptionConfig::Flip, "FLIP"),
                         (DoubleOptionConfig::Battle, "BATTLE"),
                         (DoubleOptionConfig::BattleAutoScratch, "BATTLE AS"),
+                        (DoubleOptionConfig::FullRandom, "FULL RANDOM"),
+                        (DoubleOptionConfig::FullSRandom, "FULL S-RANDOM"),
+                        (DoubleOptionConfig::FullRandomPlus, "FULL RANDOM+"),
+                        (DoubleOptionConfig::FullSRandomPlus, "FULL S-RANDOM+"),
                     ] {
                         ui.selectable_value(&mut profile.play.double_option, value, label);
                     }

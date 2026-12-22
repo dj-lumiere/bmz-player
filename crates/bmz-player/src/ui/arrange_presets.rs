@@ -92,6 +92,10 @@ fn preset_summary(preset: &ArrangePreset) -> String {
         DoubleOptionConfig::Flip => "FLIP",
         DoubleOptionConfig::Battle => "BATTLE",
         DoubleOptionConfig::BattleAutoScratch => "BATTLE AS",
+        DoubleOptionConfig::FullRandom => "FULL RANDOM",
+        DoubleOptionConfig::FullSRandom => "FULL S-RANDOM",
+        DoubleOptionConfig::FullRandomPlus => "FULL RANDOM+",
+        DoubleOptionConfig::FullSRandomPlus => "FULL S-RANDOM+",
     };
     format!("1P {} / 2P {} / DP {double}", arrange(preset.arrange), arrange(preset.arrange_2p))
 }

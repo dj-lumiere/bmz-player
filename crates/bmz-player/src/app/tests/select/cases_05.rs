@@ -88,7 +88,7 @@ fn select_skin_event_state_cycles_supported_mode_filters() {
     );
     assert_eq!(
         cycle_double_option_with_direction(DoubleOption::Off, -1),
-        DoubleOption::BattleAutoScratch
+        DoubleOption::FullSRandomPlus
     );
     assert_eq!(cycle_hs_fix_option_with_direction(HsFixOption::Off, 1), HsFixOption::StartBpm);
     assert_eq!(cycle_hs_fix_option_with_direction(HsFixOption::StartBpm, 1), HsFixOption::MaxBpm);

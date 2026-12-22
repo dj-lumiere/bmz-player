@@ -1580,7 +1580,9 @@ fn transform_chart_for_play(
         options.arrange_seed.unwrap_or(0),
         options.rule_mode == RuleMode::Melodia,
     );
-    let arrange = if seven_to_six || seven_to_eight {
+    let arrange = if applied_double_option.is_full() {
+        ArrangeOption::Normal
+    } else if seven_to_six || seven_to_eight {
         normalize_arrange_for_scratchless_conversion(options.arrange)
     } else {
         options.arrange
@@ -1639,7 +1641,7 @@ fn transform_chart_for_play(
     let duplicate_primary_for_battle = key_mode_conversion == KeyModeConversionConfig::Off
         && battle_presentation
         && options.battle_opponent.is_none();
-    let second_arrange = if matches!(
+    let second_arrange = if applied_double_option.is_full() || matches!(
         key_mode_conversion,
         KeyModeConversionConfig::SevenToNine
             | KeyModeConversionConfig::SevenToSix
@@ -1649,7 +1651,18 @@ fn transform_chart_for_play(
     } else {
         options.arrange_2p
     };
-    let mut applied_arrange = apply_arrange_pair(
+    let mut applied_arrange = if applied_double_option.is_full() {
+        apply_full_arrange(
+            &mut chart,
+            applied_double_option,
+            arrange_seed,
+            options.arrange_pattern.as_deref(),
+            options.legacy_arrange_seed,
+            options.s_random_scheme,
+            options.h_random_threshold_ms,
+        )
+    } else {
+        apply_arrange_pair(
         &mut chart,
         arrange,
         second_arrange,
@@ -1660,7 +1673,8 @@ fn transform_chart_for_play(
         options.s_random_scheme_2p,
         options.h_random_threshold_ms,
         options.arrange_pattern.as_deref(),
-    );
+        )
+    };
     applied_arrange.source_key_mode = Some(source_key_mode);
     if let Some(taken) = kept_invisible {
         restore_invisible_notes(&mut chart, taken);
@@ -4025,3 +4039,7 @@ mod legacy_reread_tests {
         assert_eq!((result.record_bp(), result.record_cb()), (1, 0));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/full_arrange.rs"]
+mod full_arrange_tests;

@@ -1061,7 +1061,12 @@ fn decide_total_notes_multiplier(source_key_mode: KeyMode, options: &PlayStartOp
     }
     match options.double_option.normalize_for_key_mode(source_key_mode) {
         DoubleOption::Battle | DoubleOption::BattleAutoScratch => 2,
-        DoubleOption::Off | DoubleOption::Flip => 1,
+        DoubleOption::Off
+        | DoubleOption::Flip
+        | DoubleOption::FullRandom
+        | DoubleOption::FullSRandom
+        | DoubleOption::FullRandomPlus
+        | DoubleOption::FullSRandomPlus => 1,
     }
 }
 

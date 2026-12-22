@@ -447,6 +447,58 @@ pub fn apply_arrange_pair(
     }
 }
 
+/// Applies a FULL option to a 10K or 14K chart. It takes the place of the per-side arrangements:
+/// the lanes of both sides are one group. `pattern` is the recorded lane layout of a FULL RANDOM
+/// play, used instead of drawing from the seed. Per-note options follow the S-RANDOM rules, so no
+/// note goes onto a lane whose long note is held.
+pub fn apply_full_arrange(
+    chart: &mut PlayableChart,
+    option: DoubleOption,
+    seed: Option<i64>,
+    pattern: Option<&[u8]>,
+    legacy_seed: bool,
+    s_random_scheme: SRandomScheme,
+    h_random_threshold_ms: Option<u32>,
+) -> AppliedArrange {
+    let key_mode = chart.metadata.key_mode;
+    let used_seed = seed.unwrap_or_else(generate_arrange_seed);
+    let group: Vec<usize> = key_mode
+        .active_lanes()
+        .iter()
+        .filter(|lane| option.full_includes_scratch() || !lane.is_scratch_or_wheel())
+        .map(|lane| lane.index())
+        .collect();
+    let mut applied =
+        normal_applied_arrange(used_seed, legacy_seed, s_random_scheme, h_random_threshold_ms);
+    // One seed arranges both sides. It is stored for both so the packed seed stays complete.
+    applied.seed_2p = Some(used_seed);
+    applied.s_random_scheme_2p = Some(s_random_scheme);
+    applied.double_option = option;
+    if option.is_full_per_note() {
+        apply_note_arrange_for_groups(
+            chart,
+            ArrangeOption::SRandom,
+            used_seed,
+            &[group],
+            legacy_seed,
+            s_random_scheme,
+            h_random_threshold_ms,
+        );
+    } else {
+        let perm = pattern
+            .and_then(|pattern| checked_lane_pattern(key_mode, pattern))
+            .unwrap_or_else(|| {
+                let mut perm: Vec<usize> = (0..LANE_COUNT).collect();
+                let mut rng = ArrangeRng::new(used_seed, legacy_seed);
+                shuffle_lane_group(&mut rng, &group, &mut perm, legacy_seed);
+                perm
+            });
+        apply_lane_permutation(chart, &perm);
+        applied.pattern = Some(stored_pattern(key_mode, &perm));
+    }
+    applied
+}
+
 pub(super) fn apply_double_option(chart: &mut PlayableChart, double_option: DoubleOption) {
     match double_option {
         DoubleOption::Off => return,
@@ -459,6 +511,11 @@ pub(super) fn apply_double_option(chart: &mut PlayableChart, double_option: Doub
             apply_battle_double_option(chart);
             return;
         }
+        // Applied by `apply_full_arrange` in place of the side arrangements.
+        DoubleOption::FullRandom
+        | DoubleOption::FullSRandom
+        | DoubleOption::FullRandomPlus
+        | DoubleOption::FullSRandomPlus => return,
     }
 
     let perm = Lane::ALL.map(|lane| chart.metadata.key_mode.flipped_lane(lane).index());

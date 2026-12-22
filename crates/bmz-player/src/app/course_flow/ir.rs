@@ -159,7 +159,10 @@ impl WinitApp {
             arrange,
             random_seed,
         } = request;
-        if !rule_mode.sends_to_ir() {
+        // Other players cannot reproduce a FULL layout from the IR data.
+        if !rule_mode.sends_to_ir()
+            || crate::select_options::DoubleOption::from_persistent_str(arrange).is_full()
+        {
             return Vec::new();
         }
         // Independent of every single-score policy and of other providers'

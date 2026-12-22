@@ -154,6 +154,10 @@ pub(super) fn format_double_option(value: DoubleOptionConfig) -> String {
         DoubleOptionConfig::Flip => "FLIP".to_string(),
         DoubleOptionConfig::Battle => "BATTLE".to_string(),
         DoubleOptionConfig::BattleAutoScratch => "BATTLE AS".to_string(),
+        DoubleOptionConfig::FullRandom => "FULL RANDOM".to_string(),
+        DoubleOptionConfig::FullSRandom => "FULL S-RANDOM".to_string(),
+        DoubleOptionConfig::FullRandomPlus => "FULL RANDOM+".to_string(),
+        DoubleOptionConfig::FullSRandomPlus => "FULL S-RANDOM+".to_string(),
     }
 }
 

@@ -771,6 +771,11 @@ pub fn apply_course_constraints(options: &mut PlayStartOptions, constraints: &Co
         CourseLnConstraint::Hcn => Some(LongNoteMode::Hcn),
     };
 
+    // A class course keeps the two sides apart, so no FULL option there.
+    if constraints.class != CourseClassConstraint::None && options.double_option.is_full() {
+        options.double_option = DoubleOption::Off;
+        options.arrange_pattern = None;
+    }
     let allowed: &[ArrangeOption] = match constraints.class {
         CourseClassConstraint::None => return,
         CourseClassConstraint::Grade => &[ArrangeOption::Normal],

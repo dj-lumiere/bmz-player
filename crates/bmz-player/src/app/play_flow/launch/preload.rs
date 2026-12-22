@@ -2268,6 +2268,7 @@ mod first_play_score_key_tests {
             chart: Some(old_chart),
             table_mode: None,
             chart_analysis: None,
+            melodia_ticks: 0,
             has_document: false,
             fallback_title: String::new(),
             fallback_artist: String::new(),

@@ -231,6 +231,8 @@ fn the_melodia_chart_maximum_is_stored_and_reaches_the_best_score() {
     let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
     assert_eq!((best.melodia_max_score, best.melodia_ticks), (Some(2_500), Some(4)));
     assert_eq!(db.melodia_chart_max(&[7; 32]).unwrap(), Some((2_500, 4)));
+    let ticks = db.melodia_ticks_for_charts(&[[7; 32], [8; 32]]).unwrap();
+    assert_eq!((ticks.get(&[7; 32]).copied(), ticks.get(&[8; 32]).copied()), (Some(4), None));
     assert!(db.melodia_charts_without_max().unwrap().is_empty());
     // Another rule's score of the same chart does not read it.
     let mut other = record(10, ClearType::Normal);
@@ -243,6 +245,42 @@ fn the_melodia_chart_maximum_is_stored_and_reaches_the_best_score() {
         bmz_gameplay::rule::RuleMode::Beatoraja,
     );
     assert_eq!(db.best_scores_for_charts(&[other_key]).unwrap()[0].melodia_max_score, None);
+}
+
+#[test]
+fn dropping_rescored_rows_rebuilds_the_best_from_the_real_plays() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let mut real = record(1_000, ClearType::Normal);
+    real.rule_mode = "Melodia".into();
+    db.insert_score(&real).unwrap();
+    let mut rescored = record(3_000, ClearType::Hard);
+    rescored.rule_mode = "Melodia".into();
+    rescored.source_kind = ScoreSourceKind::Rescored;
+    rescored.played_at += 10;
+    let rescored_id = db.insert_score(&rescored).unwrap();
+    let key = ScoreKey::with_options(
+        [7; 32],
+        LnScorePolicy::ForceLn,
+        DoubleOptionScoreBucket::Off,
+        bmz_gameplay::rule::RuleMode::Melodia,
+    );
+    let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
+    assert_eq!(best.ex_score, 3_000);
+    assert_eq!(db.stale_rescored_row_ids(2).unwrap(), vec![rescored_id]);
+    db.drop_rescored_rows(&[rescored_id]).unwrap();
+    // The real play is back as the best, and it was never touched.
+    let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
+    assert_eq!((best.ex_score, best.clear_type.as_str()), (1_000, "Normal"));
+    // A row that is not rescored is not dropped.
+    let real_id: i64 = db
+        .conn()
+        .query_row("SELECT id FROM score_history WHERE source_kind = 'Local'", [], |row| row.get(0))
+        .unwrap();
+    db.drop_rescored_rows(&[real_id]).unwrap();
+    assert_eq!(db.best_scores_for_charts(&[key]).unwrap()[0].ex_score, 1_000);
 }
 
 #[test]

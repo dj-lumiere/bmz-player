@@ -915,7 +915,7 @@ fn melodia_score_stops_counting_once_the_assisted_gauge_is_empty() {
 }
 
 #[test]
-fn melodia_long_note_parts_score_100_and_a_missed_one_costs_half_a_bad() {
+fn melodia_ticks_score_300_and_a_missed_one_costs_half_a_bad() {
     use crate::gauge::{GaugeProperty, gauge_total_for_chart_and_rule_mode};
     use crate::judge::model::{HoldGaugeEvent, MelodiaHold};
     use bmz_core::clear::GaugeType;
@@ -933,7 +933,7 @@ fn melodia_long_note_parts_score_100_and_a_missed_one_costs_half_a_bad() {
     let hold = |melodia| HoldGaugeEvent {
         lane: Lane::Key1,
         time: TimeUs(1_000_000),
-        increase: matches!(melodia, MelodiaHold::Tick { held: true } | MelodiaHold::End { held: true }),
+        increase: matches!(melodia, MelodiaHold::Tick { held: true }),
         melodia: Some(melodia),
     };
     let mut apply = |session: &mut GameSession, melodia| {
@@ -942,17 +942,12 @@ fn melodia_long_note_parts_score_100_and_a_missed_one_costs_half_a_bad() {
             JudgeOutcome { hold_ticks: vec![hold(melodia)], ..Default::default() },
         );
     };
-    // A held tick gives 100 and no HAZARD recovery. A missed tick is half a BAD (10): 5.
+    // A held tick gives 300 and no HAZARD recovery. A missed tick is half a BAD (10): 5.
     apply(&mut session, MelodiaHold::Tick { held: true });
-    assert_eq!(session.score.melodia_score(), 100);
+    assert_eq!((session.score.melodia_score(), session.score.past_notes), (300, 1));
     assert_eq!(session.gauge.current().value, 100.0);
     apply(&mut session, MelodiaHold::Tick { held: false });
     assert!((session.gauge.current().value - 95.0).abs() < 1e-4);
-    assert_eq!((session.score.combo, session.score.cb(), session.score.past_notes), (0, 1, 0));
-    // The end is a note of its own: 100 when held, a MISS (BP) when not.
-    apply(&mut session, MelodiaHold::End { held: true });
-    assert_eq!((session.score.melodia_score(), session.score.past_notes), (200, 1));
-    apply(&mut session, MelodiaHold::End { held: false });
-    assert_eq!((session.score.melodia_score(), session.score.past_notes, session.score.cb()), (200, 2, 2));
-    assert!((session.gauge.current().value - 90.0).abs() < 1e-4);
+    assert_eq!((session.score.combo, session.score.cb(), session.score.past_notes), (0, 1, 2));
+    assert_eq!(session.score.melodia_score(), 300);
 }

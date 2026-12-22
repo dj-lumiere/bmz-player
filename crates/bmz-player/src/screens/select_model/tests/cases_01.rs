@@ -1148,6 +1148,7 @@ fn missing_favorite_chart_item_for_test() -> SelectItem {
         lr2_added_at: None,
         chart: None,
         chart_analysis: None,
+        melodia_ticks: 0,
         has_document: false,
         fallback_title: "Favorite".into(),
         fallback_artist: String::new(),

@@ -243,6 +243,25 @@ impl ScoreDatabase {
             .optional()?)
     }
 
+    /// The recorded long note ticks of the given charts.
+    pub fn melodia_ticks_for_charts(
+        &self,
+        charts: &[[u8; 32]],
+    ) -> Result<std::collections::HashMap<[u8; 32], u32>> {
+        let mut out = std::collections::HashMap::new();
+        let mut stmt =
+            self.conn.prepare_cached("SELECT ticks FROM melodia_chart_max WHERE chart_sha256 = ?1")?;
+        for sha in charts {
+            if let Some(ticks) = stmt
+                .query_row([hash_to_hex(sha)], |row| row.get::<_, u32>(0))
+                .optional()?
+            {
+                out.insert(*sha, ticks);
+            }
+        }
+        Ok(out)
+    }
+
     /// The Melodia scored charts that have no recorded maximum.
     pub fn melodia_charts_without_max(&self) -> Result<Vec<[u8; 32]>> {
         let mut stmt = self.conn.prepare(

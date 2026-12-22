@@ -29,6 +29,7 @@ fn profile_collection_flags_per_list_load() -> Result<()> {
             chart: Some(chart.clone()),
             table_mode: None,
             chart_analysis: None,
+            melodia_ticks: 0,
             has_document: false,
             fallback_title: String::new(),
             fallback_artist: String::new(),

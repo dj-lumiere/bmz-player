@@ -820,7 +820,7 @@ fn collect_replay_paths<P: rusqlite::Params>(
     Ok(())
 }
 
-fn replay_path_is_referenced(conn: &Connection, replay_path: &str) -> Result<bool> {
+pub(super) fn replay_path_is_referenced(conn: &Connection, replay_path: &str) -> Result<bool> {
     let referenced: i64 = conn.query_row(
         "SELECT
             EXISTS(SELECT 1 FROM score_history WHERE replay_path = ?1)

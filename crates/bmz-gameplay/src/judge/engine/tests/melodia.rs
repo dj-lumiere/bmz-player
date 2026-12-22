@@ -123,15 +123,6 @@ fn ticks(outcome: &JudgeOutcome) -> Vec<(i64, bool)> {
         .collect()
 }
 
-fn ends(outcome: &JudgeOutcome) -> Vec<(i64, bool)> {
-    melodia_holds(outcome)
-        .into_iter()
-        .filter_map(|(time, hold)| match hold {
-            MelodiaHold::End { held } => Some((time, held)),
-            _ => None,
-        })
-        .collect()
-}
 
 fn scratch_press(time: i64, direction: bmz_core::input::ScratchDirection) -> InputEvent {
     InputEvent {
@@ -156,7 +147,6 @@ fn a_held_long_note_is_a_head_eight_cool_ticks_and_a_cool_end() {
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
     let expected: Vec<_> = (1..=8).map(|k| (1_000_000 + k * 125_000, true)).collect();
     assert_eq!(ticks(&outcome), expected);
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
     // The head is the only judge event, and the end note is judged.
     assert_eq!(outcome.events.iter().filter(|e| e.affects_score).count(), 1);
     assert!(engine.core.judged_notes.contains_key(&NoteId(2)));
@@ -182,7 +172,6 @@ fn release_and_regrab_miss_the_ticks_in_between_and_the_end_stays_cool() {
     assert!(!by_time(1_500_000));
     assert!(by_time(1_625_000));
     assert!(by_time(2_000_000));
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
 }
 
 #[test]
@@ -192,14 +181,12 @@ fn an_end_not_held_is_a_miss_and_the_last_100ms_count_as_held() {
     let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
     append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_899_999))));
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
-    assert_eq!(ends(&outcome), vec![(2_000_000, false)]);
     assert!(engine.is_exhausted(&chart));
 
     let mut engine = melodia();
     let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
     append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_900_000))));
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
     // The last tick is in the grace span too.
     assert!(ticks(&outcome).iter().all(|&(_, held)| held));
 }
@@ -212,7 +199,6 @@ fn a_release_at_the_end_time_or_just_after_it_is_held_like_autoplay() {
         let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
         append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(release))));
         append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_100_001)));
-        assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
         assert_eq!(ticks(&outcome).len(), 8);
         assert!(ticks(&outcome).iter().all(|&(_, held)| held));
     }
@@ -230,7 +216,6 @@ fn a_missed_head_does_not_miss_the_ticks_or_the_end_they_follow_the_key() {
     let mut outcome = missed;
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
     assert!(ticks(&outcome).iter().all(|&(_, held)| !held));
-    assert_eq!(ends(&outcome), vec![(2_000_000, false)]);
     // Grabbing the missed note later (no EMPTY) makes the later ticks and the end COOL.
     let mut engine = melodia();
     let mut outcome = engine.process_misses(&chart, TimeUs(1_180_001));
@@ -241,7 +226,6 @@ fn a_missed_head_does_not_miss_the_ticks_or_the_end_they_follow_the_key() {
     let by_time = |time: i64| ticks(&outcome).into_iter().find(|t| t.0 == time).unwrap().1;
     assert!(!by_time(1_375_000));
     assert!(by_time(1_500_000));
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
 }
 
 #[test]
@@ -255,7 +239,6 @@ fn a_turntable_end_is_always_cool_and_a_direction_change_is_no_release() {
     append_outcome(&mut outcome, engine.process_input(&chart, scratch_release(1_500_000, Down)));
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
     assert!(ticks(&outcome).iter().all(|&(_, held)| held), "{:?}", ticks(&outcome));
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
 
     // Even a turntable that stopped spinning early gets a COOL end, but its ticks are MISSes.
     let mut engine = melodia();
@@ -265,7 +248,6 @@ fn a_turntable_end_is_always_cool_and_a_direction_change_is_no_release() {
     let by_time = |time: i64| ticks(&outcome).into_iter().find(|t| t.0 == time).unwrap().1;
     assert!(by_time(1_250_000));
     assert!(!by_time(1_500_000));
-    assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
 }
 
 #[test]
@@ -336,10 +318,10 @@ fn melodia_judges_9k_like_7k_a_bad_consumes_the_note() {
 }
 
 #[test]
-fn the_most_a_chart_scores_counts_heads_at_300_and_ends_and_ticks_at_100() {
+fn a_chart_counts_notes_heads_and_ticks_as_300_each_and_leaves_the_end_out() {
     let chart = hcn_chart();
     assert_eq!(crate::judge::engine::melodia_long_parts(&chart), (1, 8));
-    // Head and end are the two scored notes: 300 + 100 + 8 ticks at 100.
-    assert_eq!(crate::score::melodia_max_score(&chart, 2), 300 + 100 * (1 + 8));
-    assert_eq!(crate::score::melodia_judgement_count(&chart, 2), 2 + 8);
+    // The head and the end make two scored notes, the end is dropped and 8 ticks are added.
+    assert_eq!(crate::score::melodia_note_count(&chart), 1 + 8);
+    assert_eq!(crate::score::melodia_max_score(&chart, 9), 300 * 9);
 }

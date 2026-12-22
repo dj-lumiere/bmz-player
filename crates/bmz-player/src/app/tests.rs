@@ -234,6 +234,7 @@ fn chart_row_with_mode(index: usize, mode: &str) -> SelectItem {
 
 pub(super) fn select_chart_row(index: usize) -> SelectChartRow {
     SelectChartRow {
+        melodia_ticks: 0,
         table_mode: None,
         last_played_at: None,
         lr2_added_at: None,

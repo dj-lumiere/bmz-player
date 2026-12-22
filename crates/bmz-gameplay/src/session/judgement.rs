@@ -424,7 +424,7 @@ fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) 
     }
 }
 
-/// A Melodia long note tick or end. Held is a COOL worth 100 that recovers like a COOL, not held
+/// A Melodia long note tick. Held is a COOL worth 100 that recovers like a COOL, not held
 /// is a MISS worth 0 that costs half a BAD of gauge, as a mine does.
 fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::HoldGaugeEvent) {
     use crate::judge::model::MelodiaHold;
@@ -434,12 +434,9 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     if session.score.frozen {
         return;
     }
-    let (held, is_end) = match hold {
-        MelodiaHold::Tick { held } => (held, false),
-        MelodiaHold::End { held } => (held, true),
-    };
+    let MelodiaHold::Tick { held } = hold;
     let previous = session.gauge.current().value;
-    session.score.apply_part(held, is_end);
+    session.score.apply_part(held);
     let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
     if held {
         session.gauge.apply_judge_at(Judge::PGreat, 1.0, at);

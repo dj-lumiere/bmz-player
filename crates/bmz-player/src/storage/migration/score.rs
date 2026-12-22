@@ -1469,4 +1469,17 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
              );",
         ],
     },
+    // A long note end is no judgement any more, so every recorded Melodia maximum is stale. The
+    // backfill records them again.
+    Migration { version: 52, statements: &["DELETE FROM melodia_chart_max;"] },
+    // The Melodia rule version a rescored row was judged under. Older rows are dropped and
+    // judged again by the next rescore.
+    Migration {
+        version: 53,
+        statements: &[
+            "ALTER TABLE score_history ADD COLUMN melodia_rule_version INTEGER NOT NULL DEFAULT 0;",
+        ],
+    },
+    // A long note tick is worth 300 and counts as a note, so every recorded maximum is stale.
+    Migration { version: 54, statements: &["DELETE FROM melodia_chart_max;"] },
 ];

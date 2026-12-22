@@ -432,6 +432,9 @@ fn build_rule_session(
         )
     } else if battle_presentation {
         bmz_gameplay::score::scored_note_count_excluding_lanes(&chart, &display_only_lane_mask)
+    } else if rule_mode == RuleMode::Melodia {
+        // A long note end is no note under Melodia.
+        bmz_gameplay::score::melodia_note_count(&chart)
     } else {
         scored_note_count(&chart)
     };

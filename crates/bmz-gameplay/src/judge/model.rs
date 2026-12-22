@@ -272,14 +272,12 @@ pub struct HoldGaugeEvent {
     pub melodia: Option<MelodiaHold>,
 }
 
-/// What a Melodia long note part does to the score and the gauge.
+/// What a Melodia long note part does to the score and the gauge. A long note has no end
+/// judgement, only ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MelodiaHold {
     /// A tick: a COOL worth 100 when held, a MISS worth 0 when not.
     Tick { held: bool },
-    /// The end: a COOL worth 100 when held at the end time, else a MISS. A turntable end is
-    /// always held.
-    End { held: bool },
 }
 
 #[derive(Debug, Clone, Copy)]

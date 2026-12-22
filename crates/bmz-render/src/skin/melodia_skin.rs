@@ -239,40 +239,36 @@ mod tests {
     }
 
     #[test]
-    fn the_exact_maximum_drives_the_grade_the_rates_and_the_total_notes() {
-        // A chart of 1000 notes whose long notes make the maximum 2500, not 3000.
+    fn one_note_count_drives_the_grade_the_rates_and_the_total_notes() {
+        // 9 notes, heads and ticks in all, each worth 300.
         let play = SkinDrawState {
             score_per_note: 300,
-            total_notes: 10,
-            melodia_ticks: 4,
-            melodia_max_score: 2_500,
-            melodia_judged_max: 2_500,
-            past_notes: 14,
-            ex_score: 2_250,
+            total_notes: 9,
+            past_notes: 9,
+            melodia_max_score: 2_700,
+            melodia_judged_max: 2_700,
+            ex_score: 2_430,
             ..Default::default()
         };
-        // 2250 / 2500 is 90%, which is AAA. Over 3000 it would be 75%.
         assert_eq!(melodia_grade(&play), MelodiaGrade::Aaa);
-        assert_eq!(melodia_number(40326, &play), Some(0));
-        assert_eq!(play.max_score_play(), 2_500);
-        assert_eq!(play.basis_play(), (25, 100));
-        assert_eq!(crate::skin::skin_state_number(106, &play), Some(14));
-        assert_eq!(crate::skin::skin_state_number(72, &play), Some(2_500));
-        let facts = ScoreGradeFacts::new_scaled(2_250, 25, 100).unwrap();
-        assert_eq!(facts.current_label(), "AAA");
-        // The select screen row has its own maximum.
+        assert_eq!(play.max_score_play(), 2_700);
+        // The total notes refs show that count.
+        assert_eq!(crate::skin::skin_state_number(106, &play), Some(9));
+        assert_eq!(crate::skin::skin_state_number(74, &play), Some(9));
+        assert_eq!(crate::skin::skin_state_number(72, &play), Some(2_700));
+        // The select screen row reads its own count the same way.
         let select = SkinDrawState {
             score_per_note: 300,
             select_screen: true,
-            select_total_notes: 10,
-            select_melodia_ticks: 4,
-            select_melodia_max_score: 2_500,
-            select_ex_score: Some(2_249),
+            select_total_notes: 9,
+            select_melodia_max_score: 2_700,
+            select_ex_score: Some(2_429),
             ..Default::default()
         };
-        assert_eq!(select.max_score_select(), 2_500);
+        assert_eq!(crate::skin::skin_state_number(106, &select), Some(9));
+        assert_eq!(select.max_score_select(), 2_700);
         assert_eq!(current_rank_index(&select), Some(1));
-        let select = SkinDrawState { select_ex_score: Some(2_250), ..select };
+        let select = SkinDrawState { select_ex_score: Some(2_430), ..select };
         assert_eq!(current_rank_index(&select), Some(0));
     }
 

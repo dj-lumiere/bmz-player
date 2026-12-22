@@ -114,7 +114,14 @@ impl RescoreSummary {
 /// how many charts were recorded.
 pub fn backfill_melodia_chart_max(ctx: &mut RescoreContext<'_>) -> Result<u32> {
     let mut done = 0;
-    for sha in ctx.score_db.melodia_charts_without_max()? {
+    // The charts that were played, then the charts with long notes, whose ticks the note count needs.
+    let mut todo = ctx.score_db.melodia_charts_without_max()?;
+    for sha in ctx.library.long_note_chart_hashes()? {
+        if !todo.contains(&sha) && ctx.score_db.melodia_chart_max(&sha)?.is_none() {
+            todo.push(sha);
+        }
+    }
+    for sha in todo {
         let Some(chart) = ctx.library.preferred_chart_metadata(sha)?.into_iter().next() else {
             continue;
         };
@@ -129,7 +136,7 @@ pub fn backfill_melodia_chart_max(ctx: &mut RescoreContext<'_>) -> Result<u32> {
         else {
             continue;
         };
-        let notes = bmz_gameplay::score::scored_note_count(&prepared.chart);
+        let notes = bmz_gameplay::score::melodia_note_count(&prepared.chart);
         let max = bmz_gameplay::score::melodia_max_score(&prepared.chart, notes);
         let ticks = bmz_gameplay::judge::engine::melodia_long_parts(&prepared.chart).1;
         ctx.score_db.record_melodia_chart_max(&sha, max, ticks)?;
@@ -167,6 +174,17 @@ pub fn spawn_melodia_max_backfill(
             }
         }
     });
+}
+
+/// The Melodia rule version a rescored row is judged under. Bump it when the rule changes, and
+/// the next rescore drops the rows of the older version and judges their replays again.
+pub const MELODIA_RULE_VERSION: i32 = 3;
+
+/// Removes the replay files that nothing references any more.
+fn remove_unreferenced_files(ctx: &RescoreContext<'_>, relative: &[String]) {
+    for path in relative {
+        let _ = std::fs::remove_file(ctx.paths.root_dir.join(path));
+    }
 }
 
 /// The key modes Melodia plays.
@@ -215,6 +233,12 @@ pub fn rescore_all(
     if let Err(error) = backfill_melodia_chart_max(ctx) {
         tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
     }
+    // Rows an earlier rescore wrote under older rules are dropped first. The bests are built
+    // again from the plays that remain, and a rescore cancelled later leaves a consistent
+    // database: every row that is there is whole, only fewer replays are judged yet.
+    let stale = ctx.score_db.stale_rescored_row_ids(MELODIA_RULE_VERSION)?;
+    let freed = ctx.score_db.drop_rescored_rows(&stale)?;
+    remove_unreferenced_files(ctx, &freed);
     let slots =
         ctx.score_db.replay_slots_to_rescore(RuleMode::Melodia, LnScorePolicy::ForceHcn)?;
     // One replay file can sit in several slots.
@@ -360,9 +384,10 @@ fn rescore_replay(
         {
             return Ok(RescoreOutcome::Unchanged);
         }
-        // The same replay judged again with another result replaces its row, unless a best
-        // still points to it.
-        ctx.score_db.delete_history_row_if_unused(id);
+        // The same replay judged again with another result replaces its own row, and the best
+        // is built again from the rows that remain, not kept at the old higher value.
+        let freed = ctx.score_db.drop_rescored_rows(&[id])?;
+        remove_unreferenced_files(ctx, &freed);
     }
     let playtime_seconds = (play.session.chart.end_time.0.max(0) / 1_000_000) as u32;
     let request = StorePlayResultRequest {
@@ -403,7 +428,7 @@ fn rescore_replay(
         update_score: true,
         mode: StorePlayResultMode::Normal,
     };
-    store_play_result_as(
+    let stored = store_play_result_as(
         ctx.score_db,
         ctx.paths,
         &profile.replay,
@@ -411,6 +436,9 @@ fn rescore_replay(
         request,
         ScoreSourceKind::Rescored,
     )?;
+    if stored.score_history_id > 0 {
+        ctx.score_db.set_melodia_rule_version(stored.score_history_id, MELODIA_RULE_VERSION)?;
+    }
     Ok(RescoreOutcome::Rescored)
 }
 

@@ -21,6 +21,8 @@ pub fn apply_prepared_chart_to_render_snapshot(
             chart,
             &crate::screens::play_session::second_player_lane_mask(chart.metadata.key_mode),
         )
+    } else if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        bmz_gameplay::score::melodia_note_count(chart)
     } else {
         scored_note_count(chart)
     };
@@ -351,9 +353,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
             session.scored_total_notes,
             session.rule_mode,
         ) as f32,
-        // Under Melodia the ticks judged so far count as judgements too.
-        past_notes: session.score.past_notes
-            + if session.score.melodia { session.score.tick_cool + session.score.tick_bad } else { 0 },
+        past_notes: session.score.past_notes,
         judge_counts: display_judge_counts(session),
         fast_slow_counts: display_fast_slow_counts(session),
         gauge: session.gauge.current().value,

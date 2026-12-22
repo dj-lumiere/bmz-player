@@ -7,8 +7,8 @@ use crate::gauge::GaugeState;
 use crate::judge::model::JudgementEvent;
 use crate::rule::RuleMode;
 
-/// What a held long note tick or end gives in the Melodia rule.
-pub const PART_SCORE: u32 = 100;
+/// What a held long note tick gives in the Melodia rule, the same as a COOL.
+pub const PART_SCORE: u32 = 300;
 
 /// Returns the number of judgement events that contribute to score for an
 /// already-resolved chart.
@@ -134,7 +134,7 @@ pub struct ScoreState {
     /// Melodia HCN ticks. They count only for the combo and the lamps.
     pub tick_cool: u32,
     pub tick_bad: u32,
-    /// Melodia: held ticks and held long note ends. They are COOLs worth 100 instead of 300.
+    /// Melodia: held long note ticks. They are COOLs worth 100 instead of 300.
     pub part_cool: u32,
     /// Melodia: the most the judged notes and parts could have given, 300 a note and 100 a part.
     pub melodia_judged_max: u32,
@@ -256,30 +256,27 @@ impl ScoreState {
         crate::grade::MelodiaGrade::from_score(self.melodia_score(), self.melodia_judged_max)
     }
 
-    /// A long note tick or end. Held is a COOL worth 100, not held a MISS worth 0. Both count as
-    /// judgements, break or add to the combo, and an end is a note of its own. Ticks are not notes.
-    pub fn apply_part(&mut self, held: bool, is_end: bool) {
+    /// A long note tick. Held is a COOL worth 100, not held a MISS worth 0. Both count as
+    /// judgements and add to or break the combo. A tick is not a note.
+    pub fn apply_part(&mut self, held: bool) {
         if self.frozen {
             return;
         }
         self.melodia_judged_max += PART_SCORE;
+        // A tick is a note of the one Melodia note count.
+        self.past_notes += 1;
         if held {
             self.judges.fast_pgreat += 1;
             self.part_cool += 1;
             self.combo += 1;
             self.max_combo = self.max_combo.max(self.combo);
+            self.tick_cool += 1;
         } else {
             self.judges.slow_poor += 1;
             self.combo = 0;
-        }
-        if is_end {
-            self.past_notes += 1;
-            self.ghost.push(ghost_judge_code(if held { Judge::PGreat } else { Judge::Poor }));
-        } else if held {
-            self.tick_cool += 1;
-        } else {
             self.tick_bad += 1;
         }
+        self.ghost.push(ghost_judge_code(if held { Judge::PGreat } else { Judge::Poor }));
     }
 
     /// The score the play shows: the EX score, or the 300 / 150 / 41 score in Melodia.
@@ -365,18 +362,17 @@ fn ghost_judge_code(judge: Judge) -> u8 {
     }
 }
 
-/// The most a Melodia play can score: 300 for every normal note and long note head, 100 for every
-/// long note end and tick. `scored_total_notes` counts the notes, heads and ends.
-pub fn melodia_max_score(chart: &PlayableChart, scored_total_notes: u32) -> u32 {
+/// The note count of a Melodia chart, the one number everything shows: normal notes, long note
+/// heads and long note ticks. A long note end is not counted.
+pub fn melodia_note_count(chart: &PlayableChart) -> u32 {
     let (ends, ticks) = crate::judge::engine::melodia_long_parts(chart);
-    crate::grade::COOL_SCORE
-        .saturating_mul(scored_total_notes.saturating_sub(ends))
-        .saturating_add(PART_SCORE.saturating_mul(ends.saturating_add(ticks)))
+    scored_note_count(chart).saturating_sub(ends).saturating_add(ticks)
 }
 
-/// The total judgement count of a Melodia chart as skins see it: the scored notes and the ticks.
-pub fn melodia_judgement_count(chart: &PlayableChart, scored_total_notes: u32) -> u32 {
-    scored_total_notes.saturating_add(crate::judge::engine::melodia_long_parts(chart).1)
+/// The most a Melodia play can score: 300 for every note, long note head and tick.
+/// `total_notes` is the Melodia note count (see `melodia_note_count`).
+pub fn melodia_max_score(_chart: &PlayableChart, total_notes: u32) -> u32 {
+    crate::grade::COOL_SCORE.saturating_mul(total_notes)
 }
 
 pub fn compute_clear_type(failed_state: bool, score: &ScoreState, gauge: &GaugeState) -> ClearType {
@@ -596,19 +592,16 @@ mod tests {
         assert_eq!(score.ex_score(), 491);
         assert_eq!(score.max_score(4), 1200);
         assert!((score.ex_score_rate(4) - 491.0 / 1200.0).abs() < 1e-6);
-        score.apply_part(true, false);
-        score.apply_part(true, false);
+        score.apply_part(true);
+        score.apply_part(true);
         assert_eq!((score.combo, score.tick_cool), (2, 2));
-        // A held tick is worth 100, a missed one 0 and a MISS, and neither is a note.
-        assert_eq!(score.melodia_score(), 491 + 200);
-        score.apply_part(false, false);
+        // A held tick is a note worth 300, a missed one is a MISS worth 0.
+        assert_eq!((score.melodia_score(), score.past_notes), (491 + 600, 6));
+        score.apply_part(false);
         assert_eq!((score.combo, score.tick_bad), (0, 1));
-        assert_eq!((score.melodia_score(), score.past_notes), (691, 4));
+        assert_eq!((score.melodia_score(), score.past_notes), (1_091, 7));
         assert_eq!(score.cb(), 2);
-        // An end is a note: COOL gives 100, and judged max grows by 100 either way.
-        score.apply_part(true, true);
-        assert_eq!((score.melodia_score(), score.past_notes), (791, 5));
-        assert_eq!(score.melodia_judged_max, 4 * 300 + 4 * 100);
+        assert_eq!(score.melodia_judged_max, 7 * 300);
     }
 
     #[test]
@@ -623,10 +616,10 @@ mod tests {
         let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
         score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
         score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(2))));
-        score.apply_part(true, false);
+        score.apply_part(true);
         let lamp = |score: &ScoreState| compute_clear_type_for_rule(RuleMode::Melodia, 2, false, score, &gauge);
         assert_eq!(lamp(&score), ClearType::Max);
-        score.apply_part(false, false);
+        score.apply_part(false);
         assert_eq!(lamp(&score), ClearType::Normal);
     }
 

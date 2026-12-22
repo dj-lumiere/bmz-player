@@ -21,6 +21,23 @@ fn song_roots_json(roots: &[String]) -> serde_json::Result<String> {
 }
 
 impl LibraryDatabase {
+    /// The charts that have long notes. Only these have Melodia ticks.
+    pub fn long_note_chart_hashes(&self) -> Result<Vec<[u8; 32]>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT sha256 FROM charts
+             WHERE undefined_ln_pairs + defined_ln_pairs + defined_cn_pairs
+                 + defined_hcn_pairs + defined_hln_pairs > 0",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            if let Ok(hash) = hex_to_hash::<32>(&row?) {
+                out.push(hash);
+            }
+        }
+        Ok(out)
+    }
+
     /// Returns every chart row with the given file SHA-256.
     ///
     /// BMS collections often contain the same file in multiple folders; callers

@@ -608,12 +608,12 @@ impl SkinDrawState {
 
     /// The selected row's notes as skins see them: notes and, under Melodia, ticks.
     pub(in crate::skin) fn select_notes_shown(&self) -> u32 {
-        self.select_total_notes.saturating_add(self.select_melodia_ticks)
+        self.select_total_notes
     }
 
     /// The total notes skins see: notes, and under Melodia the long note ticks too.
     pub(in crate::skin) fn total_notes_shown(&self) -> u32 {
-        self.total_notes.saturating_add(self.melodia_ticks)
+        self.total_notes
     }
 
     pub(in crate::skin) fn displayed_rule_mode_index(&self) -> usize {

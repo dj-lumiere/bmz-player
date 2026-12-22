@@ -197,6 +197,8 @@ pub struct SelectChartRow {
     pub chart: Option<ChartListItem>,
     pub table_mode: Option<String>,
     pub chart_analysis: Option<ChartAnalysisSummary>,
+    /// Melodia: the long note ticks of the chart, which count as notes. 0 when none or unknown.
+    pub melodia_ticks: u32,
     /// beatoraja `SongData.hasDocument()` compatible same-folder `.txt` presence.
     pub has_document: bool,
     pub fallback_title: String,

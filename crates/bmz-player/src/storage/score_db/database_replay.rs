@@ -184,6 +184,97 @@ impl ScoreDatabase {
             .map_err(Into::into)
     }
 
+    /// Rescored Melodia rows judged under an older rule version than `version`.
+    pub fn stale_rescored_row_ids(&self, version: i32) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id FROM score_history
+             WHERE source_kind = 'Rescored' AND rule_mode = 'Melodia' AND melodia_rule_version < ?1",
+        )?;
+        let rows = stmt.query_map([version], |row| row.get::<_, i64>(0))?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// Stamps a rescored row with the rule version it was judged under.
+    pub fn set_melodia_rule_version(&self, id: i64, version: i32) -> Result<()> {
+        self.conn.execute(
+            "UPDATE score_history SET melodia_rule_version = ?2 WHERE id = ?1",
+            params![id, version],
+        )?;
+        Ok(())
+    }
+
+    /// Drops rescored history rows, in one transaction. The best of each affected key is built
+    /// again from the history that remains (real plays, imports and the other rescored rows),
+    /// and the replay slots that pointed at a dropped row's replay are cleared. Returns the replay
+    /// files that nothing references any more. A row that is not rescored is never touched.
+    pub fn drop_rescored_rows(&mut self, ids: &[i64]) -> Result<Vec<String>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let tx = self.conn.transaction()?;
+        let mut keys: Vec<ScoreKey> = Vec::new();
+        let mut paths: Vec<String> = Vec::new();
+        let mut doomed: Vec<i64> = Vec::new();
+        for chunk in ids.chunks(500) {
+            let placeholders = std::iter::repeat_n("?", chunk.len()).collect::<Vec<_>>().join(", ");
+            let sql = format!(
+                "SELECT id, chart_sha256, ln_policy, double_option, rule_mode, replay_path
+                 FROM score_history WHERE source_kind = 'Rescored' AND id IN ({placeholders})"
+            );
+            let mut stmt = tx.prepare(&sql)?;
+            let mut rows = stmt.query(params_from_iter(chunk.iter()))?;
+            while let Some(row) = rows.next()? {
+                doomed.push(row.get(0)?);
+                let sha: String = row.get(1)?;
+                let ln = ln_policy_from_row(row, 2)?;
+                let dbl = double_option_from_row(row, 3)?;
+                let rule = rule_mode_from_row(row, 4)?;
+                let key = ScoreKey::with_options(hex_to_hash::<32>(&sha)?, ln, dbl, rule);
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+                paths.push(row.get(5)?);
+            }
+        }
+        for chunk in doomed.chunks(500) {
+            let placeholders = std::iter::repeat_n("?", chunk.len()).collect::<Vec<_>>().join(", ");
+            tx.execute(
+                &format!(
+                    "UPDATE score_best SET best_score_history_id = NULL
+                     WHERE best_score_history_id IN ({placeholders})"
+                ),
+                params_from_iter(chunk.iter()),
+            )?;
+        }
+        delete_score_history_ids(&tx, &doomed)?;
+        rebuild_best_for_keys(&tx, &keys)?;
+        let mut free = Vec::new();
+        for path in paths {
+            if path.is_empty() {
+                continue;
+            }
+            // A slot keeps a replay only while its score exists, so the slot goes too.
+            let still_scored: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM score_history WHERE replay_path = ?1)
+                    OR EXISTS(SELECT 1 FROM score_best WHERE replay_path = ?1)",
+                [&path],
+                |row| row.get(0),
+            )?;
+            if !still_scored {
+                tx.execute(
+                    "DELETE FROM replay_slots WHERE replay_path = ?1 AND rule_mode = 'Melodia'",
+                    [&path],
+                )?;
+                if !super::database_delete::replay_path_is_referenced(&tx, &path)?
+                    && !free.contains(&path) {
+                    free.push(path);
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(free)
+    }
+
     /// Removes one history row. A row a best still points to stays, and the call says so.
     pub fn delete_history_row_if_unused(&self, id: i64) -> bool {
         self.conn.execute("DELETE FROM score_history WHERE id = ?1", params![id]).is_ok_and(|n| n == 1)

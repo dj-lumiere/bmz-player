@@ -1,7 +1,7 @@
 //! Melodia long notes. There is one kind. The head is judged like a normal note by the standard
-//! engine. The ticks, on the 1/4 beat grid at least 100 ms apart, and the end are judged here
-//! from the key state: held is a COOL worth 100, not held is a MISS worth 0. They come out as
-//! `HoldGaugeEvent`s.
+//! engine. The ticks, on the 1/4 beat grid at least 100 ms apart, are judged here from the key
+//! state: held is a COOL worth 100, not held is a MISS worth 0. They come out as
+//! `HoldGaugeEvent`s. The end has no judgement at all.
 
 use bmz_chart::timing::{TICKS_PER_BEAT, TimingMap};
 use bmz_core::time::ChartTick;
@@ -40,7 +40,8 @@ pub fn melodia_tick_times(
     ticks
 }
 
-/// The long notes of a chart as (ends, ticks), for the note counts and the most a play can score.
+/// The long notes of a chart as (ends, ticks). The ends are not notes and the ticks are counted
+/// on their own.
 pub fn melodia_long_parts(chart: &PlayableChart) -> (u32, u32) {
     let timing = TimingMap::from_chart_timing_events(
         chart.metadata.initial_bpm.max(1.0),
@@ -197,7 +198,6 @@ impl JudgeEngine {
             if pair.done {
                 continue;
             }
-            let scratch = self.core.scratch_lane_mask[pair.lane.index()];
             while let Some(&time) = pair.ticks.get(pair.next_tick)
                 && time < now
             {
@@ -215,25 +215,16 @@ impl JudgeEngine {
                     MelodiaHold::Tick { held },
                 ));
             }
-            // A very short long note ends only after its head can no longer be hit.
+            // The end gives no judgement. It is marked done once its head can no longer be hit,
+            // so that the chart is exhausted and the lane is free.
             let last = pair.end_time.0.max(pair.start_time.0 + bad);
             if pair.head != Head::Waiting && now.0 > last && pair.next_tick >= pair.ticks.len() {
-                // A turntable end is always held. A missed head does not miss the end.
-                let held = scratch || held_now || pair.released_in_grace;
-                outcome.hold_ticks.push(hold_event(
-                    pair.lane,
-                    pair.end_time,
-                    held,
-                    MelodiaHold::End { held },
-                ));
                 pair.done = true;
-                ended.push((pair.lane, pair.end_note, held));
+                ended.push((pair.lane, pair.end_note));
             }
         }
-        for (lane, end_note, held) in ended {
-            self.core
-                .judged_notes
-                .insert(end_note, if held { Judge::PGreat } else { Judge::Poor });
+        for (lane, end_note) in ended {
+            self.core.judged_notes.insert(end_note, Judge::PGreat);
             let state = &mut self.core.lanes[lane.index()];
             if state.active_long.is_some_and(|active| active.end.end_note_id == end_note) {
                 state.active_long = None;

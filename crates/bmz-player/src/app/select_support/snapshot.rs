@@ -326,9 +326,17 @@ fn select_chart_snapshot(
     let chart = row.chart.as_ref();
     let score = row.best_score.as_ref();
     let analysis = row.chart_analysis.as_ref();
-    let scored_total_notes = chart
-        .map(|chart| chart.scored_total_notes_for_setting(context.profile.play.effective_ln_mode_policy()))
-        .unwrap_or(0);
+    let melodia = context.profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
+    let scored_total_notes = if melodia {
+        // One note count: notes, heads and ticks. The long note ends are not notes.
+        chart.map_or(0, |chart| chart.total_notes + row.melodia_ticks)
+    } else {
+        chart
+            .map(|chart| {
+                chart.scored_total_notes_for_setting(context.profile.play.effective_ln_mode_policy())
+            })
+            .unwrap_or(0)
+    };
     let distribution = chart.and_then(|chart| context.chart_distributions.get(&chart.chart_id));
     let key_mode = chart.and_then(|chart| KeyMode::from_str_opt(&chart.mode));
     let rival_score = context.select_ir.and_then(|(select_ir, double_option)| {
@@ -405,8 +413,9 @@ fn select_chart_snapshot(
             chart.map_or(0, |chart| chart.judge_percent(context.profile.play.rule_mode)),
         ),
         total_notes: scored_total_notes,
-        melodia_max_score: score.and_then(|score| score.melodia_max_score).unwrap_or(0),
-        melodia_ticks: score.and_then(|score| score.melodia_ticks).unwrap_or(0),
+        // Every note is worth 300, so the most is 300 times the note count.
+        melodia_max_score: if melodia { scored_total_notes * 300 } else { 0 },
+        melodia_ticks: row.melodia_ticks,
         initial_bpm: chart.map(|chart| chart.initial_bpm).unwrap_or(0.0),
         min_bpm: chart.map(|chart| chart.min_bpm).unwrap_or(0.0),
         max_bpm: chart.map(|chart| chart.max_bpm).unwrap_or(0.0),

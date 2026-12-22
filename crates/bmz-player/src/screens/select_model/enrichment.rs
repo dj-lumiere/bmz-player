@@ -54,6 +54,13 @@ fn chart_items_with_optional_table_enrichment(
     let last_played = score_db.last_played_times_for_charts(&keys)?;
     let chart_ids: Vec<i64> = all_charts.iter().map(|c| c.chart_id).collect();
     let mut analysis_map = library_db.chart_analysis_summaries_by_chart_ids(&chart_ids)?;
+    // Under Melodia the long note ticks count as notes.
+    let melodia_ticks = if rule_mode == RuleMode::Melodia {
+        let shas: Vec<[u8; 32]> = all_charts.iter().map(|c| c.sha256).collect();
+        score_db.melodia_ticks_for_charts(&shas)?
+    } else {
+        HashMap::new()
+    };
 
     let mut md5_level_map: HashMap<String, String> = HashMap::new();
     let mut md5_text_map: HashMap<String, DifficultyTableText> = HashMap::new();
@@ -120,6 +127,7 @@ fn chart_items_with_optional_table_enrichment(
         let has_document = chart.has_document;
         items.push(SelectItem::Chart(SelectChartRow {
             chart_analysis: analysis_map.remove(&chart.chart_id),
+            melodia_ticks: melodia_ticks.get(&chart.sha256).copied().unwrap_or(0),
             chart: Some(chart),
             table_mode: None,
             has_document,
@@ -258,13 +266,22 @@ pub(super) fn folder_summary_for_charts(
     ln_policy_setting: LnPolicySetting,
     rule_mode: RuleMode,
 ) -> Result<SelectFolderSummary> {
+    let melodia_ticks = if rule_mode == RuleMode::Melodia {
+        let shas: Vec<[u8; 32]> = charts.iter().map(|c| c.sha256).collect();
+        score_db.melodia_ticks_for_charts(&shas)?
+    } else {
+        HashMap::new()
+    };
     folder_summary_for_scores(
         score_db,
         charts.into_iter().map(|chart| {
-            (
-                score_key_for_chart(&chart, ln_policy_setting, rule_mode),
-                chart.scored_total_notes_for_setting(ln_policy_setting),
-            )
+            let notes = if rule_mode == RuleMode::Melodia {
+                // Notes, heads and ticks. The long note ends are not notes.
+                chart.total_notes + melodia_ticks.get(&chart.sha256).copied().unwrap_or(0)
+            } else {
+                chart.scored_total_notes_for_setting(ln_policy_setting)
+            };
+            (score_key_for_chart(&chart, ln_policy_setting, rule_mode), notes)
         }),
     )
 }

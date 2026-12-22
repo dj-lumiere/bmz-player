@@ -224,6 +224,84 @@ fn an_earlier_melodia_slot_in_another_ln_bucket_is_rescored_into_the_current_one
     assert_eq!(again.unchanged, 1, "{again:?}");
 }
 
+fn melodia_best(fixture: &Fixture) -> crate::storage::score_db::BestScoreSummary {
+    fixture.score_db.best_scores_for_charts(&[fixture.melodia_key()]).unwrap().remove(0)
+}
+
+#[test]
+fn a_rescore_under_new_rules_replaces_the_old_rescored_rows_and_rebuilds_the_best() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("rules", &[Some(0), Some(0), Some(0), Some(0)]);
+    fixture.add_slot(&slot);
+    assert_eq!(fixture.rescore().rescored, 1);
+    assert_eq!(melodia_best(&fixture).ex_score, 1200);
+    // The row was judged under an older rule that scored more, so the best is out of reach now.
+    fixture
+        .score_db
+        .conn()
+        .execute(
+            "UPDATE score_history SET melodia_rule_version = 1, ex_score = 2000 WHERE source_kind = 'Rescored'",
+            [],
+        )
+        .unwrap();
+    fixture
+        .score_db
+        .conn()
+        .execute("UPDATE score_best SET ex_score = 2000 WHERE rule_mode = 'Melodia'", [])
+        .unwrap();
+    let summary = fixture.rescore();
+    assert_eq!(summary.rescored, 1, "{summary:?}");
+    // The best is the new result, not the larger old one, and there is one rescored row.
+    assert_eq!(melodia_best(&fixture).ex_score, 1200);
+    assert_eq!(fixture.rescored_rows(), 1);
+    let version: i64 = fixture
+        .score_db
+        .conn()
+        .query_row("SELECT melodia_rule_version FROM score_history WHERE source_kind = 'Rescored'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, i64::from(MELODIA_RULE_VERSION));
+    // No play was counted by any of it.
+    assert_eq!(melodia_best(&fixture).play_count, 0);
+}
+
+#[test]
+fn a_rescore_cancelled_after_dropping_old_rows_leaves_a_consistent_database() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("cancel", &[Some(0), Some(0), Some(0), Some(0)]);
+    fixture.add_slot(&slot);
+    fixture.rescore();
+    fixture
+        .score_db
+        .conn()
+        .execute("UPDATE score_history SET melodia_rule_version = 1 WHERE source_kind = 'Rescored'", [])
+        .unwrap();
+    let mut ctx = RescoreContext {
+        library: &fixture.library,
+        score_db: &mut fixture.score_db,
+        paths: &fixture.paths,
+        profile: &fixture.profile,
+    };
+    let summary = rescore_all(&mut ctx, &AtomicBool::new(true), |_, _| {}).unwrap();
+    assert!(summary.cancelled);
+    // The stale row and its best are gone together, with nothing dangling.
+    assert_eq!(fixture.rescored_rows(), 0);
+    assert!(fixture.score_db.best_scores_for_charts(&[fixture.melodia_key()]).unwrap().is_empty());
+    let dangling: i64 = fixture
+        .score_db
+        .conn()
+        .query_row(
+            "SELECT COUNT(*) FROM score_best b WHERE b.best_score_history_id IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM score_history h WHERE h.id = b.best_score_history_id)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(dangling, 0);
+    // The next rescore fills it again.
+    assert_eq!(fixture.rescore().rescored, 1);
+    assert_eq!(melodia_best(&fixture).ex_score, 1200);
+}
+
 #[test]
 fn rescoring_twice_does_not_add_a_second_row() {
     let mut fixture = Fixture::new(CHART);

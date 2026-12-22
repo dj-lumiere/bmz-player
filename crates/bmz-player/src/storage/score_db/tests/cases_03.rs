@@ -69,6 +69,7 @@ fn score_migration_assigns_idempotency_keys_to_existing_histories() {
          DROP INDEX idx_score_history_device_best;
          ALTER TABLE score_history DROP COLUMN normal_best_eligible;
          ALTER TABLE score_history DROP COLUMN source_min_bp;
+         ALTER TABLE score_history DROP COLUMN melodia_rule_version;
          ALTER TABLE score_history DROP COLUMN freq_semitones;
          ALTER TABLE course_scores DROP COLUMN freq_semitones;
          PRAGMA user_version = 31;",

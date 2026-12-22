@@ -358,14 +358,38 @@ fn rebuild_chart_score_aggregates(conn: &Connection, affected: &str) -> Result<(
             played_at = score_value("played_at"),
             replay_path = score_value("replay_path"),
             device_type = score_value("device_type"),
-            play_count = aggregate("COUNT(*)"),
+            // A rescored row re-judges an old play, so it is no play or clear of its own.
+            play_count = aggregate("SUM(CASE WHEN h.source_kind = 'Rescored' THEN 0 ELSE 1 END)"),
             clear_count = aggregate(
-                "SUM(CASE WHEN h.clear_type NOT IN ('NoPlay', 'Failed') THEN 1 ELSE 0 END)"
+                "SUM(CASE WHEN h.source_kind = 'Rescored' THEN 0
+                    WHEN h.clear_type NOT IN ('NoPlay', 'Failed') THEN 1 ELSE 0 END)"
             ),
         ),
         [],
     )?;
     Ok(())
+}
+
+/// Rebuilds the best row of every given score key from the history that remains.
+pub(super) fn rebuild_best_for_keys(conn: &Connection, keys: &[ScoreKey]) -> Result<()> {
+    if keys.is_empty() {
+        return Ok(());
+    }
+    let affected = keys
+        .iter()
+        .map(|key| {
+            format!(
+                "(score_best.chart_sha256 = '{}' AND score_best.ln_policy = '{}'
+                  AND score_best.double_option = '{}' AND score_best.rule_mode = '{}')",
+                hash_to_hex(&key.chart_sha256),
+                key.ln_policy.as_str(),
+                key.double_option.as_str(),
+                key.rule_mode.as_str()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" OR ");
+    rebuild_chart_score_aggregates(conn, &format!("({affected})"))
 }
 
 pub(super) fn rebuild_score_aggregates(conn: &Connection) -> Result<()> {

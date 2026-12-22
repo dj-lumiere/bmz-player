@@ -167,6 +167,7 @@ fn song_scan_path_from_context_reads_folder_and_chart() {
             ln_counts: Default::default(),
         }),
         chart_analysis: None,
+        melodia_ticks: 0,
         has_document: false,
         fallback_title: String::new(),
         fallback_artist: String::new(),

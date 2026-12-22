@@ -423,6 +423,7 @@ macro_rules! skin_document_render_select_interaction_methods {
                 .then_some(row.has_long_notes);
             state.select_total_notes = row.total_notes;
             state.select_melodia_max_score = row.melodia_max_score;
+            state.melodia_splits = crate::skin::melodia_skin::select_split_view(row);
             state.select_melodia_ticks = row.melodia_ticks;
             state.select_chart_normal_notes = row.chart_normal_notes;
             state.select_chart_long_notes = row.chart_long_notes;

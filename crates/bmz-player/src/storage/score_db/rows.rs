@@ -71,6 +71,9 @@ pub(super) fn best_score_summary_from_row(
         replay_path: row.get(27)?,
         melodia_max_score: row.get::<_, Option<u32>>(32)?,
         melodia_ticks: row.get::<_, Option<u32>>(33)?,
+        melodia_sum_of_best: row
+            .get::<_, Option<Vec<u8>>>(34)?
+            .map(|data| bmz_gameplay::splits::sum_of_best(&bmz_gameplay::splits::decode(&data))),
     })
 }
 

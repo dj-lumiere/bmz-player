@@ -320,6 +320,21 @@ impl ScoreDatabase {
             } else {
                 "NULL, NULL"
             };
+            // Melodia SUM OF BEST: the per-measure bests of the current rule version.
+            let splits_column = if crate::storage::migration::table_exists(
+                &self.conn,
+                "melodia_measure_best",
+            )? {
+                format!(
+                    "(SELECT s.data FROM melodia_measure_best s
+                      WHERE s.chart_sha256 = b.chart_sha256 AND s.ln_policy = b.ln_policy
+                        AND s.double_option = b.double_option AND b.rule_mode = 'Melodia'
+                        AND s.rule_version = {})",
+                    crate::rescore::MELODIA_RULE_VERSION
+                )
+            } else {
+                "NULL".to_string()
+            };
             let sql = format!(
                 "SELECT
                     b.chart_sha256,
@@ -364,7 +379,8 @@ impl ScoreDatabase {
                               WHEN 'Dx' THEN 'Dx' WHEN 'Lr2' THEN 'Lr2' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END = b.rule_mode
                           {eligible_prior}
                     ) END,
-                    {melodia_columns}
+                    {melodia_columns},
+                    {splits_column}
                 FROM score_best b {count_join}
                 LEFT JOIN score_history h ON h.id = b.best_score_history_id
                 WHERE (b.chart_sha256, b.ln_policy, b.double_option, b.rule_mode)

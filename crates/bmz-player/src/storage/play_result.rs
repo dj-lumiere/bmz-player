@@ -37,6 +37,8 @@ pub struct StoredPlayResult {
     pub(crate) pending_replay: Option<Arc<ReplayFile>>,
     pub slot_paths: [Option<String>; 4],
     pub device_type: InputDeviceKind,
+    /// Melodia: SUM OF BEST before and after this play, `None` when the play did not count.
+    pub sum_of_best: Option<super::score_db::SumOfBestUpdate>,
 }
 
 #[derive(Debug, Clone)]
@@ -260,6 +262,20 @@ pub fn store_play_result_as(
             result.score.melodia_ticks,
         )?;
     }
+    // Whether this play sets the best score, read before the row goes in.
+    let melodia_prev_best = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        score_db
+            .best_ex_score(super::score_db::ScoreKey::with_options(
+                result.chart_sha256,
+                request.ln_policy,
+                request.double_option,
+                rule_mode,
+            ))
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
     let score_history_id = if request.update_score {
         score_db.insert_play_score(
             &record,
@@ -278,6 +294,35 @@ pub fn store_play_result_as(
             (result.score.cool_plus_limit_us / 1_000) as u32,
         )?;
     }
+
+    // Melodia SUM OF BEST: a standalone play merges the measures it finished. A course stage
+    // counts through its single-chart play (judged as one by the rescore path), not here.
+    let sum_of_best = match result.score.splits.as_deref() {
+        Some(splits)
+            if rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+                && request.mode == StorePlayResultMode::Normal
+                && request.update_score
+                && request.assist_mask == 0
+                && !result.autoplay =>
+        {
+            let key = super::score_db::ScoreKey::with_options(
+                result.chart_sha256,
+                request.ln_policy,
+                request.double_option,
+                rule_mode,
+            );
+            let score = result.score.ex_score();
+            let personal_best = melodia_prev_best.is_none_or(|best| score > best);
+            match score_db.merge_melodia_measure_bests(key, &splits.played(), &replay_path, personal_best) {
+                Ok(update) => Some(update),
+                Err(error) => {
+                    tracing::warn!(%error, "could not store the Melodia measure bests");
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
 
     let mut slot_paths: [Option<String>; 4] = [None, None, None, None];
     if !replay_path.is_empty() && request.mode.save_replay_slots() {
@@ -338,6 +383,7 @@ pub fn store_play_result_as(
         pending_replay: pending.map(Arc::new),
         slot_paths,
         device_type,
+        sum_of_best,
     })
 }
 

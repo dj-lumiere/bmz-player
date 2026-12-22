@@ -1102,3 +1102,64 @@ fn melodia_max_combo_is_the_same_frame_by_frame_and_in_one_step() {
     assert_eq!((live.score.combo, live.score.max_combo), (5, 5));
     assert_eq!((jumped.score.combo, jumped.score.max_combo), (5, 5));
 }
+
+/// The held long note session split at a bar line at 0.5 s: the head and the ticks at 0.2 and
+/// 0.4 s are measure 0, the ticks at 0.6 and 0.8 s measure 1.
+fn split_long_note_session() -> GameSession {
+    use crate::judge::window::judge_windows_for_keymode_and_rule_mode;
+    let mut chart = chart_with_hcn_long_note();
+    chart.metadata.melodia_long_ticks = Some(
+        [(NoteId(1), [200_000, 400_000, 600_000, 800_000].map(TimeUs).to_vec())]
+            .into_iter()
+            .collect(),
+    );
+    chart.bar_lines = [0, 500_000]
+        .into_iter()
+        .enumerate()
+        .map(|(measure, time)| bmz_chart::model::BarLine {
+            measure: measure as u32,
+            tick: ChartTick(0),
+            sub_tick: 0,
+            time: TimeUs(time),
+        })
+        .collect();
+    let chart = Arc::new(chart);
+    let mut session = session_with_autoplay_chart(Arc::clone(&chart));
+    session.autoplay = None;
+    session.rule_mode = RuleMode::Melodia;
+    session.score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    session.score.splits = Some(Box::new(crate::splits::MeasureSplits::for_chart(
+        &chart,
+        &[false; bmz_core::lane::LANE_COUNT],
+    )));
+    session.judge = JudgeEngine::new_with_window_set(
+        judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia),
+        RuleMode::Melodia,
+    )
+    .with_chart_index(chart);
+    let outcome = session.judge.process_input(&session.chart, human_press(TimeUs(0)));
+    let events = apply_judge_outcome(&mut session, outcome);
+    update_recent_judgements(&mut session, &events, TimeUs(0));
+    session
+}
+
+#[test]
+fn melodia_splits_put_each_tick_in_the_measure_of_its_time() {
+    let mut session = split_long_note_session();
+    let splits = session.score.splits.as_deref().unwrap();
+    assert_eq!(splits.max, vec![900, 600]);
+    assert_eq!(splits.max_possible(false), 1_500);
+    // head and the first tick, then the release costs the ticks of measure 1
+    melodia_frame(&mut session, 300_000);
+    let splits = session.score.splits.as_deref().unwrap();
+    assert_eq!(splits.score, vec![600, 0]);
+    assert_eq!(splits.played(), vec![-1, -1]);
+    let outcome = session.judge.process_input(&session.chart, human_release(TimeUs(450_000)));
+    apply_judge_outcome(&mut session, outcome);
+    melodia_frame(&mut session, 1_500_000);
+    let splits = session.score.splits.as_deref().unwrap();
+    assert_eq!(splits.score, vec![900, 0]);
+    assert_eq!(splits.played(), vec![900, 0]);
+    assert_eq!(splits.score.iter().sum::<u32>(), session.score.melodia_score());
+    assert_eq!(splits.max_possible(false), 900);
+}

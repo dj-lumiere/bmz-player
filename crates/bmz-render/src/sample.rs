@@ -229,6 +229,7 @@ pub fn sample_play_scene() -> AppSceneSnapshot {
 
 pub fn sample_result_scene() -> AppSceneSnapshot {
     AppSceneSnapshot::Result(ResultSnapshot {
+        melodia_splits: Default::default(),
         difficulty_tables: Default::default(),
         chart_md5: None,
         chart_sha256: None,

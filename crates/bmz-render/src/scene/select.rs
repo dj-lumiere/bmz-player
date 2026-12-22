@@ -458,6 +458,8 @@ pub struct SelectRowSnapshot {
     /// Melodia: the most the chart scores and its long note ticks, 0 when unknown.
     pub melodia_max_score: u32,
     pub melodia_ticks: u32,
+    /// Melodia: SUM OF BEST of the chart, `None` without a merged play.
+    pub melodia_sum_of_best: Option<u32>,
     pub initial_bpm: f64,
     pub min_bpm: f64,
     pub max_bpm: f64,
@@ -563,6 +565,7 @@ impl SelectRowSnapshot {
 impl Default for SelectRowSnapshot {
     fn default() -> Self {
         Self {
+            melodia_sum_of_best: None,
             banner: None,
             chart_md5: None,
             chart_sha256: None,

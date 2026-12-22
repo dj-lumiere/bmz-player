@@ -887,3 +887,62 @@ fn a_rescored_replay_copy_keeps_the_start_margin_flag() {
     let copy = crate::storage::replay::load_replay(&fixture.root.join(copy)).unwrap();
     assert!(copy.input_excludes_start_margin);
 }
+
+/// Two taps on KEY1 in measure 1 (2.0, 3.0 s) and two in measure 2 (4.0, 5.0 s).
+const TWO_MEASURES: &str = "#TITLE Splits fixture\n#BPM 120\n#WAV01 a.wav\n#00111:0101\n#00211:0101\n";
+
+#[test]
+fn a_rescore_fills_sum_of_best_with_the_best_of_each_measure() {
+    let mut fixture = Fixture::new(TWO_MEASURES);
+    let first = fixture.replay("first", &[Some(0), Some(0), None, None]);
+    let second = fixture.replay("second-one", &[None, None, Some(0), Some(0)]);
+    fixture.add_slot(&first);
+    fixture.add_slot(&second);
+    let summary = fixture.rescore();
+    assert_eq!(summary.rescored, 2, "{summary:?}");
+    let key = fixture.melodia_key();
+    assert_eq!(melodia_best(&fixture).ex_score, 600);
+    assert_eq!(fixture.score_db.melodia_sum_of_best(key).unwrap(), Some(1_200));
+    let bests = fixture.score_db.melodia_measure_bests(key).unwrap().unwrap();
+    assert_eq!(bests.iter().filter(|best| **best == 600).count(), 2, "{bests:?}");
+    // the select screen reads it with the best
+    assert_eq!(melodia_best(&fixture).melodia_sum_of_best, Some(1_200));
+    // the first play set the best score, so its measures are the PERSONAL BEST run
+    let pb = fixture.score_db.melodia_pb_measures(key).unwrap().unwrap();
+    assert_eq!(pb.iter().filter(|m| **m == 600).count(), 1, "{pb:?}");
+    assert_eq!(bmz_gameplay::splits::sum_of_best(&pb), 600);
+    // a second rescore judges nothing new into it
+    let again = fixture.rescore();
+    assert_eq!(again.splits_filled, 0, "{again:?}");
+    assert_eq!(fixture.score_db.melodia_sum_of_best(key).unwrap(), Some(1_200));
+}
+
+#[test]
+fn a_rescore_fills_sum_of_best_from_current_melodia_plays_once() {
+    let mut fixture = Fixture::new(TWO_MEASURES);
+    let slot = fixture.replay("live", &[Some(0), Some(0), Some(0), None]);
+    let mut live =
+        crate::storage::score_db::fixture_score_record(2, bmz_core::clear::ClearType::Easy);
+    live.chart_sha256 = fixture.sha;
+    live.rule_mode = "Melodia".to_string();
+    live.ln_policy = slot.ln_policy;
+    live.played_at = slot.played_at;
+    live.replay_path = slot.replay_path.clone();
+    let live_id = fixture.score_db.insert_score(&live).unwrap();
+    fixture
+        .score_db
+        .conn()
+        .execute(
+            "UPDATE score_history SET melodia_rule_version = ?2 WHERE id = ?1",
+            [live_id, i64::from(MELODIA_RULE_VERSION)],
+        )
+        .unwrap();
+    let key = ScoreKey::with_options(fixture.sha, slot.ln_policy, slot.double_option, RuleMode::Melodia);
+    assert_eq!(fixture.score_db.melodia_sum_of_best(key).unwrap(), None);
+    let summary = fixture.rescore();
+    assert_eq!((summary.splits_filled, summary.rescored), (1, 0), "{summary:?}");
+    assert_eq!(fixture.score_db.melodia_sum_of_best(key).unwrap(), Some(900));
+    assert!(fixture.score_db.melodia_pb_measures(key).unwrap().is_some());
+    let again = fixture.rescore();
+    assert_eq!(again.splits_filled, 0, "{again:?}");
+}

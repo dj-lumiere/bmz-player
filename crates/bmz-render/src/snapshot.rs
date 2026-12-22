@@ -20,6 +20,24 @@ pub use bmz_skin_document::{
     ResultNoteGraphBucket, ResultTimingDistribution, ResultTimingPoint,
 };
 
+/// What a skin sees of the Melodia score splits (ids 40370-40381 and option 40240).
+/// PERSONAL BEST is the best score, SUM OF BEST the best of every measure added up, BEST POSSIBLE
+/// the score now plus the best the measures still to come were played to (their maximum when
+/// never finished), MAX POSSIBLE the score now plus 300 for every note and tick not judged yet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MelodiaSplitView {
+    pub personal_best: Option<u32>,
+    pub sum_of_best: Option<u32>,
+    pub best_possible: Option<u32>,
+    pub max_possible: Option<u32>,
+    /// Result: this play raised SUM OF BEST.
+    pub sum_of_best_raised: bool,
+    /// The PERSONAL BEST play's score and the SUM OF BEST at the point the play has reached (the
+    /// finals outside play).
+    pub pb_pace: Option<u32>,
+    pub sob_pace: Option<u32>,
+}
+
 /// What a skin sees of the Melodia COOL+ count: the count so far, the threshold in ms and whether
 /// the latest judgement on 1P and 2P was a COOL+.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -648,6 +666,8 @@ pub struct RenderSnapshot {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count, threshold and latest-judgement flags.
     pub cool_plus: CoolPlusView,
+    /// Melodia: PERSONAL BEST, SUM OF BEST, BEST POSSIBLE and MAX POSSIBLE live.
+    pub melodia_splits: MelodiaSplitView,
     /// Melodia: the STREAM and VOLTAGE sections at the judge line.
     pub melodia_sections: MelodiaSectionView,
     /// The chart's own BPM, when the lane scrolls by another.

@@ -565,6 +565,7 @@ mod tests {
                             pending_replay: None,
                             slot_paths: [None, None, None, None],
                             device_type: bmz_core::input::InputDeviceKind::Keyboard,
+                            sum_of_best: None,
                         },
                         summary: ResultSummary::from_play_result(
                             &make_play_result(ScoreState::default(), total_notes),
@@ -578,6 +579,7 @@ mod tests {
                                 pending_replay: None,
                                 slot_paths: [None, None, None, None],
                                 device_type: bmz_core::input::InputDeviceKind::Keyboard,
+                                sum_of_best: None,
                             },
                             &make_result_chart(total_notes),
                             75,
@@ -832,6 +834,7 @@ mod tests {
                     pending_replay: None,
                     slot_paths: [None, None, None, None],
                     device_type: bmz_core::input::InputDeviceKind::Keyboard,
+                    sum_of_best: None,
                 };
                 let summary = ResultSummary::from_play_result(
                     &result,

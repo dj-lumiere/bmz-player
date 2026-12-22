@@ -150,11 +150,62 @@ pub(in crate::skin) fn melodia_play_lamp(ref_id: i32, state: &SkinDrawState) -> 
     }
 }
 
+/// The splits of a select row: PERSONAL BEST and SUM OF BEST. Before a play BEST POSSIBLE is
+/// SUM OF BEST (the chart's max without one) and MAX POSSIBLE the chart's max.
+pub(in crate::skin) fn select_split_view(
+    row: &crate::scene::SelectRowSnapshot,
+) -> crate::snapshot::MelodiaSplitView {
+    let max = (row.melodia_max_score > 0).then_some(row.melodia_max_score);
+    crate::snapshot::MelodiaSplitView {
+        personal_best: row.ex_score,
+        sum_of_best: row.melodia_sum_of_best,
+        best_possible: row.melodia_sum_of_best.or(max),
+        max_possible: max,
+        sum_of_best_raised: false,
+        pb_pace: row.ex_score,
+        sob_pace: row.melodia_sum_of_best,
+    }
+}
+
+/// The splits ids: 40370-40373 the scores of PERSONAL BEST, SUM OF BEST, BEST POSSIBLE and MAX
+/// POSSIBLE, 40374-40377 their whole percent of the chart's max, 40378-40381 the four decimals.
+/// 40382-40387: the PERSONAL BEST pace and the SUM OF BEST pace as score, whole percent and decimals.
+fn split_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    let splits = &state.melodia_splits;
+    let max = if state.select_screen { state.max_score_select() } else { max_total(state) };
+    let rate = |score: u32| if max == 0 { 0 } else { u64::from(score) * 1_000_000 / u64::from(max) };
+    if ref_id >= 40_382 {
+        let score = if ref_id % 2 == 0 { splits.pb_pace } else { splits.sob_pace }.unwrap_or(0);
+        return Some(match ref_id {
+            40_382 | 40_383 => i64::from(score),
+            40_384 | 40_385 => (rate(score) / 10_000) as i64,
+            _ => (rate(score) % 10_000) as i64,
+        });
+    }
+    let index = (ref_id - 40_370) % 4;
+    let score = match index {
+        0 => splits.personal_best,
+        1 => splits.sum_of_best,
+        2 => splits.best_possible,
+        _ => splits.max_possible,
+    }
+    .unwrap_or(0);
+    if ref_id < 40_374 {
+        return Some(i64::from(score));
+    }
+    Some(if ref_id < 40_378 { (rate(score) / 10_000) as i64 } else { (rate(score) % 10_000) as i64 })
+}
+
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
 pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
 
-/// Melodia number ids: 40301, 40320-40326, 40340-40343, 40360-40363, 40400-40412.
+/// Melodia number ids: 40301, 40320-40326, 40340-40343, 40360-40363, 40370-40387 (score splits and
+/// the live PERSONAL BEST / SUM OF BEST pace), 40400-40412.
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    // the splits answer on the select screen too
+    if (40_370..=40_387).contains(&ref_id) && melodia_on_or_select(state) {
+        return split_number(ref_id, state);
+    }
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
         return None;
     }
@@ -234,7 +285,7 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 }
 
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
-/// and 40210 (the lamp is HAZARD CLEAR), 40220 / 40221 (the latest judgement on 1P / 2P was a
+/// and 40210 (the lamp is HAZARD CLEAR), 40240 (the play raised SUM OF BEST), 40220 / 40221 (the latest judgement on 1P / 2P was a
 /// COOL+), and 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
@@ -244,6 +295,8 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         // The gauge ids follow the gauge slots: A-EZ, EZ, NM, HD, EXH, HAZARD.
         40100..=40105 => Some(state.gauge_type == op - 40100),
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
+        // Result: this play raised SUM OF BEST.
+        40240 => Some(melodia_on(state) && state.melodia_splits.sum_of_best_raised),
         // The latest judgement on 1P / 2P was a COOL+.
         40220 | 40221 => Some(melodia_on(state) && state.cool_plus.last[(op - 40220) as usize]),
         40230 => Some(melodia_on(state) && state.melodia_sections.stream.is_some()),
@@ -278,6 +331,77 @@ mod tests {
             total_notes: total,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn split_ids_answer_on_play_select_and_result() {
+        use crate::snapshot::MelodiaSplitView;
+        let number = crate::skin::skin_state_number;
+        let play = SkinDrawState {
+            score_per_note: 300,
+            play_screen: true,
+            melodia_max_score: 9_000,
+            melodia_splits: MelodiaSplitView {
+                personal_best: Some(6_000),
+                sum_of_best: Some(7_500),
+                best_possible: Some(8_123),
+                max_possible: Some(8_700),
+                sum_of_best_raised: false,
+                pb_pace: None,
+                sob_pace: None,
+            },
+            ..Default::default()
+        };
+        assert_eq!(number(40370, &play), Some(6_000));
+        assert_eq!(number(40371, &play), Some(7_500));
+        assert_eq!(number(40372, &play), Some(8_123));
+        assert_eq!(number(40373, &play), Some(8_700));
+        // 8123 / 9000 = 90.2555%, 8700 / 9000 = 96.6666%
+        assert_eq!(number(40376, &play), Some(90));
+        assert_eq!(number(40380, &play), Some(2_555));
+        assert_eq!(number(40377, &play), Some(96));
+        assert_eq!(number(40381, &play), Some(6_666));
+        assert_eq!(number(40374, &play), Some(66));
+        assert_eq!(number(40378, &play), Some(6_666));
+        assert_eq!(melodia_option(40240, &play), Some(false));
+        let paced = SkinDrawState {
+            melodia_splits: MelodiaSplitView { pb_pace: Some(4_500), sob_pace: Some(4_567), ..play.melodia_splits },
+            ..play.clone()
+        };
+        assert_eq!(number(40382, &paced), Some(4_500));
+        assert_eq!(number(40383, &paced), Some(4_567));
+        assert_eq!(number(40384, &paced), Some(50));
+        assert_eq!(number(40387, &paced), Some(7_444));
+        // the select row: PERSONAL BEST and SUM OF BEST over the row's max
+        let row = crate::scene::SelectRowSnapshot {
+            ex_score: Some(2_400),
+            melodia_sum_of_best: Some(2_550),
+            melodia_max_score: 2_700,
+            ..Default::default()
+        };
+        let select = SkinDrawState {
+            score_per_note: 300,
+            select_screen: true,
+            select_melodia_max_score: 2_700,
+            melodia_splits: select_split_view(&row),
+            ..Default::default()
+        };
+        assert_eq!(number(40370, &select), Some(2_400));
+        assert_eq!(number(40371, &select), Some(2_550));
+        assert_eq!(number(40375, &select), Some(94));
+        assert_eq!(number(40379, &select), Some(4_444));
+        assert_eq!(number(40373, &select), Some(2_700));
+        // the result: the play raised SUM OF BEST
+        let result = SkinDrawState {
+            score_per_note: 300,
+            result_failed: Some(false),
+            melodia_splits: MelodiaSplitView { sum_of_best_raised: true, ..Default::default() },
+            ..Default::default()
+        };
+        assert_eq!(melodia_option(40240, &result), Some(true));
+        // other rules answer none of them
+        let other = SkinDrawState { score_per_note: 2, ..play };
+        assert_eq!(melodia_number(40370, &other), None);
     }
 
     #[test]

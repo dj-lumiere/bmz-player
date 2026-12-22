@@ -22,7 +22,7 @@ mod kaleid;
 mod legacy;
 mod long;
 mod melodia_hcn;
-pub use melodia_hcn::{melodia_long_parts, melodia_tick_times};
+pub use melodia_hcn::{melodia_long_parts, melodia_long_tick_times, melodia_tick_times};
 mod standard;
 
 pub use chart_index::ChartIndex;

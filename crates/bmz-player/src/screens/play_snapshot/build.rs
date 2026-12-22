@@ -185,6 +185,26 @@ pub fn build_render_snapshot_with_target_and_bga_frames_cached(
     snapshot
 }
 
+/// The Melodia splits live: BEST POSSIBLE and MAX POSSIBLE stop at the score once the play failed
+/// or stopped counting.
+fn melodia_split_view(
+    session: &GameSession,
+    best_ex_score: Option<u32>,
+) -> bmz_render::snapshot::MelodiaSplitView {
+    let Some(splits) = session.score.splits.as_deref() else { return Default::default() };
+    let closed =
+        session.score.frozen || session.state == bmz_gameplay::session::PlayState::Failed;
+    bmz_render::snapshot::MelodiaSplitView {
+        personal_best: best_ex_score,
+        sum_of_best: splits.sum_of_best(),
+        best_possible: Some(splits.best_possible(closed)),
+        max_possible: Some(splits.max_possible(closed)),
+        sum_of_best_raised: false,
+        pb_pace: splits.pb_pace(best_ex_score),
+        sob_pace: splits.sob_pace(),
+    }
+}
+
 pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
     session: &GameSession,
     chart_now: TimeUs,
@@ -282,6 +302,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
     let battle_ghost_lanes =
         if ghost.is_some() { session.display_only_lane_mask } else { [false; LANE_COUNT] };
     let mut snapshot = RenderSnapshot {
+        melodia_splits: melodia_split_view(session, best_ex_score),
         audio_spectrum: [0.0; 32],
         stagefile_override: None,
         screen_size: [0, 0],

@@ -293,6 +293,9 @@ fn apply_untimed_judge_outcome(
         if !session.display_only_lane_mask[event.lane.index()] {
             note_last_cool_plus(session, &event);
         }
+        if counted && event.affects_score && event.advances_score {
+            record_split(session, &event);
+        }
         session.score.apply(&event);
         if event.affects_score && counted {
             update_course_combo_state(session, &event);
@@ -425,6 +428,21 @@ impl GameSession {
     }
 }
 
+/// Adds a judged note to the measure of the note's own time. A failed play adds nothing more,
+/// so its unplayed measures stay unfinished.
+fn record_split(session: &mut GameSession, event: &JudgementEvent) {
+    if session.score.splits.is_none() || session.state == PlayState::Failed {
+        return;
+    }
+    let at = event
+        .note_id
+        .and_then(|id| session.judge.note_by_id(&session.chart, id))
+        .map_or(event.time, |note| note.time);
+    if let Some(splits) = session.score.splits.as_mut() {
+        splits.record(at, crate::splits::points(event.judge));
+    }
+}
+
 fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) {
     match event.judge {
         Judge::PGreat | Judge::Great | Judge::Good => {
@@ -468,6 +486,11 @@ fn apply_melodia_hold(
         return;
     }
     let previous = session.gauge.current().value;
+    if session.state != PlayState::Failed
+        && let Some(splits) = session.score.splits.as_mut()
+    {
+        splits.record(event.time, if held { crate::score::PART_SCORE } else { 0 });
+    }
     session.score.apply_part(held);
     update_course_combo_state(session, &tick);
     show_melodia_tick(session, tick, display_time);

@@ -59,6 +59,22 @@ pub fn melodia_long_parts(chart: &PlayableChart) -> (u32, u32) {
     (ends, ticks)
 }
 
+/// The lane and time of every long note tick of the chart, the ones `melodia_long_parts` counts.
+pub fn melodia_long_tick_times(chart: &PlayableChart) -> Vec<(bmz_core::lane::Lane, TimeUs)> {
+    let timing = TimingMap::from_chart_timing_events(
+        chart.metadata.initial_bpm.max(1.0),
+        &chart.timing_events,
+    );
+    let mut out = Vec::new();
+    for pair in &chart.long_notes {
+        if chart.is_dummy_long(pair) || chart.is_free_zone_inner(pair.start_note_id) {
+            continue;
+        }
+        out.extend(chart_tick_times(chart, &timing, pair).into_iter().map(|time| (pair.lane, time)));
+    }
+    out
+}
+
 /// The tick times of a long note: the ones fixed on the chart, else from its timing.
 fn chart_tick_times(
     chart: &PlayableChart,

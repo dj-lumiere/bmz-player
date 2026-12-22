@@ -742,6 +742,10 @@ fn build_rule_session(
     } else {
         0
     };
+    // Melodia splits the score by measure (SUM OF BEST, BEST POSSIBLE).
+    let melodia_splits = melodia_max.map(|_| {
+        Box::new(bmz_gameplay::splits::MeasureSplits::for_chart(&chart, &display_only_lane_mask))
+    });
     let mut session = GameSession {
         comparisons: Vec::new(),
         comparison_only: false,
@@ -768,6 +772,7 @@ fn build_rule_session(
             if let Some(max) = melodia_max {
                 score.melodia_max = max;
                 score.melodia_ticks = melodia_ticks;
+                score.splits = melodia_splits;
             }
             score
         },

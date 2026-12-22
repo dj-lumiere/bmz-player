@@ -1529,4 +1529,26 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
              );",
         ],
     },
+    // Melodia SUM OF BEST: the best score of each measure of a chart (4 bytes a measure, -1 for a
+    // measure no play finished) and the measure scores of the PERSONAL BEST play, per score key
+    // and rule version, and the replays already merged in.
+    Migration {
+        version: 58,
+        statements: &[
+            "CREATE TABLE IF NOT EXISTS melodia_measure_best (
+                chart_sha256 TEXT NOT NULL,
+                ln_policy TEXT NOT NULL,
+                double_option TEXT NOT NULL,
+                rule_version INTEGER NOT NULL,
+                data BLOB NOT NULL,
+                pb_data BLOB,
+                PRIMARY KEY (chart_sha256, ln_policy, double_option, rule_version)
+             );",
+            "CREATE TABLE IF NOT EXISTS melodia_split_sources (
+                replay_path TEXT NOT NULL,
+                rule_version INTEGER NOT NULL,
+                PRIMARY KEY (replay_path, rule_version)
+             );",
+        ],
+    },
 ];

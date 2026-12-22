@@ -271,6 +271,8 @@ pub struct ResultSnapshot {
     pub melodia_ticks: u32,
     /// Melodia: the final COOL+ count and its threshold.
     pub cool_plus: crate::snapshot::CoolPlusView,
+    /// Melodia: PERSONAL BEST and SUM OF BEST after this play, and whether it raised SUM OF BEST.
+    pub melodia_splits: crate::snapshot::MelodiaSplitView,
     /// BMZ extension: normalized LN policy index stored in this attempt's score key.
     pub ln_score_policy_index: Option<usize>,
     pub result_gauge_graph_type: i32,

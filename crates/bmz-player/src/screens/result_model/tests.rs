@@ -194,6 +194,7 @@ fn stored_result() -> StoredPlayResult {
         pending_replay: None,
         slot_paths: [None, None, None, None],
         device_type: bmz_core::input::InputDeviceKind::Keyboard,
+        sum_of_best: None,
     }
 }
 

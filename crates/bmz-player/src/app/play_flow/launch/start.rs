@@ -508,6 +508,18 @@ impl WinitApp {
         mut active_play: StartedInputPlaySession,
     ) {
         let chart_sha256 = active_play.running.session.chart.identity.file_sha256;
+        // Melodia: the best of every measure drives BEST POSSIBLE and SUM OF BEST in play.
+        let score_key = active_play.running.score_key;
+        if score_key.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+            let bests = self.boot.score_db.melodia_measure_bests(score_key).ok().flatten();
+            let pb = self.boot.score_db.melodia_pb_measures(score_key).ok().flatten();
+            active_play.running.gameplay.edit(move |session| {
+                if let Some(splits) = session.score.splits.as_mut() {
+                    splits.bests = bests;
+                    splits.pb = pb;
+                }
+            });
+        }
         let privacy = &mut active_play.running.ir_privacy;
         if let Some(course) = &mut self.play.active_course {
             if let Some(entry) = course.ir_charts.get_mut(course.current_index) {

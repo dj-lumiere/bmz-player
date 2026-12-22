@@ -196,6 +196,7 @@ pub(super) fn build_result_skin_draw_state(
         melodia_judged_max: snapshot.melodia_judged_max,
         melodia_ticks: snapshot.melodia_ticks,
         cool_plus: snapshot.cool_plus,
+        melodia_splits: snapshot.melodia_splits,
         total_notes: snapshot.total_notes,
         result_lane_scores: snapshot.lane_scores,
         past_notes: snapshot.total_notes,

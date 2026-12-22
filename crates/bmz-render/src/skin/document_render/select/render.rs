@@ -696,6 +696,9 @@ macro_rules! skin_document_render_select_render_methods {
                 select_in_library: selected_row.is_none_or(|row| row.in_library),
                 select_total_notes: selected_row.map(|row| row.total_notes).unwrap_or(0),
                 select_melodia_max_score: selected_row.map_or(0, |row| row.melodia_max_score),
+                melodia_splits: selected_row
+                    .map(crate::skin::melodia_skin::select_split_view)
+                    .unwrap_or_default(),
                 select_melodia_ticks: selected_row.map_or(0, |row| row.melodia_ticks),
                 select_chart_normal_notes: selected_row
                     .map(|row| row.chart_normal_notes)

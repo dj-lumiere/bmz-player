@@ -82,6 +82,8 @@ pub enum RescoreOutcome {
     Rescored,
     /// The replay was rescored before, with the same result.
     Unchanged,
+    /// A Melodia play of the current rule version had its measures merged into SUM OF BEST.
+    SplitsFilled,
     Skipped(SkipReason),
 }
 
@@ -90,6 +92,8 @@ pub struct RescoreSummary {
     pub total: u32,
     pub rescored: u32,
     pub unchanged: u32,
+    /// Melodia plays whose measures went into SUM OF BEST without a new score.
+    pub splits_filled: u32,
     pub skipped: BTreeMap<SkipReason, u32>,
     pub failed: Vec<(PathBuf, String)>,
     pub cancelled: bool,
@@ -102,10 +106,11 @@ impl RescoreSummary {
 
     pub fn summary(&self) -> String {
         let mut text = format!(
-            "{} replays: {} rescored, {} unchanged, {} skipped, {} failed{}",
+            "{} replays: {} rescored, {} unchanged, {} into SUM OF BEST, {} skipped, {} failed{}",
             self.total,
             self.rescored,
             self.unchanged,
+            self.splits_filled,
             self.skipped_total(),
             self.failed.len(),
             if self.cancelled { " (cancelled)" } else { "" },
@@ -284,35 +289,86 @@ pub fn rescore_all(
             summary.cancelled = true;
             break;
         }
-        let outcome = match replay {
-            StoredReplay::Slot(slot) => rescore_slot(ctx, slot),
-            StoredReplay::CourseStage(stage) => rescore_course_stage(ctx, stage),
-        };
-        match outcome {
-            Ok(RescoreOutcome::Rescored) => summary.rescored += 1,
-            Ok(RescoreOutcome::Unchanged) => summary.unchanged += 1,
-            Ok(RescoreOutcome::Skipped(reason)) => *summary.skipped.entry(reason).or_default() += 1,
-            Err(error) => {
-                let path = replay.replay_path();
-                tracing::warn!(path, error = %format!("{error:#}"), "replay rescore failed");
-                summary.failed.push((PathBuf::from(path), format!("{error:#}")));
-            }
-        }
+        run_one(ctx, replay, &mut summary);
         progress(index as u32 + 1, summary.total);
     }
+    if summary.cancelled {
+        return Ok(summary);
+    }
+    // Melodia plays of the current rule version stored before SUM OF BEST existed: their
+    // replays are judged once for the measures, the plays keep their rows.
+    let done = summary.total;
+    let splits: Vec<StoredReplay> = ctx
+        .score_db
+        .melodia_replays_without_splits()?
+        .into_iter()
+        .filter(|slot| seen.insert(slot.replay_path.clone()))
+        .filter(|slot| ctx.paths.root_dir.join(&slot.replay_path).is_file())
+        .map(StoredReplay::Splits)
+        .collect();
+    summary.total += splits.len() as u32;
+    for (index, replay) in splits.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            summary.cancelled = true;
+            break;
+        }
+        run_one(ctx, replay, &mut summary);
+        progress(done + index as u32 + 1, summary.total);
+    }
     Ok(summary)
+}
+
+fn run_one(ctx: &mut RescoreContext<'_>, replay: &StoredReplay, summary: &mut RescoreSummary) {
+    let outcome = match replay {
+        StoredReplay::Slot(slot) => rescore_slot(ctx, slot),
+        StoredReplay::CourseStage(stage) => rescore_course_stage(ctx, stage),
+        StoredReplay::Splits(slot) => fill_splits(ctx, slot),
+    };
+    match outcome {
+        Ok(RescoreOutcome::Rescored) => summary.rescored += 1,
+        Ok(RescoreOutcome::Unchanged) => summary.unchanged += 1,
+        Ok(RescoreOutcome::SplitsFilled) => summary.splits_filled += 1,
+        Ok(RescoreOutcome::Skipped(reason)) => *summary.skipped.entry(reason).or_default() += 1,
+        Err(error) => {
+            let path = replay.replay_path();
+            tracing::warn!(path, error = %format!("{error:#}"), "replay rescore failed");
+            summary.failed.push((PathBuf::from(path), format!("{error:#}")));
+        }
+    }
+}
+
+/// Judges the replay of a current Melodia play again only for its measures, and merges them
+/// into SUM OF BEST. The play's own row stays as it is.
+pub fn fill_splits(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Result<RescoreOutcome> {
+    let path = ctx.paths.root_dir.join(&slot.replay_path);
+    let Ok(file) = load_replay_for_chart_policy_and_double_option(
+        &path,
+        slot.chart_sha256,
+        slot.ln_policy,
+        slot.double_option,
+    ) else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
+    };
+    let outcome = rescore_loaded_as(ctx, &file, slot, false, true)?;
+    if matches!(outcome, RescoreOutcome::Skipped(_)) {
+        // a replay that cannot be judged is not tried again
+        ctx.score_db.mark_melodia_split_source(&slot.replay_path)?;
+    }
+    Ok(outcome)
 }
 
 /// One replay a rescore reads.
 enum StoredReplay {
     Slot(ReplaySlotRecord),
     CourseStage(CourseStageReplaySource),
+    /// A current Melodia play judged again only for SUM OF BEST.
+    Splits(ReplaySlotRecord),
 }
 
 impl StoredReplay {
     fn replay_path(&self) -> &str {
         match self {
-            Self::Slot(slot) => &slot.replay_path,
+            Self::Slot(slot) | Self::Splits(slot) => &slot.replay_path,
             Self::CourseStage(stage) => &stage.replay_path,
         }
     }
@@ -445,6 +501,16 @@ fn rescore_loaded(
     slot: &ReplaySlotRecord,
     course_stage: bool,
 ) -> Result<RescoreOutcome> {
+    rescore_loaded_as(ctx, file, slot, course_stage, false)
+}
+
+fn rescore_loaded_as(
+    ctx: &mut RescoreContext<'_>,
+    file: &ReplayFile,
+    slot: &ReplaySlotRecord,
+    course_stage: bool,
+    splits_only: bool,
+) -> Result<RescoreOutcome> {
     if let Some(reason) = history_skip_reason(ctx.score_db, &slot.replay_path)? {
         return Ok(RescoreOutcome::Skipped(reason));
     }
@@ -460,7 +526,7 @@ fn rescore_loaded(
     else {
         return Ok(RescoreOutcome::Skipped(SkipReason::UnsupportedMode));
     };
-    rescore_replay(ctx, file, chart.chart_id, key_mode, ln_setting, slot, course_stage)
+    rescore_replay(ctx, file, chart.chart_id, key_mode, ln_setting, slot, course_stage, splits_only)
 }
 
 /// A replay that came from a play with assist or autoplay is not rescored. A replay with no
@@ -494,6 +560,7 @@ fn rescore_replay(
     ln_setting: LnPolicySetting,
     slot: &ReplaySlotRecord,
     course_stage: bool,
+    splits_only: bool,
 ) -> Result<RescoreOutcome> {
     let mut profile = ctx.profile.clone();
     profile.play.rule_mode = RuleMode::Melodia;
@@ -550,6 +617,26 @@ fn rescore_replay(
         slot.double_option,
         RuleMode::Melodia,
     );
+    let played_measures = result.score.splits.as_deref().map(|splits| splits.played());
+    if splits_only {
+        // the play's own key: its row is the one the bests were built from
+        let key = ScoreKey::with_options(
+            slot.chart_sha256,
+            slot.ln_policy,
+            slot.double_option,
+            RuleMode::Melodia,
+        );
+        match &played_measures {
+            Some(played) => {
+                // the play whose score is the best is the PERSONAL BEST run
+                let best = ctx.score_db.best_ex_score(key)?;
+                let pb = best.is_none_or(|best| result.score.ex_score() >= best);
+                ctx.score_db.merge_melodia_measure_bests(key, played, &slot.replay_path, pb)?;
+            }
+            None => ctx.score_db.mark_melodia_split_source(&slot.replay_path)?,
+        }
+        return Ok(RescoreOutcome::SplitsFilled);
+    }
     let arrange = &play.applied_arrange;
     let random_seed = arrange.packed_beatoraja_seed(key_mode);
     let played_at = file.played_at;
@@ -566,6 +653,15 @@ fn rescore_replay(
                 result.score.cool_plus,
                 (result.score.cool_plus_limit_us / 1_000) as u32,
             )?;
+            // Its measures go into SUM OF BEST once, under both the source file and the row's own file.
+            if let Some(played) = &played_measures {
+                let best = ctx.score_db.best_ex_score(score_key)?;
+                let pb = best.is_none_or(|best| result.score.ex_score() >= best);
+                ctx.score_db.merge_melodia_measure_bests(score_key, played, &slot.replay_path, pb)?;
+                if let Some(own) = ctx.score_db.replay_path_for_history(id)? {
+                    ctx.score_db.mark_melodia_split_source(&own)?;
+                }
+            }
             return Ok(RescoreOutcome::Unchanged);
         }
         // The same replay judged again with another result replaces its own row, and the best
@@ -621,6 +717,8 @@ fn rescore_replay(
         request,
         ScoreSourceKind::Rescored,
     )?;
+    // the stored row merged its measures under its own file, the source file is done as well
+    ctx.score_db.mark_melodia_split_source(&slot.replay_path)?;
     Ok(RescoreOutcome::Rescored)
 }
 

@@ -207,6 +207,7 @@ fn course_stage_complete_song_uses_completion_and_update_uses_real_metrics() {
     assert!(!should_send_ir_score(CompleteSong, &result, ClearType::FullCombo, false, None));
     assert!(should_send_ir_score(Always, &result, ClearType::NoPlay, false, None));
     let mut best = crate::storage::score_db::BestScoreSummary {
+        melodia_sum_of_best: None,
         numeric_score_available: true,
         play_options: None,
         chart_sha256: [7; 32],
@@ -558,6 +559,7 @@ fn should_send_ir_score_follows_policy() {
     assert!(should_send_ir_score(UpdateScore, &result, result.clear_type, true, None));
 
     let best = BestScoreSummary {
+        melodia_sum_of_best: None,
         numeric_score_available: true,
         play_options: None,
         chart_sha256: [0; 32],

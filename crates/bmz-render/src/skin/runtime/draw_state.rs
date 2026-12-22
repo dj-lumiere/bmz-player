@@ -118,6 +118,8 @@ pub struct SkinDrawState {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count, threshold and latest-judgement flags.
     pub cool_plus: crate::snapshot::CoolPlusView,
+    /// Melodia: the score splits (play live, select for the row, result after the play).
+    pub melodia_splits: crate::snapshot::MelodiaSplitView,
     /// Melodia: the STREAM and VOLTAGE sections at the judge line.
     pub melodia_sections: crate::snapshot::MelodiaSectionView,
     /// Melodia: milliseconds since the scroll speed popup last started, `None` when it is off.
@@ -643,6 +645,7 @@ impl SkinDrawState {
 impl Default for SkinDrawState {
     fn default() -> Self {
         Self {
+            melodia_splits: Default::default(),
             screen_size: [0, 0],
             lr2_result_flip: false,
             lr2_select_mode_index: -1,

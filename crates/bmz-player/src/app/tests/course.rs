@@ -81,6 +81,7 @@ fn boot_course_intermediate_result_falls_back_when_scene_is_zero() {
 fn course_result_summary_for_skin_uses_aggregate_course_values() {
     fn entry_summary(ex_score: u32, notes: u32, max_combo: u32, duration_ms: i32) -> ResultSummary {
         ResultSummary {
+            melodia_splits: Default::default(),
             melodia: false,
             melodia_max_score: 0,
             melodia_ticks: 0,
@@ -901,6 +902,7 @@ fn a_melodia_result_shows_one_note_count_and_its_rate_over_300_each() {
             pending_replay: None,
             slot_paths: [None, None, None, None],
             device_type: bmz_core::input::InputDeviceKind::Keyboard,
+            sum_of_best: None,
         },
         &bmz_chart::model::PlayableChart {
             identity: bmz_core::chart::ChartIdentity { file_md5: [0; 16], file_sha256: [1; 32] },

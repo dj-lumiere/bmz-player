@@ -33,6 +33,11 @@ pub(super) fn result_skin_counts(
 pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) -> ResultSnapshot {
     let (judge_counts, fast_slow_counts) = result_skin_counts(summary);
     ResultSnapshot {
+        melodia_splits: bmz_render::snapshot::MelodiaSplitView {
+            personal_best: summary.best_ex_score,
+            pb_pace: summary.best_ex_score,
+            ..summary.melodia_splits
+        },
         chart_md5: summary.chart_md5,
         chart_sha256: summary.chart_sha256,
         difficulty_tables: Default::default(),

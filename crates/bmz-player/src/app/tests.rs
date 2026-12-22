@@ -349,6 +349,7 @@ fn finish_select_list_load(app: &mut WinitApp) {
 
 pub(super) fn best_score_with_replay(ex_score: u32, replay_path: &str) -> BestScoreSummary {
     BestScoreSummary {
+        melodia_sum_of_best: None,
         numeric_score_available: true,
         play_options: None,
         chart_sha256: [0; 32],

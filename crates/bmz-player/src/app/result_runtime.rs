@@ -70,6 +70,7 @@ pub(super) fn course_result_summary_for_skin(course: &CourseResultSummary) -> Re
     let melodia_ticks =
         course.entry_summaries.iter().map(|summary| summary.melodia_ticks).sum::<u32>();
     ResultSummary {
+        melodia_splits: Default::default(),
         melodia,
         melodia_max_score,
         melodia_ticks,
@@ -325,6 +326,7 @@ pub(super) fn debug_boot_finished_play_session() -> FinishedPlaySession {
             pending_replay: None,
             slot_paths: [None, None, None, None],
             device_type: InputDeviceKind::Keyboard,
+            sum_of_best: None,
         },
         summary,
         gauge_carry: Vec::new(),
@@ -369,6 +371,7 @@ pub(super) fn debug_boot_result_summary() -> ResultSummary {
     let total_notes = 594;
     let duration_ms = 180_000;
     ResultSummary {
+        melodia_splits: Default::default(),
         melodia: false,
         melodia_max_score: 0,
         melodia_ticks: 0,

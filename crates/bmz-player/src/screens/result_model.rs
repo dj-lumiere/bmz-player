@@ -32,6 +32,9 @@ pub struct ResultSummary {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count of the play and the threshold in ms it was counted with.
     pub cool_plus: bmz_render::snapshot::CoolPlusView,
+    /// Melodia: SUM OF BEST after the play and whether it went up, and the final score as BEST
+    /// POSSIBLE and MAX POSSIBLE. PERSONAL BEST is `best_ex_score`.
+    pub melodia_splits: bmz_render::snapshot::MelodiaSplitView,
     pub chart_md5: Option<[u8; 16]>,
     pub chart_sha256: Option<[u8; 32]>,
     /// This saved attempt's time, not the previous best. None for unsaved modes.
@@ -200,6 +203,19 @@ impl ResultSummary {
                 count: result.score.cool_plus,
                 threshold_ms: (result.score.cool_plus_limit_us / 1_000) as u32,
                 last: [false; 2],
+            },
+            melodia_splits: if result.score.melodia {
+                bmz_render::snapshot::MelodiaSplitView {
+                    personal_best: None,
+                    sum_of_best: stored.sum_of_best.map(|update| update.after),
+                    best_possible: Some(result.score.ex_score()),
+                    max_possible: Some(result.score.ex_score()),
+                    sum_of_best_raised: stored.sum_of_best.is_some_and(|update| update.raised),
+                    pb_pace: None,
+                    sob_pace: stored.sum_of_best.map(|update| update.after),
+                }
+            } else {
+                Default::default()
             },
             clear_type: result.clear_type,
             chart_md5: Some(chart.identity.file_md5),

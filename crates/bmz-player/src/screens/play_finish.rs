@@ -806,6 +806,7 @@ fn finish_session_snapshot_result(
                 pending_replay: None,
                 slot_paths: [None, None, None, None],
                 device_type: InputDeviceKind::Keyboard,
+                sum_of_best: None,
             }
         } else {
             let arrange = applied_arrange.arrange;

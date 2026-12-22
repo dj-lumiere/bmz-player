@@ -535,6 +535,7 @@ fn result_plan_uses_skin_document_for_result_and_course_result_types() {
         };
         let skin = SkinContext::from_manifest_and_document(manifest, document, [source_texture]);
         let snapshot = ResultSnapshot {
+            melodia_splits: Default::default(),
             chart_md5: None,
             chart_sha256: None,
             screen_size: [0, 0],
@@ -795,6 +796,7 @@ fn result_plan_supplies_result_judge_graph_data_to_skin_document() {
         std::iter::empty(),
     );
     let snapshot = ResultSnapshot {
+        melodia_splits: Default::default(),
         chart_md5: None,
         chart_sha256: None,
         screen_size: [0, 0],

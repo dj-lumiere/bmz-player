@@ -417,6 +417,7 @@ fn select_chart_snapshot(
         // Every note is worth 300, so the most is 300 times the note count.
         melodia_max_score: if melodia { scored_total_notes * 300 } else { 0 },
         melodia_ticks: row.melodia_ticks,
+        melodia_sum_of_best: score.and_then(|score| score.melodia_sum_of_best),
         initial_bpm: chart.map(|chart| chart.initial_bpm).unwrap_or(0.0),
         min_bpm: chart.map(|chart| chart.min_bpm).unwrap_or(0.0),
         max_bpm: chart.map(|chart| chart.max_bpm).unwrap_or(0.0),

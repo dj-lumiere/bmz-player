@@ -148,6 +148,8 @@ pub struct ScoreState {
     pub cool_plus_limit_us: i64,
     /// Melodia COOL+: the COOLs of notes and long note heads inside the limit. It touches nothing else.
     pub cool_plus: u32,
+    /// Melodia: the score split by measure and the stored per-measure bests. `None` in other rules.
+    pub splits: Option<Box<crate::splits::MeasureSplits>>,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.
     pub lane_scores: Option<Box<[LaneScore; LANE_COUNT]>>,
 }

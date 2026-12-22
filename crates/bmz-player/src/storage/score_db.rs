@@ -41,6 +41,8 @@ mod reconcile;
 pub(crate) use reconcile::migrate_battle_as_bests;
 mod rows;
 mod rule_version;
+mod splits;
+pub use splits::SumOfBestUpdate;
 mod write;
 
 pub(crate) use codec::{MAX_BATTLE_GHOST_EVENTS, battle_ghost_judges, decode_battle_ghost};
@@ -508,6 +510,8 @@ pub struct BestScoreSummary {
     pub melodia_max_score: Option<u32>,
     /// Melodia: the long note ticks of the chart, when recorded.
     pub melodia_ticks: Option<u32>,
+    /// Melodia: SUM OF BEST of the current rule version, when a play was merged in.
+    pub melodia_sum_of_best: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

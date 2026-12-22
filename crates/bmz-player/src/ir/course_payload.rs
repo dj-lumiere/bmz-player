@@ -721,6 +721,7 @@ mod tests {
 
     fn stage_summary(clear_type: ClearType, gauge_value: f32) -> ResultSummary {
         ResultSummary {
+            melodia_splits: Default::default(),
             melodia: false,
             melodia_max_score: 0,
             melodia_ticks: 0,

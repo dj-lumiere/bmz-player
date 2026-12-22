@@ -313,6 +313,7 @@ fn play_plan_renders_long_note_body() {
         tail_y: 0.7,
         alpha: 1.0,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
 
     let plan = DrawPlan::from_scene(&AppSceneSnapshot::Play(snapshot));
@@ -339,6 +340,7 @@ fn play_plan_colors_long_note_body_by_mode() {
         tail_y: 0.7,
         alpha: 1.0,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
     snapshot.visible_long_notes.push(VisibleLongNote {
         lane: Lane::Key6,
@@ -347,6 +349,7 @@ fn play_plan_colors_long_note_body_by_mode() {
         tail_y: 0.7,
         alpha: 1.0,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
 
     let plan = DrawPlan::from_scene(&AppSceneSnapshot::Play(snapshot));

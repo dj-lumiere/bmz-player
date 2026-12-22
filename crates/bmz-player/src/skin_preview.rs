@@ -518,6 +518,7 @@ pub(crate) fn preview_play_snapshot(
                 } else {
                     LongBodyState::Inactive
                 },
+                quant: None,
             });
         }
     }

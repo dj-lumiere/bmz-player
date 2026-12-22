@@ -385,6 +385,9 @@ pub struct GameSession {
     pub show_ln_tail_cap: bool,
     /// レーン上に不可視ノーツの位置を表示する。判定・音声処理は参照しない。
     pub show_hidden_notes: bool,
+    /// Note colours by rhythm and their colour quantize. Display only.
+    pub rhythm_note_colors: bool,
+    pub color_quantize: bmz_chart::rhythm::ColorQuantize,
     /// Practice の区間切り出し前から不可視だったノーツ。`None` ならすべての不可視ノーツが表示対象。
     /// 描画キャッシュは譜面の差し替えで作り直すため、ここで保持する。
     pub practice_source_hidden_notes: Option<Arc<HashSet<NoteId>>>,

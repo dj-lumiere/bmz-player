@@ -173,7 +173,8 @@ pub(in crate::skin) fn select_split_view(
 fn split_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     let splits = &state.melodia_splits;
     let max = if state.select_screen { state.max_score_select() } else { max_total(state) };
-    let rate = |score: u32| if max == 0 { 0 } else { u64::from(score) * 1_000_000 / u64::from(max) };
+    let rate =
+        |score: u32| if max == 0 { 0 } else { u64::from(score) * 1_000_000 / u64::from(max) };
     if ref_id >= 40_382 {
         let score = if ref_id % 2 == 0 { splits.pb_pace } else { splits.sob_pace }.unwrap_or(0);
         return Some(match ref_id {
@@ -193,7 +194,11 @@ fn split_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     if ref_id < 40_374 {
         return Some(i64::from(score));
     }
-    Some(if ref_id < 40_378 { (rate(score) / 10_000) as i64 } else { (rate(score) % 10_000) as i64 })
+    Some(if ref_id < 40_378 {
+        (rate(score) / 10_000) as i64
+    } else {
+        (rate(score) % 10_000) as i64
+    })
 }
 
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
@@ -286,7 +291,8 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
 /// and 40210 (the lamp is HAZARD CLEAR), 40240 (the play raised SUM OF BEST), 40220 / 40221 (the latest judgement on 1P / 2P was a
-/// COOL+), and 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section).
+/// COOL+), 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section), and 40250-40253
+/// (note colours by rhythm and their colour quantize).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
         40004 => Some(state.key_mode == KeyMode::K4),
@@ -297,6 +303,9 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
         // Result: this play raised SUM OF BEST.
         40240 => Some(melodia_on(state) && state.melodia_splits.sum_of_best_raised),
+        // Note colours by rhythm are on, and the colour quantize level (OFF, LIGHT, HEAVY).
+        40250 => Some(state.rhythm_colors),
+        40251..=40253 => Some(state.color_quantize as i32 == op - 40251),
         // The latest judgement on 1P / 2P was a COOL+.
         40220 | 40221 => Some(melodia_on(state) && state.cool_plus.last[(op - 40220) as usize]),
         40230 => Some(melodia_on(state) && state.melodia_sections.stream.is_some()),
@@ -307,12 +316,9 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
             } else {
                 melodia_on(state).then(|| melodia_grade(state))
             };
-            let wanted = [
-                MelodiaGrade::S,
-                MelodiaGrade::AaaPlus,
-                MelodiaGrade::AaPlus,
-                MelodiaGrade::APlus,
-            ][(op - 40200) as usize];
+            let wanted =
+                [MelodiaGrade::S, MelodiaGrade::AaaPlus, MelodiaGrade::AaPlus, MelodiaGrade::APlus]
+                    [(op - 40200) as usize];
             Some(grade == Some(wanted))
         }
         _ => None,
@@ -365,7 +371,11 @@ mod tests {
         assert_eq!(number(40378, &play), Some(6_666));
         assert_eq!(melodia_option(40240, &play), Some(false));
         let paced = SkinDrawState {
-            melodia_splits: MelodiaSplitView { pb_pace: Some(4_500), sob_pace: Some(4_567), ..play.melodia_splits },
+            melodia_splits: MelodiaSplitView {
+                pb_pace: Some(4_500),
+                sob_pace: Some(4_567),
+                ..play.melodia_splits
+            },
             ..play.clone()
         };
         assert_eq!(number(40382, &paced), Some(4_500));
@@ -807,7 +817,8 @@ mod tests {
             empty_poor: 82,
             ..Default::default()
         };
-        let melodia = SkinDrawState { score_per_note: 300, judge_counts: counts, ..Default::default() };
+        let melodia =
+            SkinDrawState { score_per_note: 300, judge_counts: counts, ..Default::default() };
         assert_eq!(skin_state_number(427, &melodia), Some(35));
         assert_eq!(skin_state_number(426, &melodia), Some(19));
         assert_eq!(skin_state_number(76, &melodia), Some(35));

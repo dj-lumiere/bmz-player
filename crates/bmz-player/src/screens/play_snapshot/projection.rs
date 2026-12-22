@@ -258,6 +258,7 @@ impl PlayfieldProjection {
             target_green_number: self.target_green_number,
             practice_source_hidden_notes: self.practice_source_hidden_notes.as_deref(),
         };
+        snapshot.note_quants.clear();
         for notes in snapshot.visible_notes.iter_mut() {
             notes.clear();
         }

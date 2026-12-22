@@ -336,6 +336,7 @@ fn play_skin_document_applies_notes_alpha_to_long_mine_and_processed_fallbacks()
         tail_y: 0.7,
         alpha: 0.25,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
     snapshot.visible_mines[Lane::Key1.index()].push(VisibleMine {
         lane: Lane::Key1,

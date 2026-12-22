@@ -426,3 +426,36 @@ fn json_auto_sprites_replace_only_auto_lanes_and_fall_back_per_part() {
         assert_eq!(uv_x(prepared.mine_item(Lane::Scratch, rect)), 0.0);
     }
 }
+
+#[test]
+fn rhythm_colour_overlays_come_from_the_quant_lists_and_missing_lists_draw_nothing() {
+    let document: SkinDocument = serde_json::from_value(serde_json::json!({
+        "w":100,"h":100,
+        "image":[{"id":"n","src":"1","w":5,"h":10},{"id":"q4","src":"1","x":5,"w":5,"h":10},
+            {"id":"q8","src":"1","x":10,"w":5,"h":10}],
+        "note":{"note":["n","n"],"note_quant":["q4","q8"],"lnbody_quant":["q4"],
+            "dst":[{"x":10,"y":20,"w":10,"h":80},{"x":20,"y":20,"w":10,"h":80}]}
+    }))
+    .unwrap();
+    let skin = SkinContext::from_manifest_and_document(
+        default_skin_manifest(),
+        document,
+        mock_source("1", 20.0, 10.0).into_values(),
+    );
+    let state = SkinDrawState::default();
+    let layout = skin.prepare_note_layout(KeyMode::K5, &state);
+    let rect = Rect { x: 0.0, y: 0.0, width: 0.1, height: 0.1 };
+    // every lane takes the image of the class, not of its own slot
+    let Some(SkinRenderItem::Image { uv, .. }) =
+        layout.quant_item(Lane::Key1, rect, QuantPart::Note, 1)
+    else {
+        panic!("missing quant image");
+    };
+    assert!(approx_eq(uv.x, 0.5));
+    let held = QuantPart::LnBody { held: true };
+    assert!(layout.quant_item(Lane::Key1, rect, held, 0).is_some());
+    // a short list, and parts the skin does not define, draw nothing over the lane note
+    assert!(layout.quant_item(Lane::Key1, rect, QuantPart::Note, 2).is_none());
+    assert!(layout.quant_item(Lane::Key1, rect, QuantPart::LnStart, 0).is_none());
+    assert!(layout.tap_item(Lane::Key1, rect, false).is_some());
+}

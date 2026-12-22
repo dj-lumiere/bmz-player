@@ -35,6 +35,8 @@ pub(in crate::ui) fn restore_restricted_profile_settings(
     readonly.lane = profile.lane.clone();
     readonly.play.lane_effect = profile.play.lane_effect;
     readonly.play.show_hidden_notes = profile.play.show_hidden_notes;
+    readonly.play.rhythm_note_colors = profile.play.rhythm_note_colors;
+    readonly.play.color_quantize = profile.play.color_quantize;
     readonly.input = profile.input.clone();
     *profile = readonly;
 }

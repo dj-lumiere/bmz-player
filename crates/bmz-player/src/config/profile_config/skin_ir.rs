@@ -871,6 +871,8 @@ impl ProfileConfig {
                 playback_seek_controls: false,
                 pre_start_e3_quick_retry: false,
                 show_hidden_notes: false,
+                rhythm_note_colors: false,
+                color_quantize: Default::default(),
                 hide_auto_scratch_notes: false,
             },
             judge: JudgeConfig {

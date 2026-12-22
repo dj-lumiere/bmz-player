@@ -761,6 +761,11 @@ pub struct RenderSnapshot {
     pub show_ln_tail_cap: bool,
     /// 不可視ノーツをプレイフィールドへ投影するか。
     pub show_hidden_notes: bool,
+    /// Note colours by rhythm (Melodia option 40250) and their colour quantize (40251-40253).
+    pub rhythm_colors: bool,
+    pub color_quantize: bmz_chart::rhythm::ColorQuantize,
+    /// Rhythm class of the visible notes by their time. Empty when the option is off.
+    pub note_quants: std::collections::BTreeMap<TimeUs, u8>,
     /// 各レーンの HCN ACTIVE(回復中) タイマー経過 ms。
     /// beatoraja の TIMER_HCN_ACTIVE (skin timer 250..=257 / 260..=267) に渡る。
     pub hcn_active_ms: LaneArray<Option<i32>>,
@@ -936,6 +941,8 @@ pub struct VisibleLongNote {
     pub alpha: f32,
     /// 胴体の表示状態。胴体画像の切り替えに使う。
     pub body_state: LongBodyState,
+    /// Rhythm class of the head, set when note colours by rhythm are on.
+    pub quant: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

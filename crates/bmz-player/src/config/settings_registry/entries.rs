@@ -691,6 +691,22 @@ define_settings! {
             },
         format: |profile| format_bool_on_off(profile.play.show_ln_tail_cap),
     }
+    RhythmNoteColors(bool) {
+        value: [field play.rhythm_note_colors],
+        adjust: |profile, _delta| {
+            profile.play.rhythm_note_colors = !profile.play.rhythm_note_colors;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.rhythm_note_colors),
+    }
+    ColorQuantize(bmz_chart::rhythm::ColorQuantize) {
+        value: [field play.color_quantize],
+        adjust: |profile, delta| {
+            profile.play.color_quantize = profile.play.color_quantize.step(delta);
+            true
+        },
+        format: |profile| profile.play.color_quantize.label().to_string(),
+    }
     ShowHiddenNotes(bool) {
         value: [field play.show_hidden_notes],
         adjust: |profile, _delta| {

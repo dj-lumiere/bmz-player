@@ -352,6 +352,7 @@ fn keyboard_render_default_and_reference_skins() {
                 tail_y: 0.74,
                 alpha: 1.,
                 body_state: LongBodyState::HcnActive,
+                quant: None,
             });
             frame.hold_ms[lane.index()] = Some(80);
         }

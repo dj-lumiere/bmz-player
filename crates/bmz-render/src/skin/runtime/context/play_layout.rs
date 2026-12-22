@@ -5,10 +5,24 @@ use std::cell::OnceCell;
 enum NotePart {
     Tap,
     Processed,
-    Cap { mode: LongNoteMode, end: bool, active: bool },
+    Cap {
+        mode: LongNoteMode,
+        end: bool,
+        active: bool,
+    },
     Body(LongNoteMode, LongBodyState),
     Mine,
     Potion,
+    /// Note colours by rhythm, drawn over the lane's own part. The index is the rhythm class.
+    Quant(QuantPart, u8),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum QuantPart {
+    Note,
+    LnStart,
+    LnEnd,
+    LnBody { held: bool },
 }
 
 /// Geometry and lazily resolved tap sprites shared within one draw plan. Rebuilt
@@ -200,6 +214,17 @@ impl PreparedNoteLayout<'_> {
         self.part_sprite(lane, NotePart::Body(mode, state)).map(|sprite| sprite.render_item(rect))
     }
 
+    /// The rhythm colour overlay of a part, `None` when the skin has no such image.
+    pub(crate) fn quant_item(
+        &self,
+        lane: Lane,
+        rect: Rect,
+        part: QuantPart,
+        class: u8,
+    ) -> Option<SkinRenderItem> {
+        self.part_sprite(lane, NotePart::Quant(part, class)).map(|sprite| sprite.render_item(rect))
+    }
+
     pub(crate) fn mine_item(&self, lane: Lane, rect: Rect) -> Option<SkinRenderItem> {
         self.part_sprite(lane, NotePart::Mine).map(|sprite| sprite.render_item(rect))
     }
@@ -238,6 +263,14 @@ impl PreparedNoteLayout<'_> {
                 }
                 NotePart::Mine => note.mine.get(index),
                 NotePart::Potion => note.potion.get(index),
+                NotePart::Quant(part, class) => match part {
+                    QuantPart::Note => &note.note_quant,
+                    QuantPart::LnStart => &note.lnstart_quant,
+                    QuantPart::LnEnd => &note.lnend_quant,
+                    QuantPart::LnBody { held: true } => &note.lnbody_quant,
+                    QuantPart::LnBody { held: false } => &note.lnactive_quant,
+                }
+                .get(usize::from(class)),
             };
             id.filter(|id| !id.is_empty()).map(String::as_str)
         }

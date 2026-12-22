@@ -191,5 +191,18 @@ pub(in crate::ui::profile_panel) fn build_profile_display_section(
                 ui.checkbox(&mut profile.play.show_hidden_notes, &label);
                 setting_help(ui, text, &label, "settings-entry-description-show-hidden-notes");
             });
+            ui.horizontal_wrapped(|ui| {
+                let label = tr!(text, "profile-display-rhythm-note-colors");
+                ui.checkbox(&mut profile.play.rhythm_note_colors, &label);
+                setting_help(ui, text, &label, "settings-entry-description-rhythm-note-colors");
+            });
+            ui.horizontal_wrapped(|ui| {
+                let label = tr!(text, "profile-display-color-quantize");
+                ui.label(&label);
+                for level in bmz_chart::rhythm::ColorQuantize::ALL {
+                    ui.selectable_value(&mut profile.play.color_quantize, level, level.label());
+                }
+                setting_help(ui, text, &label, "settings-entry-description-color-quantize");
+            });
         });
 }

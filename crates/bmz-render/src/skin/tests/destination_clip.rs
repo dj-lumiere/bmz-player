@@ -368,6 +368,7 @@ fn destination_clip_wraps_the_whole_playfield_and_preserves_line_child_bypass() 
         tail_y: 0.7,
         alpha: 1.0,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
     snapshot.skin_offsets.set(OFFSET_ALL, SkinOffsetValue { x: 10, y: 5, ..Default::default() });
     let plan = DrawPlan::from_scene_with_skin(

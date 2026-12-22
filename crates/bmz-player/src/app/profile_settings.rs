@@ -122,7 +122,9 @@ impl WinitApp {
             self.sync_active_play_lane_settings_from_profile(&before.lane, before.play.lane_effect);
         }
         if (lane_settings_changed
-            || before.play.show_hidden_notes != self.boot.profile_config.play.show_hidden_notes)
+            || before.play.show_hidden_notes != self.boot.profile_config.play.show_hidden_notes
+            || before.play.rhythm_note_colors != self.boot.profile_config.play.rhythm_note_colors
+            || before.play.color_quantize != self.boot.profile_config.play.color_quantize)
             && let Some(practice) = self.play.practice_session.as_mut()
             && practice.phase == PracticePhase::Config
         {

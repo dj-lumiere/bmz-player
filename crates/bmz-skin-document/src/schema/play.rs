@@ -192,6 +192,20 @@ pub struct SkinNoteSetDef {
     pub hlnbody_reactive: Vec<String>,
     #[serde(default, rename = "hlnbodyMiss", deserialize_with = "deserialize_skin_id_vec")]
     pub hlnbody_miss: Vec<String>,
+    /// Melodia extension, note colours by rhythm: seven images by rhythm class (4th, 8th, 12th,
+    /// 16th, 24th/48th/96th, 32nd/64th, other) drawn over the note of any lane.
+    #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
+    pub note_quant: Vec<String>,
+    #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
+    pub lnstart_quant: Vec<String>,
+    #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
+    pub lnend_quant: Vec<String>,
+    /// While held, like `lnbody`.
+    #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
+    pub lnbody_quant: Vec<String>,
+    /// Before held, like `lnactive`.
+    #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
+    pub lnactive_quant: Vec<String>,
     #[serde(default, deserialize_with = "deserialize_skin_id_vec")]
     pub mine: Vec<String>,
     #[serde(default, deserialize_with = "deserialize_skin_id_vec")]

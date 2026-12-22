@@ -2,7 +2,7 @@ use super::*;
 
 #[path = "play_layout.rs"]
 mod layout;
-pub(crate) use layout::PreparedNoteLayout;
+pub(crate) use layout::{PreparedNoteLayout, QuantPart};
 
 pub(super) fn notes_clip_candidate(document: &SkinDocument) -> bool {
     document.destination.iter().any(|entry| match entry {

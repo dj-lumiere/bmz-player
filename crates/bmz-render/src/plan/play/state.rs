@@ -164,6 +164,8 @@ pub(in crate::plan) fn build_play_skin_state(
         melodia_ticks: snapshot.melodia_ticks,
         cool_plus: snapshot.cool_plus,
         melodia_splits: snapshot.melodia_splits,
+        rhythm_colors: snapshot.rhythm_colors,
+        color_quantize: snapshot.color_quantize,
         melodia_sections: snapshot.melodia_sections,
         scroll_speed_shown_ms: (snapshot.rule_mode_index == 4)
             .then_some(snapshot.scroll_speed_changed_at)

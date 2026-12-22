@@ -120,6 +120,9 @@ pub struct SkinDrawState {
     pub cool_plus: crate::snapshot::CoolPlusView,
     /// Melodia: the score splits (play live, select for the row, result after the play).
     pub melodia_splits: crate::snapshot::MelodiaSplitView,
+    /// Note colours by rhythm and their colour quantize, options 40250-40253.
+    pub rhythm_colors: bool,
+    pub color_quantize: bmz_chart::rhythm::ColorQuantize,
     /// Melodia: the STREAM and VOLTAGE sections at the judge line.
     pub melodia_sections: crate::snapshot::MelodiaSectionView,
     /// Melodia: milliseconds since the scroll speed popup last started, `None` when it is off.
@@ -646,6 +649,8 @@ impl Default for SkinDrawState {
     fn default() -> Self {
         Self {
             melodia_splits: Default::default(),
+            rhythm_colors: false,
+            color_quantize: Default::default(),
             screen_size: [0, 0],
             lr2_result_flip: false,
             lr2_select_mode_index: -1,

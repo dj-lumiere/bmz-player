@@ -202,6 +202,7 @@ pub fn sample_play_scene() -> AppSceneSnapshot {
         tail_y: 0.45,
         alpha: 1.0,
         body_state: LongBodyState::Processing,
+        quant: None,
     });
     snapshot.visible_long_notes.push(VisibleLongNote {
         lane: Lane::Key6,
@@ -210,6 +211,7 @@ pub fn sample_play_scene() -> AppSceneSnapshot {
         tail_y: 0.82,
         alpha: 1.0,
         body_state: LongBodyState::Inactive,
+        quant: None,
     });
     snapshot.recent_judgements.push(DisplayJudgement {
         is_tick: false,

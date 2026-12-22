@@ -351,6 +351,13 @@ pub struct PlayDefaultsConfig {
     pub show_ln_tail_cap: bool,
     #[serde(default)]
     pub show_hidden_notes: bool,
+    /// Note colours by rhythm: a note takes the colour of its place inside the beat and keeps the
+    /// lane colour at its edges. Needs a skin with the quant note images (docs/skin.md).
+    #[serde(default)]
+    pub rhythm_note_colors: bool,
+    /// How far a note may sit from a simpler position and still take its colour. Colours only.
+    #[serde(default)]
+    pub color_quantize: bmz_chart::rhythm::ColorQuantize,
     #[serde(default)]
     pub hide_auto_scratch_notes: bool,
     #[serde(default)]
@@ -1652,6 +1659,8 @@ impl PlayDefaultsConfig {
             play_exit_hold_ms,
             show_ln_tail_cap,
             show_hidden_notes,
+            rhythm_note_colors,
+            color_quantize,
             hide_auto_scratch_notes,
             playback_seek_controls,
             pre_start_e3_quick_retry,
@@ -1691,6 +1700,8 @@ impl PlayDefaultsConfig {
             && *play_exit_hold_ms == other.play_exit_hold_ms
             && *show_ln_tail_cap == other.show_ln_tail_cap
             && *show_hidden_notes == other.show_hidden_notes
+            && *rhythm_note_colors == other.rhythm_note_colors
+            && *color_quantize == other.color_quantize
             && *hide_auto_scratch_notes == other.hide_auto_scratch_notes
             && *playback_seek_controls == other.playback_seek_controls
             && *pre_start_e3_quick_retry == other.pre_start_e3_quick_retry

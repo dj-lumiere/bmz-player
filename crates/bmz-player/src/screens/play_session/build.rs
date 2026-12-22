@@ -859,6 +859,8 @@ fn build_rule_session(
         bga_stretch: bga_stretch_from_profile(profile),
         show_ln_tail_cap: profile.play.show_ln_tail_cap,
         show_hidden_notes: profile.play.show_hidden_notes,
+        rhythm_note_colors: profile.play.rhythm_note_colors,
+        color_quantize: profile.play.color_quantize,
         practice_source_hidden_notes: None,
         hide_auto_scratch_notes: profile.play.hide_auto_scratch_notes,
         auto_scratch_lanes,
@@ -1438,10 +1440,8 @@ mod gauge_plan_tests {
         profile.play.rule_mode = RuleMode::Melodia;
         profile.play.gauge = crate::config::profile_config::GaugeTypeConfig::Easy;
         profile.play.gauge_auto_shift = crate::config::profile_config::GaugeAutoShiftConfig::Off;
-        let normal = PlaySessionOptions {
-            gauge_override: Some(GaugeType::Normal),
-            ..Default::default()
-        };
+        let normal =
+            PlaySessionOptions { gauge_override: Some(GaugeType::Normal), ..Default::default() };
         assert_eq!(
             gauge_plan(&profile, &normal, RuleMode::Melodia),
             (GaugeType::Hazard, GaugeAutoShiftMode::BestClear, GaugeType::AssistEasy)

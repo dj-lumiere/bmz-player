@@ -192,8 +192,7 @@ fn melodia_split_view(
     best_ex_score: Option<u32>,
 ) -> bmz_render::snapshot::MelodiaSplitView {
     let Some(splits) = session.score.splits.as_deref() else { return Default::default() };
-    let closed =
-        session.score.frozen || session.state == bmz_gameplay::session::PlayState::Failed;
+    let closed = session.score.frozen || session.state == bmz_gameplay::session::PlayState::Failed;
     bmz_render::snapshot::MelodiaSplitView {
         personal_best: best_ex_score,
         sum_of_best: splits.sum_of_best(),
@@ -228,8 +227,9 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
             session.rule_mode,
         ))
     };
-    let projected_best_ex_score =
-        best_ghost.map(|ghost| ghost_ex_score_at_progress(ghost, session.score.past_notes, session.rule_mode));
+    let projected_best_ex_score = best_ghost.map(|ghost| {
+        ghost_ex_score_at_progress(ghost, session.score.past_notes, session.rule_mode)
+    });
     let lane_render_now = lane_render_time(session, chart_now);
     let play_elapsed_time = if chart_now.0 < 0 { TimeUs(0) } else { chart_now };
     let gauge_graph_time_ms = (chart_now.0.max(0) / 1_000).clamp(0, i32::MAX as i64) as i32;
@@ -628,6 +628,9 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         keyoff_started_at: session.lane_keyoff_started_at.into(),
         show_ln_tail_cap: session.show_ln_tail_cap,
         show_hidden_notes: session.show_hidden_notes,
+        rhythm_colors: session.rhythm_note_colors,
+        color_quantize: session.color_quantize,
+        note_quants: Default::default(),
         // beatoraja の TIMER_HCN_ACTIVE / TIMER_HCN_DAMAGE: HCN passing 中のみアクティブ。
         hcn_active_ms: session
             .chart
@@ -719,6 +722,8 @@ pub fn update_render_snapshot_play_options(
     );
     snapshot.hidden_cover = session.hidden_cover;
     snapshot.show_hidden_notes = session.show_hidden_notes;
+    snapshot.rhythm_colors = session.rhythm_note_colors;
+    snapshot.color_quantize = session.color_quantize;
     snapshot.judge_timing_offset_ms = judge_timing_offset_ms(session);
     snapshot.judge_timing_auto_adjust = session.input_offset_auto_adjust_enabled;
 }

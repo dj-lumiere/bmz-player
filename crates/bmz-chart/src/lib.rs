@@ -8,6 +8,7 @@ pub mod kaleid;
 pub mod lr2_random;
 pub mod model;
 pub mod practice;
+pub mod rhythm;
 pub mod sound_asset;
 pub mod start_margin;
 pub mod text;

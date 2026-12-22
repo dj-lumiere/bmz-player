@@ -1,6 +1,6 @@
 use super::*;
-use crate::skin::{PreparedNoteLayout, SkinImageScale, TextureRegion};
-use crate::snapshot::VisibleNote;
+use crate::skin::{PreparedNoteLayout, QuantPart, SkinImageScale, TextureRegion};
+use crate::snapshot::{LongBodyState, VisibleNote};
 use bmz_core::judge::Judge;
 
 pub(super) fn push_document_playfield(
@@ -129,6 +129,15 @@ fn push_document_long_notes(
             && let Some(item) = notes.body_item(body.lane, rect, body.mode, body.body_state)
         {
             append_document_item(commands, skin, skin_state, item);
+            // The damage art of a hell charge note stays as it is.
+            let held = body.body_state.is_processing();
+            if body.body_state != LongBodyState::HcnDamage
+                && let Some(class) = body.quant
+                && let Some(item) =
+                    notes.quant_item(body.lane, rect, QuantPart::LnBody { held }, class)
+            {
+                append_document_item(commands, skin, skin_state, item);
+            }
         }
 
         let note_height = notes.note_height(body.lane).unwrap_or(NOTE_HEIGHT);
@@ -138,6 +147,11 @@ fn push_document_long_notes(
                 notes.cap_item_for_state(body.lane, rect, body.mode, false, body.body_state)
         {
             append_document_item(commands, skin, skin_state, item);
+            if let Some(class) = body.quant
+                && let Some(item) = notes.quant_item(body.lane, rect, QuantPart::LnStart, class)
+            {
+                append_document_item(commands, skin, skin_state, item);
+            }
         }
         if (!matches!(body.mode, LongNoteMode::Ln | LongNoteMode::Hln)
             || snapshot.show_ln_tail_cap
@@ -148,6 +162,11 @@ fn push_document_long_notes(
                 notes.cap_item_for_state(body.lane, rect, body.mode, true, body.body_state)
         {
             append_document_item(commands, skin, skin_state, item);
+            if let Some(class) = body.quant
+                && let Some(item) = notes.quant_item(body.lane, rect, QuantPart::LnEnd, class)
+            {
+                append_document_item(commands, skin, skin_state, item);
+            }
         }
         apply_draw_command_alpha_offset(&mut commands[start..], notes.alpha_offset());
         apply_draw_command_alpha(&mut commands[start..], body.alpha);
@@ -188,6 +207,18 @@ fn push_document_lane(
                 };
                 if let Some(item) = item {
                     append_document_item(commands, skin, skin_state, item);
+                    let part = match note.kind {
+                        NoteVisualKind::LnStart => Some(QuantPart::LnStart),
+                        NoteVisualKind::LnEnd => Some(QuantPart::LnEnd),
+                        NoteVisualKind::Tap => Some(QuantPart::Note),
+                        NoteVisualKind::Invisible => None,
+                    };
+                    if let Some(part) = part
+                        && let Some(&class) = snapshot.note_quants.get(&note.time)
+                        && let Some(item) = notes.quant_item(lane, rect, part, class)
+                    {
+                        append_document_item(commands, skin, skin_state, item);
+                    }
                 } else {
                     let color = match note.kind {
                         NoteVisualKind::Invisible => HIDDEN_NOTE_OUTLINE,

@@ -1,5 +1,6 @@
 use super::super::projection::PlayfieldView;
 use super::*;
+use bmz_chart::rhythm;
 
 pub(in crate::screens::play_snapshot) fn populate_visible_playfield(
     snapshot: &mut RenderSnapshot,
@@ -214,6 +215,15 @@ fn populate_visible_notes(
                         }
                     };
                     if let Some(y) = y {
+                        if snapshot.rhythm_colors {
+                            let class = rhythm::note_class(
+                                session.chart,
+                                session.timing_map,
+                                note,
+                                snapshot.color_quantize,
+                            );
+                            snapshot.note_quants.insert(note.time, class);
+                        }
                         snapshot.visible_notes[output_lane.index()].push(VisibleNote {
                             lane: output_lane,
                             time: note.time,
@@ -417,6 +427,15 @@ fn populate_visible_long_notes(
         {
             continue;
         }
+        let quant = snapshot.rhythm_colors.then(|| {
+            rhythm::chart_class(
+                session.chart,
+                session.timing_map,
+                long.start_tick,
+                long.start_sub_tick,
+                snapshot.color_quantize,
+            )
+        });
         snapshot.visible_long_notes.push(VisibleLongNote {
             lane: session.output_lane(long.lane),
             mode,
@@ -424,6 +443,7 @@ fn populate_visible_long_notes(
             tail_y: tail.clamp(0.0, 1.0),
             alpha,
             body_state,
+            quant,
         });
     }
 }

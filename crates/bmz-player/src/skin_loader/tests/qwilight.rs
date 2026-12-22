@@ -660,6 +660,7 @@ fn prepare_installed_qwilight(
             tail_y: 0.75,
             alpha: 1.0,
             body_state: LongBodyState::Inactive,
+            quant: None,
         }],
         ..Default::default()
     };

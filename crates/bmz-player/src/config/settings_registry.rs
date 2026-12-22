@@ -73,6 +73,8 @@ impl SettingsEntryId {
         Self::PlayExitHoldMs,
         Self::NoteRetention,
         Self::ShowLnTailCap,
+        Self::RhythmNoteColors,
+        Self::ColorQuantize,
         Self::GuideSe,
     ];
 
@@ -290,6 +292,8 @@ impl SettingsEntryId {
             Self::PlayKeysoundOnMiss => "MISS KEYSOUND",
             Self::NoteRetention => "NOTE RETENTION",
             Self::ShowLnTailCap => "LN TAIL CAP",
+            Self::RhythmNoteColors => "RHYTHM NOTE COLORS",
+            Self::ColorQuantize => "COLOR QUANTIZE",
             Self::ShowHiddenNotes => "SHOW HIDDEN NOTES",
             Self::GuideSe => "GUIDE SE",
             Self::ChartReplicationMode => "CHART REPLICATION",
@@ -448,6 +452,8 @@ impl SettingsEntryId {
             Self::PlayKeysoundOnMiss => "settings-entry-description-play-keysound-on-miss",
             Self::NoteRetention => "settings-entry-description-note-retention",
             Self::ShowLnTailCap => "settings-entry-description-show-ln-tail-cap",
+            Self::RhythmNoteColors => "settings-entry-description-rhythm-note-colors",
+            Self::ColorQuantize => "settings-entry-description-color-quantize",
             Self::ShowHiddenNotes => "settings-entry-description-show-hidden-notes",
             Self::GuideSe => "settings-entry-description-guide-se",
             Self::ChartReplicationMode => "settings-entry-description-chart-replication-mode",
@@ -873,10 +879,7 @@ mod tests {
             shown.push(format_settings_value(&profile, SettingsEntryId::DoubleOption));
             assert!(adjust_settings_value(&mut profile, SettingsEntryId::DoubleOption, 1));
         }
-        assert_eq!(
-            shown[4..],
-            ["FULL RANDOM", "FULL S-RANDOM", "FULL RANDOM+", "FULL S-RANDOM+"]
-        );
+        assert_eq!(shown[4..], ["FULL RANDOM", "FULL S-RANDOM", "FULL RANDOM+", "FULL S-RANDOM+"]);
         assert_eq!(profile.play.double_option, DoubleOptionConfig::Off);
     }
 
@@ -1185,15 +1188,25 @@ mod melodia_gauge_tests {
         profile.play.gauge = GaugeTypeConfig::Normal;
         assert!(adjust_settings_value(&mut profile, SettingsEntryId::Gauge, 1));
         profile.play.rule_mode = RuleMode::Melodia;
-        let before = (profile.play.gauge, profile.play.gauge_auto_shift, profile.play.bottom_shiftable_gauge);
-        for id in
-            [SettingsEntryId::Gauge, SettingsEntryId::GaugeAutoShift, SettingsEntryId::BottomShiftableGauge]
-        {
+        let before = (
+            profile.play.gauge,
+            profile.play.gauge_auto_shift,
+            profile.play.bottom_shiftable_gauge,
+        );
+        for id in [
+            SettingsEntryId::Gauge,
+            SettingsEntryId::GaugeAutoShift,
+            SettingsEntryId::BottomShiftableGauge,
+        ] {
             assert!(!adjust_settings_value(&mut profile, id, 1), "{id:?}");
             assert!(format_settings_value(&profile, id).contains("fixed"));
         }
         assert_eq!(
-            (profile.play.gauge, profile.play.gauge_auto_shift, profile.play.bottom_shiftable_gauge),
+            (
+                profile.play.gauge,
+                profile.play.gauge_auto_shift,
+                profile.play.bottom_shiftable_gauge
+            ),
             before
         );
         // An unrelated setting still changes.

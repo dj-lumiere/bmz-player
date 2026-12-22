@@ -60,7 +60,7 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
             ui.add_enabled_ui(!ln_fixed, |ui| {
             egui::ComboBox::new("profile_ln_mode", tr!(text, "profile-play-ln-mode"))
                 .selected_text(if ln_fixed {
-                    "HCN (fixed)".to_string()
+                    tr!(text, "profile-play-ln-mode-melodia-fixed")
                 } else {
                     profile.play.ln_mode_policy.display_label().to_string()
                 })
@@ -79,8 +79,9 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                 ui.add_enabled_ui(false, |ui| {
                     ui.label(format!("{}: HAZARD", tr!(text, "profile-play-gauge")));
                     ui.label(format!(
-                        "{}: AUTO SHIFT, HAZARD to GRACE",
-                        tr!(text, "profile-play-gauge-auto-shift")
+                        "{}: {}",
+                        tr!(text, "profile-play-gauge-auto-shift"),
+                        tr!(text, "profile-play-melodia-gauge-shift")
                     ));
                     ui.label(format!("{}: GRACE", tr!(text, "profile-play-gas-floor")));
                 });
@@ -323,12 +324,13 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         let mut auto_scratch = profile.play.assist.auto_scratch;
-                        if ui.checkbox(&mut auto_scratch, "AUTO SCRATCH").changed() {
+                        let label = tr!(text, "profile-play-auto-scratch");
+                        if ui.checkbox(&mut auto_scratch, &label).changed() {
                             profile.play.set_auto_scratch(auto_scratch);
                         }
                         let help = crate::config::settings_registry::SettingsEntryId::AssistAutoScratch
                             .description_key_for(profile);
-                        setting_help(ui, text, "AUTO SCRATCH", help);
+                        setting_help(ui, text, &label, help);
                     });
                     ui.horizontal_wrapped(|ui| {
                         let label = tr!(text, "profile-play-hide-auto-scratch-notes");

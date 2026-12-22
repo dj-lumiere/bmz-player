@@ -195,8 +195,9 @@ impl WinitApp {
     /// Judges every stored replay again under the Melodia rule, in the background.
     pub(in crate::app) fn spawn_melodia_rescore(&mut self) {
         if self.jobs.pending_rescore.is_some() || self.jobs.pending_replay_import.is_some() {
+            let text = Localizer::new(self.boot.profile_config.ui.locale());
             if let Some(egui) = self.ui.egui.as_mut() {
-                egui.set_rescore_status("an import or rescore is already running".to_string(), true);
+                egui.set_rescore_status(text.text("rescore-busy"), true);
             }
             return;
         }
@@ -232,9 +233,10 @@ impl WinitApp {
             })
             .expect("failed to spawn the Melodia rescore thread");
         self.jobs.pending_rescore = Some(PendingRescore { finished: rx, done, total, cancel });
+        let text = Localizer::new(self.boot.profile_config.ui.locale());
         if let Some(egui) = self.ui.egui.as_mut() {
             egui.set_rescore_progress(Some(ReplayImportProgress::default()));
-            egui.set_rescore_status("rescoring replays under the Melodia rule".to_string(), false);
+            egui.set_rescore_status(text.text("rescore-started"), false);
         }
         tracing::info!("started Melodia rescore");
     }
@@ -244,8 +246,9 @@ impl WinitApp {
             return;
         };
         pending.cancel.store(true, Ordering::Relaxed);
+        let text = Localizer::new(self.boot.profile_config.ui.locale());
         if let Some(egui) = self.ui.egui.as_mut() {
-            egui.set_rescore_status("cancelling the rescore...".to_string(), false);
+            egui.set_rescore_status(text.text("rescore-cancelling"), false);
         }
     }
 
@@ -263,8 +266,9 @@ impl WinitApp {
         let mut keep_pending = true;
         match pending.finished.try_recv() {
             Ok(Ok(summary)) => {
-                let text = summary.summary();
-                tracing::info!(summary = %text, "Melodia rescore finished");
+                tracing::info!(summary = %summary.summary(), "Melodia rescore finished");
+                let locale = self.boot.profile_config.ui.locale();
+                let text = rescore_summary_text(&summary, Localizer::new(locale));
                 self.refresh_player_stats_snapshot();
                 self.invalidate_select_folder_summaries();
                 self.reload_select_items();
@@ -276,17 +280,21 @@ impl WinitApp {
             }
             Ok(Err(error)) => {
                 tracing::error!(error = %format_error_chain(&error), "Melodia rescore failed");
+                let text = Localizer::new(self.boot.profile_config.ui.locale());
                 if let Some(egui) = self.ui.egui.as_mut() {
                     egui.set_rescore_progress(None);
-                    egui.set_rescore_status(format!("rescore failed: {error:#}"), true);
+                    let mut args = FluentArgs::new();
+                    args.set("error", format!("{error:#}"));
+                    egui.set_rescore_status(text.format("rescore-failed", &args), true);
                 }
                 keep_pending = false;
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
+                let text = Localizer::new(self.boot.profile_config.ui.locale());
                 if let Some(egui) = self.ui.egui.as_mut() {
                     egui.set_rescore_progress(None);
-                    egui.set_rescore_status("the rescore worker stopped".to_string(), true);
+                    egui.set_rescore_status(text.text("rescore-worker-stopped"), true);
                 }
                 keep_pending = false;
             }
@@ -294,5 +302,45 @@ impl WinitApp {
         if keep_pending {
             self.jobs.pending_rescore = Some(pending);
         }
+    }
+}
+
+/// The rescore result in the player's language.
+fn rescore_summary_text(summary: &crate::rescore::RescoreSummary, text: Localizer) -> String {
+    let mut args = FluentArgs::new();
+    args.set("total", summary.total);
+    args.set("rescored", summary.rescored);
+    args.set("unchanged", summary.unchanged);
+    args.set("skipped", summary.skipped_total());
+    args.set("failed", summary.failed.len());
+    let mut lines = vec![text.format("rescore-summary", &args)];
+    if summary.cancelled {
+        lines[0].push_str(&text.text("rescore-summary-cancelled"));
+    }
+    for (reason, count) in &summary.skipped {
+        let mut args = FluentArgs::new();
+        args.set("count", *count);
+        args.set("reason", text.text(rescore_skip_reason_key(*reason)));
+        lines.push(text.format("rescore-skipped-line", &args));
+    }
+    for (path, error) in summary.failed.iter().take(5) {
+        let mut args = FluentArgs::new();
+        args.set("path", path.display().to_string());
+        args.set("error", error.to_string());
+        lines.push(text.format("rescore-failed-line", &args));
+    }
+    lines.join("\n")
+}
+
+fn rescore_skip_reason_key(reason: crate::rescore::SkipReason) -> &'static str {
+    use crate::rescore::SkipReason;
+    match reason {
+        SkipReason::MissingChart => "rescore-skip-missing-chart",
+        SkipReason::UnsupportedMode => "rescore-skip-unsupported-mode",
+        SkipReason::UnsupportedLnPolicy => "rescore-skip-ln-policy",
+        SkipReason::Assist => "rescore-skip-assist",
+        SkipReason::Autoplay => "rescore-skip-autoplay",
+        SkipReason::ScoreSaveDisabled => "rescore-skip-score-save-disabled",
+        SkipReason::ReplayUnreadable => "rescore-skip-replay-unreadable",
     }
 }

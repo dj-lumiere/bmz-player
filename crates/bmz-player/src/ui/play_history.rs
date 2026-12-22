@@ -57,12 +57,19 @@ pub(super) fn build_play_history_section(
             egui::Grid::new("play_history_grid").striped(true).spacing([12.0, 4.0]).show(
                 ui,
                 |ui| {
-                    for label in ["DATE", "CLEAR", "EX", "BP", "RULE", "VER"] {
-                        ui.weak(label);
+                    for key in [
+                        "play-history-date",
+                        "play-history-clear",
+                        "play-history-ex",
+                        "play-history-bp",
+                        "play-history-rule",
+                        "play-history-version",
+                    ] {
+                        ui.weak(text.text(key));
                     }
                     ui.end_row();
                     for row in rows {
-                        history_row(ui, row);
+                        history_row(ui, row, text);
                         ui.end_row();
                     }
                 },
@@ -70,7 +77,7 @@ pub(super) fn build_play_history_section(
         });
 }
 
-fn history_row(ui: &mut egui::Ui, row: &ScoreHistoryEntry) {
+fn history_row(ui: &mut egui::Ui, row: &ScoreHistoryEntry, text: Localizer) {
     let melodia = row.rule_mode == "Melodia";
     let at = crate::datetime::local_datetime(row.played_at);
     ui.label(format!(
@@ -81,7 +88,11 @@ fn history_row(ui: &mut egui::Ui, row: &ScoreHistoryEntry) {
     ui.label(row.ex_score.to_string());
     ui.label(row.bp.to_string());
     ui.label(&row.rule_mode);
-    let rescored = if row.source_kind == ScoreSourceKind::Rescored { " (rescored)" } else { "" };
+    let rescored = if row.source_kind == ScoreSourceKind::Rescored {
+        format!(" ({})", text.text("play-history-rescored"))
+    } else {
+        String::new()
+    };
     ui.label(match (melodia, row.melodia_rule_version) {
         (false, _) => "-".to_string(),
         (true, version) => format!("v{version}{rescored}"),

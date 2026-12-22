@@ -63,10 +63,11 @@ pub(in crate::ui::profile_panel) fn build_profile_key_config_section(
                 "profile_key_config_slot",
                 tr!(section.text, "profile-key-config-slot"),
             )
-            .selected_text(section.key_config.slot.suffix())
+            .selected_text(key_binding_slot_label(section.key_config.slot, section.text))
             .show_ui(ui, |ui| {
                 for &slot in slots {
-                    ui.selectable_value(&mut section.key_config.slot, slot, slot.suffix());
+                    let label = key_binding_slot_label(slot, section.text);
+                    ui.selectable_value(&mut section.key_config.slot, slot, label);
                 }
             });
             if previous_section != section.key_config.section
@@ -212,4 +213,20 @@ fn build_eight_key_hispeed_rows(ui: &mut egui::Ui, section: &mut ProfileSectionC
                 ui.end_row();
             }
         });
+}
+
+/// The input slot name in the player's language, with the order of a second or third controller.
+fn key_binding_slot_label(slot: KeyBindingSlot, text: Localizer) -> String {
+    let key = match slot.first_of_device() {
+        KeyBindingSlot::KeyboardPrimary => "key-slot-keyboard",
+        KeyBindingSlot::KeyboardSecondary => "key-slot-keyboard-sub",
+        KeyBindingSlot::Controller1P => "key-slot-controller-1p",
+        KeyBindingSlot::Controller2P => "key-slot-controller-2p",
+        KeyBindingSlot::Midi => "key-slot-midi",
+        _ => "key-slot-controller",
+    };
+    match slot.controller_ordinal() {
+        0 => text.text(key),
+        ordinal => format!("{} {}", text.text(key), ordinal + 1),
+    }
 }

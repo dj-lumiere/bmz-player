@@ -94,22 +94,21 @@ pub(super) fn build_rescore_section(
     form: &mut RescoreForm,
     request: &mut bool,
     cancel: &mut bool,
-    _text: Localizer,
+    text: Localizer,
 ) {
     let RescoreForm { progress, feedback } = form;
-    SettingsSection::new(SettingsPage::Import, "Melodia Rescore")
-        .scope(tr!(_text, "settings-scope-profile"))
+    SettingsSection::new(SettingsPage::Import, tr!(text, "rescore-title"))
+        .scope(tr!(text, "settings-scope-profile"))
         .subpage(1)
         .id_salt("settings_replay_rescore")
         .show(ui, |ui| {
-            ui.label(
-                "保存済みのReplay (beatorajaから取り込んだ.brdを含む) の入力を、Melodiaルールで判定し直して記録します。",
-            );
-            ui.label(
-                "先に「Replayをインポート」で.brdを取り込んでください。Melodiaの記録は元の記録と別に保存し、ベストは良くなる場合だけ更新します。",
-            );
-            ui.label("何度実行しても同じReplayの記録は増えません。");
-            if ui.add_enabled(progress.is_none(), egui::Button::new("MelodiaでReplayを再採点")).clicked() {
+            ui.label(tr!(text, "rescore-help"));
+            ui.label(tr!(text, "rescore-help-import"));
+            ui.label(tr!(text, "rescore-help-repeat"));
+            if ui
+                .add_enabled(progress.is_none(), egui::Button::new(tr!(text, "rescore-run")))
+                .clicked()
+            {
                 *request = true;
             }
             if let Some(progress) = progress {
@@ -123,7 +122,7 @@ pub(super) fn build_rescore_section(
                         .show_percentage()
                         .text(format!("{} / {}", progress.done, progress.total)),
                 );
-                if ui.button("再採点をキャンセル").clicked() {
+                if ui.button(tr!(text, "rescore-cancel")).clicked() {
                     *cancel = true;
                 }
             }

@@ -118,6 +118,8 @@ pub struct SkinDrawState {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count, threshold and latest-judgement flags.
     pub cool_plus: crate::snapshot::CoolPlusView,
+    /// Melodia: the STREAM and VOLTAGE sections at the judge line.
+    pub melodia_sections: crate::snapshot::MelodiaSectionView,
     /// Melodia: milliseconds since the scroll speed popup last started, `None` when it is off.
     pub scroll_speed_shown_ms: Option<i32>,
     /// Melodia: the selected row's exact max score and ticks, 0 when unknown.
@@ -718,6 +720,7 @@ impl Default for SkinDrawState {
             melodia_judged_max: 0,
             melodia_ticks: 0,
             cool_plus: Default::default(),
+            melodia_sections: Default::default(),
             scroll_speed_shown_ms: None,
             select_melodia_max_score: 0,
             select_melodia_ticks: 0,

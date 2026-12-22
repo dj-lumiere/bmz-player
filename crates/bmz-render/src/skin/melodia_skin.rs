@@ -138,7 +138,7 @@ pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
 pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
 
-/// Melodia number ids: 40301, 40320-40326, 40340-40343, 40400-40412.
+/// Melodia number ids: 40301, 40320-40326, 40340-40343, 40360-40363, 40400-40412.
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
         return None;
@@ -177,6 +177,18 @@ pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Opt
         // The COOL+ count of the play (live in play, final in the result) and its threshold in ms.
         40342 => Some(i64::from(state.cool_plus.count)),
         40343 => Some(i64::from(state.cool_plus.threshold_ms)),
+        // STREAM length and the measure played, then the same for VOLTAGE. 0 outside a section.
+        // 40364 is left for VOLTAGE.
+        40360..=40363 => {
+            let section = if ref_id < 40362 {
+                state.melodia_sections.stream
+            } else {
+                state.melodia_sections.voltage
+            };
+            Some(i64::from(section.map_or(0, |section| {
+                if ref_id % 2 == 0 { section.measures } else { section.measure }
+            })))
+        }
         40400..=40411 => recent_offsets(state).nth((ref_id - 40400) as usize),
         40412 => Some(recent_offsets(state).count() as i64),
         _ => None,
@@ -207,7 +219,8 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 }
 
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
-/// and 40210 (the lamp is HAZARD CLEAR), and 40220 / 40221 (the latest judgement on 1P / 2P was a COOL+).
+/// and 40210 (the lamp is HAZARD CLEAR), 40220 / 40221 (the latest judgement on 1P / 2P was a
+/// COOL+), and 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
         40004 => Some(state.key_mode == KeyMode::K4),
@@ -218,6 +231,8 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
         // The latest judgement on 1P / 2P was a COOL+.
         40220 | 40221 => Some(melodia_on(state) && state.cool_plus.last[(op - 40220) as usize]),
+        40230 => Some(melodia_on(state) && state.melodia_sections.stream.is_some()),
+        40231 => Some(melodia_on(state) && state.melodia_sections.voltage.is_some()),
         40200..=40203 => {
             let grade = if state.select_screen {
                 select_melodia_grade(state)
@@ -502,6 +517,25 @@ mod tests {
         let other = SkinDrawState { score_per_note: 2, cool_plus: view, ..Default::default() };
         assert_eq!(melodia_option(40220, &other), Some(false));
         assert_eq!(melodia_number(40342, &other), None);
+    }
+
+    #[test]
+    fn section_ids_follow_the_play_and_stay_off_under_other_rules() {
+        use crate::snapshot::{MelodiaSectionView, SectionProgress};
+        let view = MelodiaSectionView {
+            stream: Some(SectionProgress { measure: 2, measures: 5 }),
+            voltage: None,
+        };
+        let state =
+            SkinDrawState { score_per_note: 300, melodia_sections: view, ..Default::default() };
+        assert_eq!(melodia_option(40230, &state), Some(true));
+        assert_eq!(melodia_option(40231, &state), Some(false));
+        let numbers = [40360, 40361, 40362, 40363].map(|id| melodia_number(id, &state));
+        assert_eq!(numbers, [Some(5), Some(2), Some(0), Some(0)]);
+        let other =
+            SkinDrawState { score_per_note: 2, melodia_sections: view, ..Default::default() };
+        assert_eq!(melodia_option(40230, &other), Some(false));
+        assert_eq!(melodia_number(40360, &other), None);
     }
 
     #[test]

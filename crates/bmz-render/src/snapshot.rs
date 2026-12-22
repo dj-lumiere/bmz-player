@@ -29,6 +29,22 @@ pub struct CoolPlusView {
     pub last: [bool; 2],
 }
 
+/// Where the play stands in a Melodia STREAM or VOLTAGE section.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SectionProgress {
+    /// The measure of the section being played, from 1.
+    pub measure: u32,
+    /// The length of the section in measures.
+    pub measures: u32,
+}
+
+/// The sections the judge line is inside of. All `None` under other rules.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MelodiaSectionView {
+    pub stream: Option<SectionProgress>,
+    pub voltage: Option<SectionProgress>,
+}
+
 /// The BPM a skin shows where it differs from the BPM the lane scrolls by (Melodia keeps the
 /// scroll constant but shows the chart's own BPM).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -627,6 +643,8 @@ pub struct RenderSnapshot {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count, threshold and latest-judgement flags.
     pub cool_plus: CoolPlusView,
+    /// Melodia: the STREAM and VOLTAGE sections at the judge line.
+    pub melodia_sections: MelodiaSectionView,
     /// The chart's own BPM, when the lane scrolls by another.
     pub chart_bpm: Option<ChartBpm>,
     /// Melodia: when the scroll speed popup last started (READY, then every speed change).

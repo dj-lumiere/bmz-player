@@ -48,6 +48,8 @@ pub struct ChartMetadata {
     /// Melodia: the BPM and STOP events of the chart as written, kept when the scroll changes are
     /// taken away. Only what the player is shown reads them. `None` shows the chart's own events.
     pub melodia_original_timing: Option<std::sync::Arc<Vec<TimingEvent>>>,
+    /// Melodia: the STREAM and VOLTAGE sections a skin shows, fixed when the chart is prepared.
+    pub melodia_sections: Option<std::sync::Arc<MelodiaSections>>,
     /// The first player's note count of a G-BATTLE chart whose second-player lanes copy the first
     /// player's chart (no opponent given): the count before the copy, plus what the assists changed
     /// on the first player's lanes. `None` for every other chart.
@@ -181,6 +183,7 @@ impl Default for ChartMetadata {
             source_note_counts: None,
             melodia_long_ticks: None,
             melodia_original_timing: None,
+            melodia_sections: None,
             battle_first_player_total: None,
             start_note_margin: TimeUs(0),
             free_zones: Vec::new(),
@@ -572,6 +575,25 @@ pub struct BgaEvent {
 pub enum BgaAssetKind {
     Static,
     Video,
+}
+
+/// One STREAM or VOLTAGE section. It is on from `start` to `end`, and it is as many measures long
+/// as there are `later_measures` plus one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MelodiaSection {
+    pub start: TimeUs,
+    pub end: TimeUs,
+    /// When the second, third, ... measure of the section begins.
+    pub later_measures: Vec<TimeUs>,
+}
+
+/// The sections of each kind, in time order and apart from each other.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MelodiaSections {
+    /// Runs of notes at a 16th-note interval or denser, at least a measure long.
+    pub stream: Vec<MelodiaSection>,
+    /// Stretches near a local peak of the note density.
+    pub voltage: Vec<MelodiaSection>,
 }
 
 #[derive(Debug, Clone)]

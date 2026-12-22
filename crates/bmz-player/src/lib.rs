@@ -53,6 +53,7 @@ mod latency_environment;
 pub mod ln_policy;
 pub mod logging;
 pub mod obs;
+mod melodia_sections;
 pub mod paths;
 mod play_presentation;
 pub mod practice_ui;

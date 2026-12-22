@@ -152,6 +152,7 @@ pub(super) fn normalize_metadata(input: &IntermediateMetadata) -> ChartMetadata 
         source_note_counts: None,
         melodia_long_ticks: None,
         melodia_original_timing: None,
+        melodia_sections: None,
         battle_first_player_total: None,
         start_note_margin: TimeUs(0),
         free_zones: Vec::new(),

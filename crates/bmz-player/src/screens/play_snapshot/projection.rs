@@ -274,6 +274,7 @@ impl PlayfieldProjection {
         snapshot.stop_lines.clear();
         snapshot.time_lines.clear();
         apply_chart_text(snapshot, &self.chart, chart_now, self.chart_miss_text);
+        snapshot.melodia_sections = crate::melodia_sections::section_view(&self.chart, chart_now);
         snapshot.now_bpm = self.timing_map.bpm_at_time(lane_now);
         snapshot.chart_bpm = self.cache.chart_bpm(lane_now);
         snapshot.playback_rate_percent = Some(self.playback_rate_percent);

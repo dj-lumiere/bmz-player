@@ -471,6 +471,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         melodia_max_score: session.score.melodia_max,
         melodia_judged_max: session.score.melodia_judged_max,
         melodia_ticks: session.score.melodia_ticks,
+        melodia_sections: crate::melodia_sections::section_view(&session.chart, chart_now),
         cool_plus: bmz_render::snapshot::CoolPlusView {
             count: session.score.cool_plus,
             threshold_ms: (session.score.cool_plus_limit_us / 1_000) as u32,

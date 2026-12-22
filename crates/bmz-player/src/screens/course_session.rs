@@ -226,6 +226,12 @@ impl ActiveCourseSession {
             ClearType::Failed
         } else {
             match assist_level {
+                // Melodia's one assist lamp is ASSIST CLEAR (the LIGHT ASSIST EASY slot)
+                AssistLevel::Assist | AssistLevel::LightAssist
+                    if self.rule_mode == RuleMode::Melodia =>
+                {
+                    ClearType::LightAssistEasy
+                }
                 AssistLevel::Assist => ClearType::AssistEasy,
                 AssistLevel::LightAssist => ClearType::LightAssistEasy,
                 AssistLevel::None => {

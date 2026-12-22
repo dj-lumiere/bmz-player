@@ -1574,10 +1574,11 @@ fn transform_chart_for_play(
     if applied_double_option == DoubleOption::BattleAutoScratch {
         chart.metadata.source_note_counts = Some(crate::ir::payload::chart_note_counts(&chart));
     }
-    let mut assist_runtime = crate::assist::apply_chart_assists(
+    let mut assist_runtime = crate::assist::apply_chart_assists_for_rule(
         &mut chart,
         options.assist,
         options.arrange_seed.unwrap_or(0),
+        options.rule_mode == RuleMode::Melodia,
     );
     let arrange = if seven_to_six || seven_to_eight {
         normalize_arrange_for_scratchless_conversion(options.arrange)

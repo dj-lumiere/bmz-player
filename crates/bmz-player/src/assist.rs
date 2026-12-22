@@ -106,7 +106,20 @@ pub fn apply_chart_assists(
     config: AssistOptionConfig,
     seed: i64,
 ) -> AssistRuntime {
-    let configured_mask = configured_mask(config);
+    apply_chart_assists_for_rule(chart, config, seed, false)
+}
+
+/// `apply_chart_assists` for a rule. Under Melodia the judgement depends on time only, so taking
+/// the scroll changes away (CONSTANT) is a view setting like the hi-speed and no assist.
+pub fn apply_chart_assists_for_rule(
+    chart: &mut PlayableChart,
+    config: AssistOptionConfig,
+    seed: i64,
+    melodia: bool,
+) -> AssistRuntime {
+    let constant_is_assist = !melodia;
+    let configured_mask =
+        configured_mask(config) & if constant_is_assist { u32::MAX } else { !CONSTANT_MASK };
     let variable_bpm = chart.timing_events.iter().any(|event| {
         matches!(event.kind, TimingEventKind::BpmChange { bpm } if (bpm - chart.metadata.initial_bpm).abs() > f64::EPSILON)
     });
@@ -144,7 +157,7 @@ pub fn apply_chart_assists(
     match config.scroll_mode {
         AssistScrollMode::Off => {}
         AssistScrollMode::Remove => {
-            if remove_scroll_changes(chart) {
+            if remove_scroll_changes(chart) && constant_is_assist {
                 mark_effect(&mut runtime, CONSTANT_MASK, AssistLevel::LightAssist);
             }
         }
@@ -840,6 +853,18 @@ mod tests {
         );
         assert_eq!(scaled.long_note_release_margin_us, 100_000);
         assert_eq!(scaled.long_scratch_release_margin_us, 60_000);
+    }
+
+    #[test]
+    fn melodia_takes_the_scroll_changes_away_without_an_assist() {
+        let config = AssistOptionConfig { scroll_mode: AssistScrollMode::Remove, ..Default::default() };
+        let mut melodia = chart();
+        let runtime = apply_chart_assists_for_rule(&mut melodia, config, 1, true);
+        assert_eq!(runtime.level, AssistLevel::None);
+        assert_eq!((runtime.effective_mask, runtime.configured_mask), (0, 0));
+        assert!(melodia.timing_events.is_empty());
+        let mut other = chart();
+        assert_eq!(apply_chart_assists(&mut other, config, 1).level, AssistLevel::LightAssist);
     }
 
     #[test]

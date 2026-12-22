@@ -113,7 +113,7 @@ pub fn apply_placeholder_session_visuals(
     let melodia = rule_mode == RuleMode::Melodia;
     let target_green_number = crate::config::play::target_value_for_rule(
         melodia,
-        mode_config.scroll_speed_hundredths,
+        mode_config.scroll_speed_tenths,
         mode_config.target_green_number,
     );
     let classic_hsfix_scale = crate::screens::play_snapshot::classic_hsfix_scale_for_option(

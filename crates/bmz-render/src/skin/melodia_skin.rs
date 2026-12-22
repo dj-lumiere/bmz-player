@@ -6,7 +6,7 @@ use bmz_gameplay::grade::MelodiaGrade;
 use super::*;
 
 /// `SkinDrawState::score_per_note` of a Melodia play.
-const MELODIA_SCORE_PER_NOTE: u32 = 300;
+pub(in crate::skin) const MELODIA_SCORE_PER_NOTE: u32 = 300;
 
 pub(in crate::skin) fn melodia_on(state: &SkinDrawState) -> bool {
     state.score_per_note == MELODIA_SCORE_PER_NOTE && !state.select_screen
@@ -374,6 +374,26 @@ mod tests {
         // Outside the Melodia rule the plain 370 value comes back.
         let other = SkinDrawState { score_per_note: 2, ..select };
         assert_eq!(skin_number(40350, &other), Some(7));
+    }
+
+    #[test]
+    fn refs_40350_and_40351_pick_the_lamp_frames_of_an_image() {
+        // A lamp image with a ref picks its frame through the image index table, not the numbers.
+        let result = SkinDrawState {
+            score_per_note: 300,
+            select_clear_index: 7,
+            hazard_clear: true,
+            previous_best_clear_index: None,
+            result_failed: Some(false),
+            ..Default::default()
+        };
+        let frame = crate::skin::skin_image_index_number;
+        assert_eq!(frame(40350, &result), Some(11));
+        assert_eq!(frame(40351, &result), frame(371, &result));
+        let normal = SkinDrawState { select_clear_index: 5, hazard_clear: false, ..result.clone() };
+        assert_eq!(frame(40350, &normal), Some(5));
+        let other = SkinDrawState { score_per_note: 2, ..result };
+        assert_eq!(frame(40350, &other), Some(7));
     }
 
     #[test]

@@ -307,7 +307,7 @@ fn lr2_gauge_image_index(gauge_type: i32) -> i64 {
 
 /// beatoraja `getImageIndexProperty` (IndexType) 相当。image / imageset の ref 専用で、
 /// value の `skin_state_number` (ValueType) とは ID が重なっても別解決する。
-fn skin_image_index_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+pub(in crate::skin) fn skin_image_index_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     match ref_id {
         id if matches!(SkinLaneValue::decode(id), Some((SkinLaneValue::Rank, _))) => {
             skin_state_number(ref_id, state)
@@ -417,6 +417,19 @@ fn skin_image_index_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
         }
         371 if state.result_failed.is_some() => result_mybest_clear_index_display(state),
         371 => state.target_clear_index,
+        // The Melodia lamps with HAZARD CLEAR as 11: the 370 / 371 frames otherwise.
+        40350 | 40351 => {
+            let (plain, hazard) = if ref_id == 40350 {
+                (370, state.hazard_clear)
+            } else {
+                (371, state.previous_best_hazard_clear)
+            };
+            if state.score_per_note == crate::skin::melodia_skin::MELODIA_SCORE_PER_NOTE && hazard {
+                Some(crate::skin::melodia_skin::HAZARD_CLEAR_LAMP_INDEX)
+            } else {
+                skin_image_index_number(plain, state)
+            }
+        }
         // beatoraja's image/index property table is separate from numeric values:
         // value 390..399 is ranking position, while image 390..399 is clear type.
         390..=399 => {

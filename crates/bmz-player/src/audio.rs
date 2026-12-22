@@ -145,6 +145,8 @@ pub struct RunningPlaySession {
     pub score_key: ScoreKey,
     /// プレイ開始時に DB から取得したベスト EX スコア。未取得なら None。
     pub best_ex_score: Option<u32>,
+    /// The chart's best clear lamp when the play started. None when never played.
+    pub best_clear_type: Option<bmz_core::clear::ClearType>,
     /// プレイ開始時に DB から取得した beatoraja 互換 ghost。
     pub best_ghost: Option<Vec<u8>>,
     /// スコアグラフが採用した EX SCORE と表示名。プレイ中に IR 取得で確定する場合がある。
@@ -315,6 +317,7 @@ impl RunningPlaySession {
             effects,
             hispeed_transition_ms,
             best_ex_score: self.best_ex_score,
+            best_clear_type: self.best_clear_type,
             best_ghost: self.best_ghost.clone(),
             effective_target: self.effective_target.clone(),
             target: self.target_option.as_string(),
@@ -598,6 +601,7 @@ pub fn open_prepared_play_audio(
         result_graph: ResultGraphCollector::default(),
         score_key,
         best_ex_score: None,
+        best_clear_type: None,
         best_ghost: None,
         effective_target,
         target_option: prepared.target_option,

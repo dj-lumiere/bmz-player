@@ -293,6 +293,8 @@ pub(in crate::plan) fn build_play_skin_state(
         judge_timing_ms: judge_region_state.judge_timing_ms,
         best_ex_score: snapshot.best_ex_score,
         projected_best_ex_score: snapshot.projected_best_ex_score,
+        melodia_now_lamp: snapshot.melodia_now_lamp,
+        melodia_best_lamp: snapshot.melodia_best_lamp,
         target_ex_score: snapshot.target_ex_score,
         judge_timing_offset_ms: snapshot.judge_timing_offset_ms,
         judge_timing_auto_adjust: snapshot.judge_timing_auto_adjust,

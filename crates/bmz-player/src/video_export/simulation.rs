@@ -503,6 +503,14 @@ impl Simulation {
             play.score_save_disabled,
             session.assist.score_update_enabled(),
         );
+        crate::screens::play_loop::apply_melodia_best_lamp_to_snapshot(
+            &mut snapshot,
+            play.score_key.rule_mode,
+            self.prepared
+                .result_best
+                .as_ref()
+                .and_then(|best| crate::screens::play_finish::clear_type_from_name(&best.clear)),
+        );
         snapshot.skin_events = self.skin_events.clone();
         snapshot.fadeout_elapsed_ms = self
             .fadeout_us

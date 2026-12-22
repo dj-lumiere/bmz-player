@@ -288,3 +288,33 @@ fn practice_stop_after_the_last_note_still_publishes_the_round_result() {
     assert!(!graph.gauge_points.is_empty());
     driver.client.shutdown();
 }
+
+#[test]
+fn melodia_play_snapshot_carries_the_lamp_of_a_play_that_ends_now() {
+    let mut profile = crate::config::profile_config::ProfileConfig::new_default("test", "Test", 1);
+    profile.play.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+    let mut session = build_game_session_with_input_backend(
+        single_note_chart(),
+        &profile,
+        PlaySessionOptions {
+            rule_mode: bmz_gameplay::rule::RuleMode::Melodia,
+            gauge_override: Some(GaugeType::Hazard),
+            ..Default::default()
+        },
+        Box::new(SharedInputBackend::default()),
+    );
+    // The last note is a BAD, which the Melodia HAZARD gauge survives.
+    session.score.judges.slow_bad = 1;
+    session.score.past_notes = 1;
+    session.gauge.apply_judge(bmz_core::judge::Judge::Bad, 1.0);
+    let now_lamp = |session: &GameSession| {
+        crate::screens::play_snapshot::build_render_snapshot(session, TimeUs(END_US), &[], None)
+            .melodia_now_lamp
+    };
+    assert_eq!(now_lamp(&session), Some(11));
+    session.state = bmz_gameplay::session::PlayState::Failed;
+    assert_eq!(now_lamp(&session), Some(1));
+    // Other rules carry no lamp.
+    session.rule_mode = bmz_gameplay::rule::RuleMode::Beatoraja;
+    assert_eq!(now_lamp(&session), None);
+}

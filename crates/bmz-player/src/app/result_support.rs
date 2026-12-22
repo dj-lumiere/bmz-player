@@ -243,11 +243,7 @@ pub(super) fn result_lua_runtime_number_values_for_summary(
         .insert(371, i32::from(summary.previous_best_clear_type.unwrap_or(ClearType::NoPlay).lamp_index()));
     // The same lamps for a skin with its own HAZARD CLEAR image: it is 11 under Melodia.
     let melodia_lamp = |clear: ClearType| {
-        if summary.melodia && clear == ClearType::HazardClear {
-            11
-        } else {
-            i32::from(clear.lamp_index())
-        }
+        i32::from(crate::screens::play_finish::melodia_skin_lamp(clear, summary.melodia))
     };
     number_values.insert(40350, melodia_lamp(summary.clear_type));
     number_values

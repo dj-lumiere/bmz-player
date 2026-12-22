@@ -438,6 +438,14 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         bga_stretch: session.bga_stretch,
         best_ex_score,
         projected_best_ex_score,
+        melodia_now_lamp: (session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia).then(|| {
+            i64::from(crate::screens::play_finish::melodia_skin_lamp(
+                crate::screens::play_finish::current_clear_type(session),
+                true,
+            ))
+        }),
+        // The best lamp comes from the score DB, which the play session's owner holds.
+        melodia_best_lamp: None,
         target_ex_score,
         judge_timing_offset_ms: judge_timing_offset_ms(session),
         judge_timing_auto_adjust: session.input_offset_auto_adjust_enabled,

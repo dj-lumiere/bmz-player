@@ -128,11 +128,26 @@ pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -
         40351 => (371, state.previous_best_hazard_clear),
         _ => return None,
     };
+    if let Some(lamp) = melodia_play_lamp(ref_id, state) {
+        return Some(lamp);
+    }
     let melodia = state.score_per_note == MELODIA_SCORE_PER_NOTE;
     if melodia && hazard {
         return Some(HAZARD_CLEAR_LAMP_INDEX);
     }
     crate::skin::skin_state_number(plain_id, state)
+}
+
+/// Refs 40350 / 40351 on the play screen, where the snapshot carries them (Melodia only).
+pub(in crate::skin) fn melodia_play_lamp(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    if !state.play_screen {
+        return None;
+    }
+    match ref_id {
+        40350 => state.melodia_now_lamp,
+        40351 => state.melodia_best_lamp,
+        _ => None,
+    }
 }
 
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
@@ -394,6 +409,37 @@ mod tests {
         assert_eq!(frame(40350, &normal), Some(5));
         let other = SkinDrawState { score_per_note: 2, ..result };
         assert_eq!(frame(40350, &other), Some(7));
+    }
+
+    #[test]
+    fn refs_40350_and_40351_answer_on_the_play_screen() {
+        let play = SkinDrawState {
+            score_per_note: 300,
+            play_screen: true,
+            melodia_now_lamp: Some(11),
+            melodia_best_lamp: Some(0),
+            ..Default::default()
+        };
+        let number = crate::skin::skin_state_number;
+        let frame = crate::skin::skin_image_index_number;
+        for (ref_id, lamp) in [(40350, 11), (40351, 0)] {
+            assert_eq!(number(ref_id, &play), Some(lamp));
+            assert_eq!(frame(ref_id, &play), Some(lamp));
+        }
+        let best = SkinDrawState { melodia_best_lamp: Some(11), ..play.clone() };
+        assert_eq!(number(40351, &best), Some(11));
+        assert_eq!(frame(40351, &best), Some(11));
+        // Outside the Melodia rule the snapshot carries neither.
+        let other = SkinDrawState {
+            score_per_note: 2,
+            melodia_now_lamp: None,
+            melodia_best_lamp: None,
+            ..play
+        };
+        for (ref_id, plain) in [(40350, 370), (40351, 371)] {
+            assert_eq!(number(ref_id, &other), number(plain, &other));
+            assert_eq!(frame(ref_id, &other), frame(plain, &other));
+        }
     }
 
     #[test]

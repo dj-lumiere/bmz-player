@@ -440,6 +440,24 @@ pub(crate) fn apply_running_play_metadata_to_snapshot(
     apply_play_arrange_to_snapshot(snapshot, &running.applied_arrange);
     apply_running_play_target_to_snapshot(snapshot, running);
     apply_running_play_mode_to_snapshot(snapshot, running);
+    apply_melodia_best_lamp_to_snapshot(
+        snapshot,
+        running.score_key.rule_mode,
+        running.best_clear_type,
+    );
+}
+
+/// Ref 40351 on the play screen: the best lamp before this play, 0 when never played.
+pub(crate) fn apply_melodia_best_lamp_to_snapshot(
+    snapshot: &mut RenderSnapshot,
+    rule_mode: bmz_gameplay::rule::RuleMode,
+    best_clear_type: Option<bmz_core::clear::ClearType>,
+) {
+    snapshot.melodia_best_lamp =
+        (rule_mode == bmz_gameplay::rule::RuleMode::Melodia).then(|| {
+            let best = best_clear_type.unwrap_or(bmz_core::clear::ClearType::NoPlay);
+            i64::from(crate::screens::play_finish::melodia_skin_lamp(best, true))
+        });
 }
 
 /// `play_ending` 中に skin 側へ渡す壁時計ベースの timer 値。

@@ -231,6 +231,7 @@ fn config(session: &GameSession, probe: Arc<RuntimeProbe>) -> RuntimeRenderConfi
         effects: None,
         hispeed_transition_ms: 500,
         best_ex_score: None,
+        best_clear_type: None,
         best_ghost: None,
         effective_target: None,
         target: String::new(),

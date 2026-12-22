@@ -313,6 +313,9 @@ pub struct SkinDrawState {
     pub best_ex_score: Option<u32>,
     /// ghost から現在進行度まで積算した過去ベスト EX。None の場合は final score の線形投影を使う。
     pub projected_best_ex_score: Option<u32>,
+    /// Play screen lamps of refs 40350 / 40351 under the Melodia rule (11 is HAZARD CLEAR).
+    pub melodia_now_lamp: Option<i64>,
+    pub melodia_best_lamp: Option<i64>,
     /// 過去ベストのクリアタイプ index (ref 371)。
     pub best_clear_index: Option<i64>,
     /// ターゲットスコアのexスコア (NUMBER_TARGET_SCORE=121, BARGRAPH_TARGETSCORERATE=115 に使用)。
@@ -827,6 +830,8 @@ impl Default for SkinDrawState {
             judge_timing_ms: [None; MAX_JUDGE_REGIONS],
             best_ex_score: None,
             projected_best_ex_score: None,
+            melodia_now_lamp: None,
+            melodia_best_lamp: None,
             best_clear_index: None,
             target_ex_score: None,
             judge_timing_offset_ms: 0,

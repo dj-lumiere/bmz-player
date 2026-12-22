@@ -574,6 +574,9 @@ pub fn start_running_play_session_for_chart_with_audio_runtime_and_input_backend
     // 表示値とFIRST_PLAY判定にはscore保存可否にかかわらず既存履歴が必要。
     let best = score_db.best_scores_for_charts(&[score_key]).ok().and_then(|mut rows| rows.pop());
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
+    running.best_clear_type = best
+        .as_ref()
+        .and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
     let lamp = best
         .as_ref()
         .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))
@@ -647,6 +650,9 @@ pub fn open_prepared_winit_play_session(
     // 表示値とFIRST_PLAY判定にはscore保存可否にかかわらず既存履歴が必要。
     let best = score_db.best_scores_for_charts(&[score_key]).ok().and_then(|mut rows| rows.pop());
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
+    running.best_clear_type = best
+        .as_ref()
+        .and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
     let lamp = best
         .as_ref()
         .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))

@@ -601,6 +601,11 @@ pub struct RenderSnapshot {
     pub bga_stretch: i32,
     pub best_ex_score: Option<u32>,
     pub projected_best_ex_score: Option<u32>,
+    /// Refs 40350 / 40351 on the play screen, set only under the Melodia rule: the lamp this play
+    /// would get if it ended now (final once the last note is judged) and the best lamp before it.
+    /// 11 is HAZARD CLEAR.
+    pub melodia_now_lamp: Option<i64>,
+    pub melodia_best_lamp: Option<i64>,
     pub target_ex_score: Option<u32>,
     pub judge_timing_offset_ms: i32,
     pub judge_timing_auto_adjust: bool,

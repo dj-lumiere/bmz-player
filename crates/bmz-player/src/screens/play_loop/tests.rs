@@ -562,3 +562,19 @@ fn make_temp_dir(label: &str) -> std::path::PathBuf {
     std::fs::create_dir_all(&path).unwrap();
     path
 }
+
+#[test]
+fn the_best_lamp_is_filled_only_under_melodia() {
+    use bmz_core::clear::ClearType;
+    use bmz_gameplay::rule::RuleMode;
+    let mut snapshot = bmz_render::snapshot::RenderSnapshot::default();
+    for (rule, best, lamp) in [
+        (RuleMode::Melodia, Some(ClearType::HazardClear), Some(11)),
+        (RuleMode::Melodia, Some(ClearType::Hard), Some(i64::from(ClearType::Hard.lamp_index()))),
+        (RuleMode::Melodia, None, Some(0)),
+        (RuleMode::Beatoraja, Some(ClearType::Hard), None),
+    ] {
+        super::apply_melodia_best_lamp_to_snapshot(&mut snapshot, rule, best);
+        assert_eq!(snapshot.melodia_best_lamp, lamp);
+    }
+}

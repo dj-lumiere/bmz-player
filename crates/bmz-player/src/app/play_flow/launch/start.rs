@@ -282,6 +282,15 @@ impl WinitApp {
             .and_then(|key| self.boot.score_db.best_scores_for_charts(&[key]).ok())
             .and_then(|mut rows| rows.pop());
         let previous_best_ex_score = previous_best.as_ref().map(|best| best.ex_score);
+        if let Some(score_key) = score_key {
+            crate::screens::play_loop::apply_melodia_best_lamp_to_snapshot(
+                &mut snapshot,
+                score_key.rule_mode,
+                previous_best
+                    .as_ref()
+                    .and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type)),
+            );
+        }
         snapshot.skin_attempt.best_score_options = previous_best.and_then(|best| best.play_options);
         snapshot.best_ex_score = previous_best_ex_score;
         snapshot.projected_best_ex_score = previous_best_ex_score.map(|_| 0);

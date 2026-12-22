@@ -41,6 +41,7 @@ pub struct RuntimeRenderConfig {
     pub effects: Option<crate::system_sound_manager::GameplaySoundOutput>,
     pub hispeed_transition_ms: u32,
     pub best_ex_score: Option<u32>,
+    pub best_clear_type: Option<bmz_core::clear::ClearType>,
     pub best_ghost: Option<Vec<u8>>,
     pub effective_target: Option<crate::select_options::ResolvedTarget>,
     pub target: String,
@@ -637,6 +638,11 @@ fn apply_runtime_render_config_to_snapshot(
         config.practice_mode,
         config.score_save_disabled,
         session.assist.score_update_enabled(),
+    );
+    crate::screens::play_loop::apply_melodia_best_lamp_to_snapshot(
+        snapshot,
+        config.score_key.rule_mode,
+        config.best_clear_type,
     );
     crate::screens::play_snapshot::refresh_play_skin_visuals(snapshot, session);
 }

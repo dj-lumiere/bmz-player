@@ -419,6 +419,9 @@ pub(in crate::skin) fn skin_image_index_number(ref_id: i32, state: &SkinDrawStat
         371 => state.target_clear_index,
         // The Melodia lamps with HAZARD CLEAR as 11: the 370 / 371 frames otherwise.
         40350 | 40351 => {
+            if let Some(lamp) = crate::skin::melodia_skin::melodia_play_lamp(ref_id, state) {
+                return Some(lamp);
+            }
             let (plain, hazard) = if ref_id == 40350 {
                 (370, state.hazard_clear)
             } else {

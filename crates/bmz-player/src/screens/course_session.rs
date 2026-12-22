@@ -226,11 +226,11 @@ impl ActiveCourseSession {
             ClearType::Failed
         } else {
             match assist_level {
-                // Melodia's one assist lamp is ASSIST CLEAR (the LIGHT ASSIST EASY slot)
+                // Melodia's one assist lamp is ASSIST CLEAR (the ASSIST EASY slot)
                 AssistLevel::Assist | AssistLevel::LightAssist
                     if self.rule_mode == RuleMode::Melodia =>
                 {
-                    ClearType::LightAssistEasy
+                    ClearType::AssistEasy
                 }
                 AssistLevel::Assist => ClearType::AssistEasy,
                 AssistLevel::LightAssist => ClearType::LightAssistEasy,
@@ -442,7 +442,7 @@ mod tests {
         let mut session = make_session(1, vec![(broken, 10), (melodia_score(10, 0), 10)]);
         session.rule_mode = RuleMode::Melodia;
         session.entry_results[1].finished.result.gauge_type = GaugeType::AssistEasy;
-        assert_eq!(session.into_result().final_clear_type, ClearType::AssistEasy);
+        assert_eq!(session.into_result().final_clear_type, ClearType::LightAssistEasy);
     }
 
     #[test]

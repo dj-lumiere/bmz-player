@@ -56,9 +56,10 @@ pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
             GaugeType::Hazard => (10.0, 18.0, false),
         };
         let empty = 0.0;
-        // Melodia has no LIGHT ASSIST EASY: an A-EZ clear is ASSIST EASY.
+        // The order is EASY > GRACE > ASSIST: a GRACE (A-EZ) clear takes the LIGHT ASSIST EASY
+        // slot and the ASSIST EASY slot is left to plays with assist options.
         if definition.gauge_type == GaugeType::AssistEasy {
-            definition.clear_type = Some(ClearType::AssistEasy);
+            definition.clear_type = Some(ClearType::LightAssistEasy);
         }
         definition.modifier = GaugeModifier::None;
         definition.min = 0.0;

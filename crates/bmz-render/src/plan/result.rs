@@ -52,13 +52,15 @@ pub(super) fn plan_result(
     }
 
     plan_result_fallback(ResultFallbackSummary {
-        // The Melodia rule has no LIGHT ASSIST EASY: its A-EZ clear is a GRACE CLEAR.
-        clear_type: if snapshot.rule_mode_index == 4
-            && snapshot.clear_type == bmz_core::clear::ClearType::AssistEasy
-        {
-            "GRACE CLEAR"
-        } else {
-            snapshot.clear_type.as_str()
+        // Under Melodia the LIGHT ASSIST EASY slot is GRACE CLEAR and ASSIST EASY is ASSIST CLEAR.
+        clear_type: match snapshot.clear_type {
+            bmz_core::clear::ClearType::LightAssistEasy if snapshot.rule_mode_index == 4 => {
+                "GRACE CLEAR"
+            }
+            bmz_core::clear::ClearType::AssistEasy if snapshot.rule_mode_index == 4 => {
+                "ASSIST CLEAR"
+            }
+            other => other.as_str(),
         },
         ex_score: snapshot.ex_score,
         ex_score_rate: snapshot.ex_score_rate,

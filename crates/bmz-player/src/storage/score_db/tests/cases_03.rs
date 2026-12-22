@@ -530,3 +530,38 @@ fn dropping_rescored_rows_of_more_keys_than_the_expression_depth_limit_works() {
     // The key table is gone, so a second call in the same connection works too.
     db.drop_rescored_rows(&[real_id]).unwrap();
 }
+
+#[test]
+fn migration_55_swaps_grace_and_assist_in_melodia_rows_only() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    let before: Vec<crate::storage::migration::Migration> = SCORE_MIGRATIONS
+        .iter()
+        .filter(|m| m.version < 55)
+        .map(|m| crate::storage::migration::Migration { version: m.version, statements: m.statements })
+        .collect();
+    run_migrations(&mut conn, &before).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let mut grace = record(20, ClearType::AssistEasy);
+    grace.rule_mode = "Melodia".into();
+    db.insert_score(&grace).unwrap();
+    let mut other = record(20, ClearType::AssistEasy);
+    other.chart_sha256 = [9; 32];
+    db.insert_score(&other).unwrap();
+    let mut conn = db.conn;
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let rows: Vec<(String, String)> = conn
+        .prepare("SELECT rule_mode, clear_type FROM score_best ORDER BY rule_mode")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            ("Beatoraja".to_string(), "AssistEasy".to_string()),
+            ("Melodia".to_string(), "LightAssistEasy".to_string())
+        ]
+    );
+}

@@ -130,6 +130,8 @@ jobs:
       VCPKG_DEFAULT_TRIPLET: x64-windows-release
       VCPKGRS_TRIPLET: x64-windows-release
       VCPKG_ROOT: C:\bmz-vcpkg
+      # vcpkg keeps the built FFmpeg here, and the cache step brings it back on the next run
+      VCPKG_DEFAULT_BINARY_CACHE: C:\bmz-vcpkg-cache
       BMZ_VCPKG_COMMIT: 2f8bf7a5bad48aaef99d80b221fca712f016ab8f
       VCPKGRS_DYNAMIC: 1
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
@@ -161,9 +163,19 @@ jobs:
           restore-keys: |
             release-windows-win7-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.BMZ_VCPKG_COMMIT }}-
 
+      - name: Cache cargo-about and the vcpkg packages
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/bin/cargo-about.exe
+            C:\bmz-vcpkg-cache
+          key: release-windows-tools-${{ env.BMZ_VCPKG_COMMIT }}-${{ hashFiles('triplets/x64-windows-release.cmake') }}
+
       - name: Install cargo-about
         shell: pwsh
-        run: cargo install --locked --features cli cargo-about
+        run: |
+          if (Get-Command cargo-about -ErrorAction SilentlyContinue) { cargo about --version; exit 0 }
+          cargo install --locked --features cli cargo-about
 
       - name: Prepare ASIO SDK
         shell: pwsh
@@ -175,6 +187,7 @@ jobs:
         shell: pwsh
         run: |
           .\scripts\test-windows-compat-build.ps1
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           choco upgrade innosetup --version=6.7.1 --allow-downgrade --no-progress --yes
 
           git init --quiet $env:VCPKG_ROOT

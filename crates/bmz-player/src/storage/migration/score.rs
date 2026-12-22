@@ -1482,4 +1482,30 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
     },
     // A long note tick is worth 300 and counts as a note, so every recorded maximum is stale.
     Migration { version: 54, statements: &["DELETE FROM melodia_chart_max;"] },
+    // Melodia's lamps go EASY > GRACE > ASSIST: GRACE CLEAR moves from the ASSIST EASY slot to the
+    // LIGHT ASSIST EASY slot and an assisted clear takes ASSIST EASY. The two swap in Melodia rows.
+    Migration {
+        version: 55,
+        statements: &[
+            "UPDATE score_history SET
+                clear_type = CASE clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                    WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE clear_type END,
+                old_clear_type = CASE old_clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                    WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE old_clear_type END
+             WHERE rule_mode = 'Melodia';",
+            "UPDATE score_best SET clear_type = CASE clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE clear_type END WHERE rule_mode = 'Melodia';",
+            "UPDATE chart_select_counts SET clear_type = CASE clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE clear_type END WHERE rule_mode = 'Melodia';",
+            "UPDATE course_score_charts SET clear_type = CASE clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE clear_type END
+             WHERE course_score_id IN (SELECT id FROM course_scores WHERE rule_mode = 'Melodia');",
+            "UPDATE course_scores SET clear_type = CASE clear_type WHEN 'AssistEasy' THEN 'LightAssistEasy'
+                WHEN 'LightAssistEasy' THEN 'AssistEasy' ELSE clear_type END WHERE rule_mode = 'Melodia';",
+            "UPDATE replay_slots SET clear_rank = CASE clear_rank WHEN 2 THEN 3 WHEN 3 THEN 2 ELSE clear_rank END
+             WHERE rule_mode = 'Melodia';",
+            "UPDATE course_replay_slots SET clear_rank = CASE clear_rank WHEN 2 THEN 3 WHEN 3 THEN 2 ELSE clear_rank END
+             WHERE rule_mode = 'Melodia';",
+        ],
+    },
 ];

@@ -254,7 +254,9 @@ pub(super) fn melodia_lamp_color(clear: bmz_core::clear::ClearType, seconds: f64
     let white = egui::Color32::WHITE;
     match clear {
         ClearType::Failed => egui::Color32::LIGHT_RED,
-        ClearType::AssistEasy | ClearType::LightAssistEasy => egui::Color32::from_rgb(170, 110, 230),
+        // GRACE CLEAR (the LIGHT ASSIST EASY slot) purple, ASSIST CLEAR indigo
+        ClearType::LightAssistEasy => egui::Color32::from_rgb(170, 110, 230),
+        ClearType::AssistEasy => egui::Color32::from_rgb(110, 120, 220),
         ClearType::Easy => egui::Color32::from_rgb(110, 190, 240),
         ClearType::Normal => egui::Color32::from_rgb(90, 210, 110),
         ClearType::Hard => egui::Color32::from_rgb(235, 80, 80),

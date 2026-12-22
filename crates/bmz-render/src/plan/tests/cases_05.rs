@@ -93,8 +93,10 @@ fn row_status_label_shows_not_owned_for_unregistered_songs() {
         clear_type: "AssistEasy".to_string(),
         ..SelectRowSnapshot::default()
     };
-    assert_eq!(row_status_label(Some(&assisted), true), "GRACE");
+    assert_eq!(row_status_label(Some(&assisted), true), "ASSIST");
     assert_eq!(row_status_label(Some(&assisted), false), "AEASY");
+    let grace = SelectRowSnapshot { clear_type: "LightAssistEasy".to_string(), ..assisted };
+    assert_eq!(row_status_label(Some(&grace), true), "GRACE");
 }
 
 #[test]

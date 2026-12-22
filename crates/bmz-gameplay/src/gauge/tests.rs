@@ -1250,9 +1250,10 @@ fn melodia_gas(selected: GaugeType, mode: GaugeAutoShiftMode, bottom: GaugeType)
 }
 
 #[test]
-fn melodia_assist_easy_clear_is_assist_easy_and_the_other_rules_keep_light_assist() {
+fn melodia_grace_clear_takes_the_light_assist_slot_like_the_other_rules() {
+    // GRACE CLEAR is the LIGHT ASSIST EASY slot, the ASSIST EASY slot is left to assisted plays.
     let melodia = melodia_gauge(GaugeType::AssistEasy, 500);
-    assert_eq!(melodia.current_clear_type(), Some(ClearType::AssistEasy));
+    assert_eq!(melodia.current_clear_type(), Some(ClearType::LightAssistEasy));
     let beatoraja = GaugeState::new(GaugeType::AssistEasy, 260.0, 500);
     assert_eq!(beatoraja.current_clear_type(), Some(ClearType::LightAssistEasy));
 }
@@ -1292,12 +1293,12 @@ fn melodia_best_clear_follows_the_highest_living_gauge_and_its_lamp() {
     assert_eq!(state.selected, GaugeType::Hazard);
     assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::Hazard);
     assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::HazardClear));
-    // Many misses leave only A-EZ alive, and its lamp is ASSIST EASY.
+    // Many misses leave only GRACE alive, and its lamp is GRACE CLEAR (the LIGHT ASSIST EASY slot).
     for _ in 0..70 {
         state.apply_judge(Judge::Poor, 1.0);
     }
     assert_eq!(state.result_gauge().definition.gauge_type, GaugeType::AssistEasy);
-    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::AssistEasy));
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::LightAssistEasy));
 }
 
 #[test]
@@ -1371,11 +1372,11 @@ fn melodia_gas_lamp_follows_the_gauge_that_finished() {
         state.apply_judge(Judge::Poor, 1.0);
     }
     assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::Hard));
-    // Everything gone but A-EZ: ASSIST EASY, and when A-EZ is at 0 too it is a failed play.
+    // Everything gone but GRACE: GRACE CLEAR, and when GRACE is at 0 too it is a failed play.
     for _ in 0..45 {
         state.apply_judge(Judge::Poor, 1.0);
     }
-    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::AssistEasy));
+    assert_eq!(state.result_gauge().definition.clear_type, Some(ClearType::LightAssistEasy));
     for _ in 0..200 {
         state.apply_judge(Judge::Poor, 1.0);
     }

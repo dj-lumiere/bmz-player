@@ -240,11 +240,9 @@ pub fn play_result_from_session(session: &GameSession) -> PlayResult {
     if !matches!(result.clear_type, ClearType::NoPlay | ClearType::Failed) {
         result.clear_type = match session.assist.level {
             AssistLevel::None => result.clear_type,
-            // Melodia has one assist lamp, ASSIST CLEAR, in the LIGHT ASSIST EASY slot. Its
-            // ASSIST EASY slot is GRACE CLEAR.
-            _ if session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia => {
-                ClearType::LightAssistEasy
-            }
+            // Melodia has one assist lamp, ASSIST CLEAR, in the ASSIST EASY slot (below GRACE CLEAR,
+            // which is the LIGHT ASSIST EASY slot).
+            _ if session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia => ClearType::AssistEasy,
             AssistLevel::LightAssist => ClearType::LightAssistEasy,
             AssistLevel::Assist => ClearType::AssistEasy,
         };

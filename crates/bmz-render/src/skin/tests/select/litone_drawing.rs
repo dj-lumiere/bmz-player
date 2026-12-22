@@ -144,7 +144,9 @@ fn select_labels_choose_declared_and_undefined_ln_modes() {
             source_ln_profile_bits: Some(bits),
             ..Default::default()
         };
-        assert_eq!(select_row_label_indices(&row, fallback), [expected, 2, 1]);
+        assert_eq!(select_row_label_indices(&row, fallback, false), [expected, 2, 1]);
+        // The Melodia rule always shows the LN label.
+        assert_eq!(select_row_label_indices(&row, fallback, true), [0, 2, 1]);
     }
 }
 

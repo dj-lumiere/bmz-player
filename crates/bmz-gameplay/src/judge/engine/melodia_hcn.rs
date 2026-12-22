@@ -252,7 +252,8 @@ impl JudgeEngine {
             return;
         }
         for pair in &mut self.melodia_hcn.pairs {
-            if pair.done || !pair.running() || pair.lane != lane || input.time >= pair.end_time {
+            // A release at the end time or after it, before the end is judged, is held to the end too.
+            if pair.done || !pair.running() || pair.lane != lane {
                 continue;
             }
             if input.time.0 >= pair.end_time.0 - grace {

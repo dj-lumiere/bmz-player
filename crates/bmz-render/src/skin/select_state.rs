@@ -232,9 +232,13 @@ pub(super) fn select_row_trophy_index(row: &SelectRowSnapshot) -> Option<usize> 
 pub(super) fn select_row_label_indices(
     row: &SelectRowSnapshot,
     undefined_ln_mode: usize,
+    one_long_kind: bool,
 ) -> Vec<usize> {
     let mut indices = Vec::new();
-    if row.has_long_notes {
+    // The Melodia rule has one kind of long note, so a chart with long notes shows the LN label.
+    if row.has_long_notes && one_long_kind {
+        indices.push(0);
+    } else if row.has_long_notes {
         let bits = row.source_ln_profile_bits.unwrap_or(0);
         let mut mode =
             if bits & SKIN_SOURCE_LN_UNDEFINED_BIT != 0 { undefined_ln_mode.min(2) } else { 0 };

@@ -270,7 +270,11 @@ macro_rules! skin_document_render_select_songlist_methods {
                         );
                     }
                     for mut label_index in
-                        select_row_label_indices(row, snapshot.ln_policy_setting_index % 3)
+                        select_row_label_indices(
+                            row,
+                            snapshot.ln_policy_setting_index % 3,
+                            snapshot.rule_mode_index == 4,
+                        )
                     {
                         if label_index >= 3
                             && !songlist.label.get(label_index).is_some_and(|entry| match entry {

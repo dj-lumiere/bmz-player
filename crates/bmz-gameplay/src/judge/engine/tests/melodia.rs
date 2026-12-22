@@ -205,6 +205,20 @@ fn an_end_not_held_is_a_miss_and_the_last_100ms_count_as_held() {
 }
 
 #[test]
+fn a_release_at_the_end_time_or_just_after_it_is_held_like_autoplay() {
+    let chart = hcn_chart();
+    for release in [2_000_000, 2_050_000] {
+        let mut engine = melodia();
+        let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
+        append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(release))));
+        append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_100_001)));
+        assert_eq!(ends(&outcome), vec![(2_000_000, true)]);
+        assert_eq!(ticks(&outcome).len(), 8);
+        assert!(ticks(&outcome).iter().all(|&(_, held)| held));
+    }
+}
+
+#[test]
 fn a_missed_head_does_not_miss_the_ticks_or_the_end_they_follow_the_key() {
     let chart = hcn_chart();
     let mut engine = melodia();

@@ -163,19 +163,19 @@ fn melodia_unused(setting: SettingsEntryId) -> bool {
     )
 }
 
-/// The scroll speed as skins write it: "x2.05".
-pub fn format_scroll_speed(hundredths: i64) -> String {
-    format!("x{}.{:02}", hundredths / 100, hundredths % 100)
+/// SPEED as the panel writes it, such as "7.5".
+pub fn format_scroll_speed(tenths: i64) -> String {
+    format!("{}.{}", tenths / 10, tenths % 10)
 }
 
 impl DetailOptionDef {
-    /// The value kind in the current rule. The green number row steps the scroll speed in 0.05.
+    /// The value kind in the current rule. The green number row steps SPEED in 0.1.
     pub fn kind_for(self, p: &ProfileConfig) -> DetailValueKind {
         if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
             DetailValueKind::Number {
-                min: i64::from(crate::config::play::SCROLL_SPEED_MIN_HUNDREDTHS),
-                max: i64::from(crate::config::play::SCROLL_SPEED_MAX_HUNDREDTHS),
-                step: i64::from(crate::config::play::SCROLL_SPEED_STEP_HUNDREDTHS),
+                min: i64::from(crate::config::play::SCROLL_SPEED_MIN_TENTHS),
+                max: i64::from(crate::config::play::SCROLL_SPEED_MAX_TENTHS),
+                step: i64::from(crate::config::play::SCROLL_SPEED_STEP_TENTHS),
             }
         } else {
             self.kind
@@ -220,7 +220,7 @@ impl DetailOptionDef {
                 GaugeAutoShiftConfig::BestClear => 3,
                 GaugeAutoShiftConfig::SelectToUnder => 4,
             },
-            TargetGreenNumber if melodia_rule(p) => i64::from(p.lane.melodia_speed_hundredths()),
+            TargetGreenNumber if melodia_rule(p) => i64::from(p.lane.melodia_speed_tenths()),
             TargetGreenNumber => i64::from(p.lane.target_green_number),
             BgaMode => match p.play.bga {
                 BgaModeConfig::On => 0,
@@ -328,8 +328,10 @@ impl DetailOptionDef {
             return true;
         }
         if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
-            p.lane.scroll_speed_hundredths =
-                crate::config::play::snap_speed_hundredths(next.max(0) as u32) as u16;
+            p.lane.scroll_speed_tenths = next.clamp(
+                i64::from(crate::config::play::SCROLL_SPEED_MIN_TENTHS),
+                i64::from(crate::config::play::SCROLL_SPEED_MAX_TENTHS),
+            ) as u16;
             p.sync_active_play_mode();
             return true;
         }
@@ -524,7 +526,7 @@ impl DetailOptionDef {
             value_label,
             category: text.text(&format!("detail-options-category-{}", self.category)),
             description: if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
-                "One fixed scroll speed, 1.00 to 20.00 in steps of 0.05. A note crosses the visible lane in 1000 / speed ms.".to_string()
+                "One fixed scroll speed, SPEED 1.0 to 10.0 in steps of 0.1. A note crosses the visible lane in 1000 ms at 1.0 and 100 ms at 10.0.".to_string()
             } else {
                 text.text(match self.setting {
                 _ if self.id == LANE_COVER_ID => "detail-options-lane-cover-description",
@@ -578,19 +580,19 @@ mod tests {
         let mut p = profile();
         let row = item.row(&p, context, &text);
         assert_eq!(row.value, i64::from(p.lane.target_green_number));
-        // Melodia: the speed from green 300 is 2.00 and steps by 0.05.
+        // Melodia: the default is SPEED 3.0, which steps by 0.1.
         p.play.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
         p.lane.target_green_number = 300;
         let row = item.row(&p, context, &text);
-        assert_eq!((row.label.as_str(), row.value, row.value_label.as_str()), ("SPEED", 200, "x2.00"));
-        assert!(matches!(row.kind, DetailValueKind::Number { min: 100, max: 2000, step: 5 }));
+        assert_eq!((row.label.as_str(), row.value, row.value_label.as_str()), ("SPEED", 30, "3.0"));
+        assert!(matches!(row.kind, DetailValueKind::Number { min: 10, max: 100, step: 1 }));
         assert!(item.adjust(&mut p, Some(KeyMode::K7), 1));
-        assert_eq!(p.lane.scroll_speed_hundredths, 205);
-        assert_eq!(item.row(&p, context, &text).value_label, "x2.05");
+        assert_eq!(p.lane.scroll_speed_tenths, 31);
+        assert_eq!(item.row(&p, context, &text).value_label, "3.1");
         // The green number stays as the other rules have it.
         assert_eq!(p.lane.target_green_number, 300);
         // The ends hold.
-        p.lane.scroll_speed_hundredths = 2_000;
+        p.lane.scroll_speed_tenths = 100;
         assert!(!item.adjust(&mut p, Some(KeyMode::K7), 1));
         // The HS preset, HS auto adjust, CONSTANT and the long note mode are not used.
         for id in [301, 302, 303, 401] {

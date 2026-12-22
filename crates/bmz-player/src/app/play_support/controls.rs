@@ -380,7 +380,7 @@ pub(in crate::app) struct PreStartRearrangeScene {
 
 /// A fresh E3 press (not a repeat) before READY re-reads the chart with a new arrangement.
 /// E2+E3 stays the abort chord, so it never rearranges.
-/// The speed step an E3 or E4 press makes under the Melodia rule: E3 slows, E4 speeds up, 0.05 each,
+/// The speed step an E3 or E4 press makes under the Melodia rule: E3 slows, E4 speeds up, 0.1 each,
 /// and key repeat keeps stepping. E2 + E3 is the abort and never a step. A fresh E3 before READY
 /// keeps the quick retry meaning when that option is on.
 pub(in crate::app) const fn melodia_speed_key_step(

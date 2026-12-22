@@ -138,7 +138,7 @@ pub fn apply_placeholder_session_visuals(
         )
     };
     snapshot.hispeed_display = Some(if melodia {
-        target_green_number as f32 / 100.0
+        target_green_number as f32 / 10.0
     } else if !speed_locked && hispeed_mode == HispeedMode::Classic {
         crate::config::play::classic_display_hispeed(snapshot.hispeed, classic_hsfix_scale)
     } else {
@@ -924,7 +924,7 @@ fn initial_lane_speed(
     let hispeed_mode = initial_hispeed_mode(mode_config, hs_fix, speed_locked, options.melodia);
     let target_green_number = crate::config::play::target_value_for_rule(
         options.melodia,
-        mode_config.scroll_speed_hundredths,
+        mode_config.scroll_speed_tenths,
         mode_config.target_green_number,
     );
     let lift = if speed_locked { 0.0 } else { lift_from_mode_config(mode_config) };

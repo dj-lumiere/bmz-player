@@ -24,65 +24,71 @@ pub const DEFAULT_JUDGE_WINDOW: JudgeWindow = JudgeWindow {
     fast_bands: None,
 };
 
-/// The Melodia scroll speed S runs from 1.00 to 20.00 in steps of 0.05. It is kept in hundredths.
-/// The time a note takes to cross the visible lane is 1000 / S ms, so S = 1.0 is 1000 ms.
-pub const SCROLL_SPEED_MIN_HUNDREDTHS: u32 = 100;
-pub const SCROLL_SPEED_MAX_HUNDREDTHS: u32 = 2_000;
-/// One step of the scroll speed in hundredths.
-pub const SCROLL_SPEED_STEP_HUNDREDTHS: u32 = 5;
+/// The Melodia SPEED runs from 1.0 to 10.0 in steps of 0.1. It is kept in tenths.
+/// The time a note takes to cross the visible lane is 1000 * 10^(-(SPEED - 1) / 9) ms, so SPEED 1.0
+/// is 1000 ms, SPEED 10.0 is 100 ms and each 0.1 is about 2.6% faster.
+pub const SCROLL_SPEED_MIN_TENTHS: u32 = 10;
+pub const SCROLL_SPEED_MAX_TENTHS: u32 = 100;
+/// SPEED 3.0, about 599 ms, for new profiles and for a mode with no stored SPEED.
+pub const SCROLL_SPEED_DEFAULT_TENTHS: u16 = 30;
+/// One step of the scroll speed in tenths.
+pub const SCROLL_SPEED_STEP_TENTHS: u32 = 1;
 
-/// The green number of a scroll speed in hundredths. The green number is 0.6 of the note time.
-pub fn green_number_for_speed_hundredths(hundredths: u32) -> f32 {
-    60_000.0
-        / hundredths.clamp(SCROLL_SPEED_MIN_HUNDREDTHS, SCROLL_SPEED_MAX_HUNDREDTHS) as f32
+/// The time across the visible lane in ms of a SPEED in tenths.
+pub fn scroll_ms_for_speed_tenths(tenths: u32) -> f64 {
+    let tenths = tenths.clamp(SCROLL_SPEED_MIN_TENTHS, SCROLL_SPEED_MAX_TENTHS);
+    1_000.0 * 10f64.powf(-(f64::from(tenths) - 10.0) / 90.0)
 }
 
-/// A speed in hundredths rounded to the nearest step and clamped.
-pub fn snap_speed_hundredths(hundredths: u32) -> u32 {
-    let step = SCROLL_SPEED_STEP_HUNDREDTHS;
-    ((hundredths + step / 2) / step * step)
-        .clamp(SCROLL_SPEED_MIN_HUNDREDTHS, SCROLL_SPEED_MAX_HUNDREDTHS)
+/// The SPEED in tenths whose time across the lane is closest to `ms`.
+pub fn speed_tenths_for_ms(ms: f64) -> u16 {
+    let exact = 10.0 + 90.0 * (1_000.0 / ms.max(1.0)).log10();
+    let low = exact.floor().clamp(10.0, 100.0) as u32;
+    let high = (low + 1).min(SCROLL_SPEED_MAX_TENTHS);
+    let off = |tenths| (scroll_ms_for_speed_tenths(tenths) - ms).abs();
+    if off(high) < off(low) { high as u16 } else { low as u16 }
 }
 
-/// The scroll speed in hundredths of a whole green number, on the 0.05 grid.
-pub fn speed_hundredths_for_green_number(green: u32) -> u16 {
-    snap_speed_hundredths((60_000.0 / green.max(1) as f32).round() as u32) as u16
+/// The green number of a SPEED in tenths. The green number is 0.6 of the note time.
+pub fn green_number_for_speed_tenths(tenths: u32) -> f32 {
+    (scroll_ms_for_speed_tenths(tenths) * 0.6) as f32
 }
 
-/// The stored scroll speed, or the one made from the target green number when none is stored.
-pub fn speed_hundredths_or_green(stored: u16, green: u32) -> u16 {
-    let stored = u32::from(stored);
-    if (SCROLL_SPEED_MIN_HUNDREDTHS..=SCROLL_SPEED_MAX_HUNDREDTHS).contains(&stored) {
-        snap_speed_hundredths(stored) as u16
+/// The SPEED in tenths closest to the multiplier S that older profiles stored in hundredths, where
+/// the time across the lane was 1000 / S ms.
+pub fn speed_tenths_for_multiplier_hundredths(hundredths: u32) -> u16 {
+    speed_tenths_for_ms(100_000.0 / f64::from(hundredths.max(1)))
+}
+
+/// The stored SPEED, or the default 3.0 when none is stored.
+pub fn speed_tenths_or_default(stored: u16) -> u16 {
+    if (SCROLL_SPEED_MIN_TENTHS..=SCROLL_SPEED_MAX_TENTHS).contains(&u32::from(stored)) {
+        stored
     } else {
-        speed_hundredths_for_green_number(green)
+        SCROLL_SPEED_DEFAULT_TENTHS
     }
 }
 
-/// The target in the unit the rule uses: the scroll speed in hundredths under Melodia, else the
+/// The target in the unit the rule uses: the SPEED in tenths under Melodia, else the
 /// green number. A play keeps its target in this unit.
 pub fn target_value_for_rule(melodia: bool, stored_speed: u16, green: u32) -> u32 {
-    if melodia { u32::from(speed_hundredths_or_green(stored_speed, green)) } else { green.max(1) }
+    if melodia { u32::from(speed_tenths_or_default(stored_speed)) } else { green.max(1) }
 }
 
-/// The target as a green number for the speed math: exact under Melodia, so the 0.05 steps of a
-/// fast speed stay apart.
+/// The target as a green number for the speed math: exact under Melodia, so the steps of a fast
+/// SPEED stay apart.
 pub fn green_number_for_target(melodia: bool, target: u32) -> f32 {
-    if melodia { green_number_for_speed_hundredths(target) } else { target.max(1) as f32 }
+    if melodia { green_number_for_speed_tenths(target) } else { target.max(1) as f32 }
 }
 
-/// The target after `delta` steps in the unit the rule uses. A Melodia step is 0.05.
+/// The target after `delta` steps in the unit the rule uses. A Melodia step is SPEED 0.1.
 pub fn adjusted_target_value(melodia: bool, current: u32, delta: i32) -> u32 {
-    if melodia {
-        let next = current as i64 + delta as i64 * SCROLL_SPEED_STEP_HUNDREDTHS as i64;
-        snap_speed_hundredths(
-            next.clamp(SCROLL_SPEED_MIN_HUNDREDTHS as i64, SCROLL_SPEED_MAX_HUNDREDTHS as i64)
-                as u32,
-        )
+    let (min, max) = if melodia {
+        (SCROLL_SPEED_MIN_TENTHS, SCROLL_SPEED_MAX_TENTHS)
     } else {
-        (current as i64 + delta as i64)
-            .clamp(TARGET_GREEN_NUMBER_MIN as i64, TARGET_GREEN_NUMBER_MAX as i64) as u32
-    }
+        (TARGET_GREEN_NUMBER_MIN, TARGET_GREEN_NUMBER_MAX)
+    };
+    (i64::from(current) + i64::from(delta)).clamp(i64::from(min), i64::from(max)) as u32
 }
 
 pub const TARGET_GREEN_NUMBER_MIN: u32 = 1;
@@ -136,8 +142,8 @@ pub const CONSTANT_FADE_MAX_MS: i32 = 1_000;
 pub const HISPEED_MIN: f32 = 0.01;
 pub const HISPEED_MAX: f32 = 20.0;
 
-/// The most a Melodia speed multiplier can be: a speed of 20 at a slow tempo needs far more than
-/// the 20 of the other rules.
+/// The most a Melodia HS can be: SPEED 10.0 at a slow tempo needs far more than the 20 of the
+/// other rules.
 pub const MELODIA_HISPEED_MAX: f32 = 1_000.0;
 
 pub fn clamp_hispeed_for_rule(melodia: bool, hispeed: f32) -> f32 {
@@ -569,5 +575,34 @@ mod tests {
         }
         assert_eq!(freq_playback_rate_percent(-13), 50);
         assert_eq!(freq_playback_rate_percent(13), 200);
+    }
+}
+
+#[cfg(test)]
+mod scroll_speed_tests {
+    use super::*;
+
+    #[test]
+    fn speed_levels_and_ms() {
+        for (tenths, ms) in [(10, 1_000.0), (50, 359.38), (100, 100.0)] {
+            assert!((scroll_ms_for_speed_tenths(tenths) - ms).abs() < 0.01, "{tenths}");
+            assert_eq!(u32::from(speed_tenths_for_ms(ms)), tenths);
+        }
+        assert_eq!(speed_tenths_for_ms(5_000.0), 10);
+        assert_eq!(speed_tenths_for_ms(10.0), 100);
+        assert_eq!(adjusted_target_value(true, 100, 1), 100);
+        assert_eq!(adjusted_target_value(true, 10, -1), 10);
+        assert_eq!(adjusted_target_value(true, 75, 1), 76);
+        // No stored SPEED is 3.0, whatever the green number is.
+        assert_eq!(speed_tenths_or_default(0), 30);
+        assert_eq!(speed_tenths_or_default(75), 75);
+    }
+
+    #[test]
+    fn old_multipliers_go_to_the_closest_level() {
+        // S 1.00 is 1000 ms, S 2.00 is 500 ms (3.7 is 501 ms), S 10.00 is 100 ms.
+        for (hundredths, tenths) in [(100, 10), (200, 37), (210, 39), (1_000, 100), (2_000, 100)] {
+            assert_eq!(speed_tenths_for_multiplier_hundredths(hundredths), tenths);
+        }
     }
 }

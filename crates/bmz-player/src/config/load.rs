@@ -6,7 +6,7 @@ use super::app_config::{
     AppConfig, DEFAULT_DIFFICULTY_TABLE_SOURCES, DifficultyTablesConfig, normalize_song_root_paths,
 };
 use super::play_input::{normalize_profile_input, validate_play_inherit_config};
-use super::profile_config::ProfileConfig;
+use super::profile_config::{PROFILE_CONFIG_VERSION, ProfileConfig};
 
 pub fn load_app_config(path: &Path) -> Result<AppConfig> {
     let text = std::fs::read_to_string(path)?;
@@ -76,9 +76,14 @@ pub(crate) fn load_profile_config_with_skin_paths(
 
 fn parse_profile_config(text: &str) -> Result<ProfileConfig> {
     let mut config: ProfileConfig = toml::from_str(text)?;
+    let saved_version = config.version;
+    migrate_scroll_multiplier(&mut config, text)?;
     config.migrate_legacy_key_mode_conversion();
     config.normalize_play_mode_configs();
     config.migrate_enabled_zero_lift();
+    if saved_version < PROFILE_CONFIG_VERSION {
+        config.version = PROFILE_CONFIG_VERSION;
+    }
     config.skin.migrate_legacy_offsets();
     config.skin.migrate_legacy_ambient_option();
     config.skin.migrate_antique_bga_brightness();
@@ -86,6 +91,33 @@ fn parse_profile_config(text: &str) -> Result<ProfileConfig> {
     normalize_profile_input(&mut config.input);
     validate_play_inherit_config(&config.input).map_err(|error| anyhow::anyhow!("{error}"))?;
     Ok(config)
+}
+
+/// Profiles below version 3 stored the Melodia scroll speed as a multiplier in hundredths. Each
+/// one moves to the SPEED level with the closest time across the lane.
+fn migrate_scroll_multiplier(config: &mut ProfileConfig, text: &str) -> Result<()> {
+    if config.version >= 3 {
+        return Ok(());
+    }
+    let saved: toml::Table = toml::from_str(text)?;
+    let level = |table: Option<&toml::Value>| {
+        table
+            .and_then(|table| table.get("scroll_speed_hundredths"))
+            .and_then(toml::Value::as_integer)
+            .filter(|hundredths| (100..=2_000).contains(hundredths))
+            .map(|hundredths| {
+                crate::config::play::speed_tenths_for_multiplier_hundredths(hundredths as u32)
+            })
+    };
+    if let Some(tenths) = level(saved.get("lane")) {
+        config.lane.scroll_speed_tenths = tenths;
+    }
+    for (mode, mode_config) in &mut config.play_mode {
+        if let Some(tenths) = level(saved.get("play_mode").and_then(|modes| modes.get(mode))) {
+            mode_config.scroll_speed_tenths = tenths;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -606,6 +638,31 @@ mod tests {
         assert_eq!(loaded.play_mode_config(KeyMode::K7).visual_offset_us, 0);
         assert_eq!(loaded.play_mode_config(KeyMode::K14).target_green_number, 225);
         assert_eq!(loaded.play_mode_config(KeyMode::K14).visual_offset_us, 13_000);
+    }
+
+    #[test]
+    fn parse_profile_config_moves_the_scroll_multiplier_to_a_speed_level_once() {
+        let mut profile = ProfileConfig::new_default("default", "Default", 1);
+        profile.normalize_play_mode_configs();
+        profile.version = 2;
+        let mut saved = toml::Value::try_from(&profile).unwrap();
+        let old = |table: &mut toml::Value, hundredths: i64| {
+            let table = table.as_table_mut().unwrap();
+            table.remove("scroll_speed_tenths");
+            table.insert("scroll_speed_hundredths".into(), hundredths.into());
+        };
+        old(&mut saved["lane"], 200);
+        old(&mut saved["play_mode"]["4k"], 210);
+        old(&mut saved["play_mode"]["7k"], 200);
+        old(&mut saved["play_mode"]["14k"], 1_000);
+        let loaded = parse_profile_config(&toml::to_string(&saved).unwrap()).unwrap();
+        assert_eq!(loaded.version, PROFILE_CONFIG_VERSION);
+        assert_eq!(loaded.lane.scroll_speed_tenths, 37);
+        assert_eq!(loaded.play_mode["4k"].scroll_speed_tenths, 39);
+        assert_eq!(loaded.play_mode["14k"].scroll_speed_tenths, 100);
+        let reloaded = parse_profile_config(&toml::to_string(&loaded).unwrap()).unwrap();
+        assert_eq!(reloaded.lane.scroll_speed_tenths, 37);
+        assert_eq!(reloaded.play_mode["14k"].scroll_speed_tenths, 100);
     }
 
     #[test]

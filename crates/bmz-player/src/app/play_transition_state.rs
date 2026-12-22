@@ -231,7 +231,7 @@ pub(super) struct PendingPlayLaneState {
     pub(super) base_hispeed_mode: HispeedMode,
     pub(super) floating_policy: FloatingPolicy,
     pub(super) normal_hispeed_level: u8,
-    /// The target in the unit of the rule: the scroll speed in hundredths under Melodia.
+    /// The target in the unit of the rule: the SPEED in tenths under Melodia.
     pub(super) target_green_number: u32,
     /// The Melodia rule is on, so the target is a scroll speed.
     pub(super) melodia: bool,
@@ -294,7 +294,7 @@ impl PendingPlayLaneState {
             ),
             target_green_number: crate::config::play::target_value_for_rule(
                 melodia,
-                mode_config.scroll_speed_hundredths,
+                mode_config.scroll_speed_tenths,
                 mode_config.target_green_number,
             ),
             melodia,

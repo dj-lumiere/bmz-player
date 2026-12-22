@@ -522,7 +522,7 @@ impl WinitApp {
 
     pub(super) fn adjust_select_hispeed(&mut self, arg: i32) {
         if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
-            // One fixed scroll speed: the HS keys step it by 0.05.
+            // One fixed scroll speed: the HS keys step it by 0.1.
             self.adjust_select_scroll_speed(if arg >= 0 { 1 } else { -1 });
             return;
         }

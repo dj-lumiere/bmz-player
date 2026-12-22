@@ -27,7 +27,7 @@ pub(in crate::app) fn profile_lane_settings_changed(
         || before.hispeed_auto_adjust != after.hispeed_auto_adjust
         || before.hidden != after.hidden
         || before.target_green_number != after.target_green_number
-        || before.scroll_speed_hundredths != after.scroll_speed_hundredths
+        || before.scroll_speed_tenths != after.scroll_speed_tenths
         || before.constant_enabled != after.constant_enabled
         || before.constant_fade_ms != after.constant_fade_ms
 }
@@ -65,7 +65,7 @@ pub(in crate::app) fn apply_profile_lane_settings_to_session(
     let target_of = |lane: &LaneViewConfig| {
         crate::config::play::target_value_for_rule(
             melodia,
-            lane.scroll_speed_hundredths,
+            lane.scroll_speed_tenths,
             lane.target_green_number,
         )
     };
@@ -476,8 +476,9 @@ pub(in crate::app) fn apply_lane_state_to_profile(
             profile.lane.base_hispeed = base_hispeed;
         }
         if melodia {
-            profile.lane.scroll_speed_hundredths = crate::config::play::snap_speed_hundredths(
-                state.target_green_number,
+            profile.lane.scroll_speed_tenths = state.target_green_number.clamp(
+                crate::config::play::SCROLL_SPEED_MIN_TENTHS,
+                crate::config::play::SCROLL_SPEED_MAX_TENTHS,
             ) as u16;
         } else {
             profile.lane.floating_policy = floating_policy_config(state.floating_policy);

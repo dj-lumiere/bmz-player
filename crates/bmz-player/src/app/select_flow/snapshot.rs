@@ -427,7 +427,7 @@ impl WinitApp {
                 .map(|config| {
                     if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
                         // Select skins show the scroll speed as the HS number under Melodia.
-                        f32::from(config.melodia_speed_hundredths()) / 100.0
+                        f32::from(config.melodia_speed_tenths()) / 10.0
                     } else {
                         config.hispeed
                     }
@@ -707,13 +707,14 @@ impl WinitApp {
         })
     }
 
-    /// The note display time of a mode: 1000 / S under the Melodia rule, else from the green number.
+    /// The note display time of a mode: from SPEED under the Melodia rule, else from the green number.
     pub(super) fn configured_note_display_duration_ms_for_rule(
         config: &PlayModeConfig,
         melodia: bool,
     ) -> i32 {
         if melodia {
-            (100_000.0 / config.melodia_speed_hundredths() as f32).round() as i32
+            crate::config::play::scroll_ms_for_speed_tenths(u32::from(config.melodia_speed_tenths()))
+                .round() as i32
         } else {
             Self::configured_note_display_duration_ms(config)
         }

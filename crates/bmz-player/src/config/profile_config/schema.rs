@@ -1265,10 +1265,9 @@ pub struct LaneViewConfig {
     pub hidden: u32,
     #[serde(rename = "floating_target_green", alias = "target_green_number")]
     pub target_green_number: u32,
-    /// Melodia: the scroll speed in hundredths (100 to 2000). 0 means none is stored yet, and the
-    /// speed is made from the target green number.
+    /// Melodia: SPEED in tenths (10 to 100). 0 means none is stored yet, which is SPEED 3.0.
     #[serde(default)]
-    pub scroll_speed_hundredths: u16,
+    pub scroll_speed_tenths: u16,
     #[serde(default)]
     pub constant_enabled: bool,
     #[serde(default = "default_constant_fade_ms")]
@@ -1276,9 +1275,9 @@ pub struct LaneViewConfig {
 }
 
 impl LaneViewConfig {
-    /// The Melodia scroll speed in hundredths, from the stored value or the target green number.
-    pub fn melodia_speed_hundredths(&self) -> u16 {
-        crate::config::play::speed_hundredths_or_green(self.scroll_speed_hundredths, self.target_green_number)
+    /// The Melodia SPEED in tenths, from the stored value or the default 3.0.
+    pub fn melodia_speed_tenths(&self) -> u16 {
+        crate::config::play::speed_tenths_or_default(self.scroll_speed_tenths)
     }
 
     pub const fn hispeed_config(&self) -> HispeedConfigPreset {
@@ -1329,9 +1328,9 @@ pub struct PlayModeConfig {
         alias = "target_green_number"
     )]
     pub target_green_number: u32,
-    /// Melodia: the scroll speed in hundredths (100 to 2000). 0 means none is stored yet.
+    /// Melodia: SPEED in tenths (10 to 100). 0 means none is stored yet, which is SPEED 3.0.
     #[serde(default)]
-    pub scroll_speed_hundredths: u16,
+    pub scroll_speed_tenths: u16,
     #[serde(default)]
     pub constant_enabled: bool,
     #[serde(default = "default_constant_fade_ms")]
@@ -1355,7 +1354,7 @@ impl Default for PlayModeConfig {
             hispeed_auto_adjust: true,
             hidden: DEFAULT_LANE_COVER_AMOUNT,
             target_green_number: default_target_green_number(),
-            scroll_speed_hundredths: 0,
+            scroll_speed_tenths: 0,
             constant_enabled: false,
             constant_fade_ms: default_constant_fade_ms(),
             visual_offset_us: 0,
@@ -1364,9 +1363,9 @@ impl Default for PlayModeConfig {
 }
 
 impl PlayModeConfig {
-    /// The Melodia scroll speed in hundredths, from the stored value or the target green number.
-    pub fn melodia_speed_hundredths(&self) -> u16 {
-        crate::config::play::speed_hundredths_or_green(self.scroll_speed_hundredths, self.target_green_number)
+    /// The Melodia SPEED in tenths, from the stored value or the default 3.0.
+    pub fn melodia_speed_tenths(&self) -> u16 {
+        crate::config::play::speed_tenths_or_default(self.scroll_speed_tenths)
     }
 
     pub const fn hispeed_config(&self) -> HispeedConfigPreset {
@@ -1383,7 +1382,8 @@ pub const DEFAULT_LANE_COVER_AMOUNT: u32 = 150;
 
 /// `ProfileConfig.version` の現行値。読込時の一度だけの移行に使う。
 /// - 2: 旧既定 (LIFT有効・量0) をLIFT無効へ移行済み。
-pub const PROFILE_CONFIG_VERSION: u32 = 2;
+/// - 3: Melodia のスクロール速度を倍率 (百分の一) から SPEED (十分の一) へ移行済み。
+pub const PROFILE_CONFIG_VERSION: u32 = 3;
 
 pub const fn default_target_green_number() -> u32 {
     300
@@ -1764,7 +1764,7 @@ impl LaneViewConfig {
             hispeed_auto_adjust,
             hidden,
             target_green_number,
-            scroll_speed_hundredths,
+            scroll_speed_tenths,
             constant_enabled,
             constant_fade_ms,
         } = self;
@@ -1783,7 +1783,7 @@ impl LaneViewConfig {
             && *hispeed_auto_adjust == other.hispeed_auto_adjust
             && *hidden == other.hidden
             && *target_green_number == other.target_green_number
-            && *scroll_speed_hundredths == other.scroll_speed_hundredths
+            && *scroll_speed_tenths == other.scroll_speed_tenths
             && *constant_enabled == other.constant_enabled
             && *constant_fade_ms == other.constant_fade_ms
     }
@@ -1804,7 +1804,7 @@ impl PlayModeConfig {
             hispeed_auto_adjust,
             hidden,
             target_green_number,
-            scroll_speed_hundredths,
+            scroll_speed_tenths,
             constant_enabled,
             constant_fade_ms,
             visual_offset_us,
@@ -1821,7 +1821,7 @@ impl PlayModeConfig {
             && *hispeed_auto_adjust == other.hispeed_auto_adjust
             && *hidden == other.hidden
             && *target_green_number == other.target_green_number
-            && *scroll_speed_hundredths == other.scroll_speed_hundredths
+            && *scroll_speed_tenths == other.scroll_speed_tenths
             && *constant_enabled == other.constant_enabled
             && *constant_fade_ms == other.constant_fade_ms
             && *visual_offset_us == other.visual_offset_us

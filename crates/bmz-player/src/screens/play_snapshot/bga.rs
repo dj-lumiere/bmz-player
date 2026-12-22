@@ -131,8 +131,8 @@ pub(crate) fn classic_hsfix_scale_for_session(session: &GameSession) -> f32 {
 /// skin表示とprofile保存に使うHS値。LR2 + HS-FIXではBPM150基準の値を返す。
 pub(crate) fn display_hispeed_for_session(session: &GameSession) -> f32 {
     if session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
-        // The scroll speed, in hundredths, is the one number a Melodia play shows.
-        return session.target_green_number as f32 / 100.0;
+        // SPEED is the one number a Melodia play shows.
+        return session.target_green_number as f32 / 10.0;
     }
     if session.hispeed_mode == bmz_gameplay::session::HispeedMode::Classic {
         crate::config::play::classic_display_hispeed(

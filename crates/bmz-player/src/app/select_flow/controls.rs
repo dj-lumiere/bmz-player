@@ -973,20 +973,20 @@ impl WinitApp {
         }
     }
 
-    /// Steps the Melodia scroll speed of the selected play mode by `steps` times 0.05.
+    /// Steps the Melodia SPEED of the selected play mode by `steps` times 0.1.
     pub(super) fn adjust_select_scroll_speed(&mut self, steps: i32) -> bool {
         if !self.begin_selected_play_mode_edit() {
             return false;
         }
-        let current = u32::from(self.boot.profile_config.lane.melodia_speed_hundredths());
+        let current = u32::from(self.boot.profile_config.lane.melodia_speed_tenths());
         let next = crate::config::play::adjusted_target_value(true, current, steps);
         if next == current {
             return false;
         }
-        self.boot.profile_config.lane.scroll_speed_hundredths = next as u16;
+        self.boot.profile_config.lane.scroll_speed_tenths = next as u16;
         self.finish_selected_play_mode_edit();
         self.sync_realtime_profile_settings();
-        tracing::info!(scroll_speed_hundredths = next, "select scroll speed changed");
+        tracing::info!(scroll_speed_tenths = next, "select scroll speed changed");
         true
     }
 

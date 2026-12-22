@@ -10,7 +10,9 @@
 
 mod archive_format;
 mod file_resolver;
-pub use archive_format::{ARCHIVE_EXTENSIONS, ArchiveFormat, archive_extension, archive_stem};
+pub use archive_format::{
+    ARCHIVE_EXTENSIONS, ARCHIVE_SIGNATURE_LEN, ArchiveFormat, archive_extension, archive_stem,
+};
 pub use file_resolver::FileResolver;
 
 use std::collections::{HashMap, HashSet, VecDeque};

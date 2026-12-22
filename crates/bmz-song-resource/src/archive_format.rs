@@ -3,7 +3,11 @@ use std::path::Path;
 /// Filename suffixes shared by discovery, stable resource paths and HTTP downloads.
 /// Compound suffixes precede their shorter aliases.
 pub const ARCHIVE_EXTENSIONS: &[&str] =
-    &["zip", "rar", "7z", "7zip", "tar.gz", "tgz", "lzh", "lha"];
+    &["zip", "rar", "7z", "7zip", "tar.gz", "tgz", "tar", "lzh", "lha"];
+
+/// How many leading bytes [`ArchiveFormat::from_signature`] needs: a plain tar says what it is
+/// at byte 257 of its first header.
+pub const ARCHIVE_SIGNATURE_LEN: usize = 262;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ArchiveFormat {
@@ -11,6 +15,7 @@ pub enum ArchiveFormat {
     Rar,
     SevenZ,
     TarGz,
+    Tar,
     Lzh,
 }
 
@@ -23,6 +28,7 @@ impl ArchiveFormat {
             "rar" => Self::Rar,
             "7z" | "7zip" => Self::SevenZ,
             "tar.gz" | "tgz" => Self::TarGz,
+            "tar" => Self::Tar,
             "lzh" | "lha" => Self::Lzh,
             _ => unreachable!(),
         })
@@ -38,6 +44,9 @@ impl ArchiveFormat {
             Some(Self::SevenZ)
         } else if bytes.starts_with(&[0x1f, 0x8b]) {
             Some(Self::TarGz)
+        } else if bytes.get(257..ARCHIVE_SIGNATURE_LEN).is_some_and(|tag| tag == b"ustar") {
+            // Checked before LZH, whose tag could appear in a tar's first file name.
+            Some(Self::Tar)
         } else if bytes.get(2..5).is_some_and(|tag| tag == b"-lh" || tag == b"-lz")
             && bytes.get(6) == Some(&b'-')
         {
@@ -53,6 +62,7 @@ impl ArchiveFormat {
             Self::Rar => "rar",
             Self::SevenZ => "7z",
             Self::TarGz => "tar.gz",
+            Self::Tar => "tar",
             Self::Lzh => "lzh",
         }
     }
@@ -85,6 +95,7 @@ mod tests {
             ("set.7zip", ArchiveFormat::SevenZ, "set"),
             ("set.TAR.GZ", ArchiveFormat::TarGz, "set"),
             ("set.tgz", ArchiveFormat::TarGz, "set"),
+            ("set.TAR", ArchiveFormat::Tar, "set"),
             ("古い曲.LHA", ArchiveFormat::Lzh, "古い曲"),
         ] {
             assert_eq!(ArchiveFormat::from_path(Path::new(name)), Some(format));

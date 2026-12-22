@@ -176,6 +176,57 @@ fn tar_gz_supports_root_directory_gnu_names_and_pax_paths_with_bounded_headers()
 }
 
 #[test]
+fn plain_tar_supports_gnu_names_and_pax_paths_and_rejects_links() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("names.tar");
+    let mut builder = tar::Builder::new(Vec::new());
+    let mut directory = tar::Header::new_gnu();
+    directory.set_size(0);
+    directory.set_mode(0o755);
+    directory.set_entry_type(tar::EntryType::Directory);
+    directory.set_cksum();
+    builder.append_data(&mut directory, "./", std::io::empty()).unwrap();
+    let long = format!("{}/chart.bms", "long-name-".repeat(15));
+    for name in [&long, "日本語/chart.bms"] {
+        let header_name = if name.starts_with("日本語") {
+            builder.append_pax_extensions([("path", name.as_bytes())]).unwrap();
+            "pax-placeholder.bms"
+        } else {
+            name
+        };
+        let mut header = tar::Header::new_gnu();
+        header.set_size(test_support::CHART.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder.append_data(&mut header, header_name, test_support::CHART).unwrap();
+    }
+    std::fs::write(&path, builder.into_inner().unwrap()).unwrap();
+    let all = read_all(&path, &Default::default()).unwrap();
+    assert_eq!(all[&long], test_support::CHART);
+    assert_eq!(all["日本語/chart.bms"], test_support::CHART);
+    assert!(
+        inspect(
+            &path,
+            &ArchiveControl {
+                limits: ArchiveLimits { header_bytes: 512, ..Default::default() },
+                cancelled: None,
+            }
+        )
+        .is_err()
+    );
+    let mut builder = tar::Builder::new(Vec::new());
+    let mut link = tar::Header::new_gnu();
+    link.set_entry_type(tar::EntryType::Symlink);
+    link.set_size(0);
+    link.set_mode(0o777);
+    link.set_link_name("../outside").unwrap();
+    link.set_cksum();
+    builder.append_data(&mut link, "link.bms", std::io::empty()).unwrap();
+    std::fs::write(&path, builder.into_inner().unwrap()).unwrap();
+    assert!(inspect(&path, &Default::default()).is_err());
+}
+
+#[test]
 fn an_archive_partial_rescan_prunes_only_that_container_under_a_configured_parent() {
     let root = tempfile::tempdir().unwrap();
     let target = root.path().join("target.zip");

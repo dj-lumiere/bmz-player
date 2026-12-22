@@ -798,28 +798,39 @@ async fn save_response_with_prefix(
         }
         if !verified {
             signature.extend_from_slice(&chunk);
-            if signature.len() < 8 {
-                continue;
+            // The bytes are held back until there are enough of them to tell the format.
+            if signature.len() >= bmz_song_resource::ARCHIVE_SIGNATURE_LEN {
+                ensure_archive_signature(&signature)?;
+                file.write_all(&signature)?;
+                hasher.update(&signature);
+                signature.clear();
+                verified = true;
             }
-            anyhow::ensure!(
-                bmz_song_resource::ArchiveFormat::from_signature(&signature).is_some(),
-                "unsupported archive signature (expected ZIP, RAR, 7z, tar.gz or LZH)"
-            );
-            file.write_all(&signature)?;
-            hasher.update(&signature);
-            signature.clear();
-            verified = true;
         } else {
             file.write_all(&chunk)?;
             hasher.update(&chunk);
         }
         control.progress(total, content_length);
     }
+    // An archive shorter than the signature length is checked once it has all arrived.
+    if !verified && total > 0 {
+        anyhow::ensure!(signature.len() >= 8, "archive header is incomplete");
+        ensure_archive_signature(&signature)?;
+        file.write_all(&signature)?;
+        hasher.update(&signature);
+    }
     file.flush()?;
     if total == 0 {
         bail!("ダウンロードしたアーカイブが空です")
     }
-    anyhow::ensure!(verified, "archive header is incomplete");
+    Ok(())
+}
+
+fn ensure_archive_signature(signature: &[u8]) -> Result<()> {
+    anyhow::ensure!(
+        bmz_song_resource::ArchiveFormat::from_signature(signature).is_some(),
+        "unsupported archive signature (expected ZIP, RAR, 7z, tar.gz, tar or LZH)"
+    );
     Ok(())
 }
 

@@ -2,11 +2,12 @@ use super::*;
 use bmz_song_resource::ArchiveFormat;
 
 pub const CHART: &[u8] = b"#TITLE Archive Fixture\n#BPM 120\n#WAV01 kick.wav\n#00011:01\n";
-pub const FORMATS: [ArchiveFormat; 5] = [
+pub const FORMATS: [ArchiveFormat; 6] = [
     ArchiveFormat::Zip,
     ArchiveFormat::Rar,
     ArchiveFormat::SevenZ,
     ArchiveFormat::TarGz,
+    ArchiveFormat::Tar,
     ArchiveFormat::Lzh,
 ];
 
@@ -36,21 +37,26 @@ pub fn archive(format: ArchiveFormat) -> Vec<u8> {
         }
         ArchiveFormat::TarGz => {
             let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-            let mut archive = tar::Builder::new(encoder);
-            for (name, bytes) in files {
-                let mut header = tar::Header::new_gnu();
-                header.set_size(bytes.len() as u64);
-                header.set_mode(0o644);
-                header.set_cksum();
-                archive.append_data(&mut header, name, *bytes).unwrap();
-            }
-            archive.into_inner().unwrap().finish().unwrap()
+            tar_bytes(encoder, files).finish().unwrap()
         }
+        ArchiveFormat::Tar => tar_bytes(Vec::new(), files),
         ArchiveFormat::Lzh => lzh(
             &files.iter().map(|(name, bytes)| (name.as_bytes(), *bytes)).collect::<Vec<_>>(),
             false,
         ),
     }
+}
+
+fn tar_bytes<W: Write>(out: W, files: &[(&str, &[u8])]) -> W {
+    let mut archive = tar::Builder::new(out);
+    for (name, bytes) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        archive.append_data(&mut header, name, *bytes).unwrap();
+    }
+    archive.into_inner().unwrap()
 }
 
 /// BMZ-owned level-0 LHA data; LH5 uses single-symbol Huffman blocks.

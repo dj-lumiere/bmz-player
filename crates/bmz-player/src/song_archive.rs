@@ -176,7 +176,7 @@ impl ArchiveEntry {
 pub struct ArchiveIndex {
     pub generation: ArchiveGeneration,
     pub entries: Vec<ArchiveEntry>,
-    /// Reading one entry decodes the entries before it (tar.gz and solid RAR / 7z).
+    /// Reading one entry decodes the entries before it (tar, tar.gz and solid RAR / 7z).
     /// ZIP, LZH and non-solid RAR read any entry directly.
     pub solid: bool,
 }
@@ -329,9 +329,8 @@ pub fn chart_listing(path: &Path, control: &ArchiveControl) -> Result<Arc<ChartL
 }
 
 pub fn detect_format(path: &Path) -> Result<bmz_song_resource::ArchiveFormat> {
-    let mut magic = [0; 8];
-    let len = std::fs::File::open(path)?.read(&mut magic)?;
-    bmz_song_resource::ArchiveFormat::from_signature(&magic[..len])
+    let magic = formats::read_signature(&mut std::fs::File::open(path)?)?;
+    bmz_song_resource::ArchiveFormat::from_signature(&magic)
         .context("unsupported song archive signature")
 }
 

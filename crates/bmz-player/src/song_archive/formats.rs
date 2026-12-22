@@ -5,7 +5,7 @@ mod zip;
 
 use super::{ArchiveControl, ArchiveEntry, CheckedFile, Selection, safety};
 use anyhow::{Result, ensure};
-use bmz_song_resource::ArchiveFormat;
+use bmz_song_resource::{ARCHIVE_SIGNATURE_LEN, ArchiveFormat};
 use std::io::{Read, Seek, SeekFrom, Write};
 
 pub(super) enum Backend {
@@ -22,12 +22,11 @@ impl Backend {
         control: &ArchiveControl,
         chart_listing_only: bool,
     ) -> Result<(Self, Vec<ArchiveEntry>)> {
-        let mut magic = [0; 8];
-        let len = file.read(&mut magic)?;
+        let magic = read_signature(&mut file)?;
         file.seek(SeekFrom::Start(0))?;
         // An unknown signature is not `unsupported`: a truncated or damaged archive looks
         // the same, and its existing registrations must survive until it is repaired.
-        let format = ArchiveFormat::from_signature(&magic[..len]).ok_or_else(|| {
+        let format = ArchiveFormat::from_signature(&magic).ok_or_else(|| {
             anyhow::anyhow!("unsupported song archive signature (SFX is unsupported)")
         })?;
         match format {
@@ -105,8 +104,9 @@ impl Backend {
                 let (archive, entries) = sevenz::open(file, control)?;
                 Ok((Self::SevenZ(Box::new(archive)), entries))
             }
-            ArchiveFormat::TarGz => {
-                let (archive, entries) = tar_gz::TarGz::open(file, control)?;
+            ArchiveFormat::TarGz | ArchiveFormat::Tar => {
+                let gzip = format == ArchiveFormat::TarGz;
+                let (archive, entries) = tar_gz::TarGz::open(file, gzip, control)?;
                 Ok((Self::TarGz(archive), entries))
             }
             ArchiveFormat::Lzh => {
@@ -270,6 +270,13 @@ impl Backend {
         ensure!(remaining == 0, "archive extraction omitted selected entries");
         Ok(())
     }
+}
+
+/// The first bytes of a file, as many as the signature check needs or the file has.
+pub(super) fn read_signature(file: &mut impl Read) -> std::io::Result<Vec<u8>> {
+    let mut magic = Vec::with_capacity(ARCHIVE_SIGNATURE_LEN);
+    file.take(ARCHIVE_SIGNATURE_LEN as u64).read_to_end(&mut magic)?;
+    Ok(magic)
 }
 
 fn rar_options(control: &ArchiveControl) -> rars::ArchiveReadOptions<'_> {

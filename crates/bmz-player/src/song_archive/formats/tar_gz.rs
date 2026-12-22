@@ -2,13 +2,19 @@ use super::*;
 use anyhow::Context;
 use flate2::read::GzDecoder;
 
+/// A tar archive, gzip compressed or plain.
 pub(in crate::song_archive) struct TarGz {
     file: CheckedFile,
+    gzip: bool,
 }
 
 impl TarGz {
-    pub fn open(file: CheckedFile, control: &ArchiveControl) -> Result<(Self, Vec<ArchiveEntry>)> {
-        let mut archive = Self { file };
+    pub fn open(
+        file: CheckedFile,
+        gzip: bool,
+        control: &ArchiveControl,
+    ) -> Result<(Self, Vec<ArchiveEntry>)> {
+        let mut archive = Self { file, gzip };
         let mut entries = Vec::new();
         archive.visit(control, &mut |entry, _| {
             entries.push(entry);
@@ -54,7 +60,12 @@ impl TarGz {
             .saturating_add(control.limits.header_bytes)
             .saturating_add((control.limits.entries as u64).saturating_mul(1024))
             .saturating_add(1024 * 1024 + 1);
-        let decoder = GzDecoder::new(&mut self.file).take(limit);
+        let decoder: Box<dyn Read + '_> = if self.gzip {
+            Box::new(GzDecoder::new(&mut self.file))
+        } else {
+            Box::new(&mut self.file)
+        };
+        let decoder = decoder.take(limit);
         let mut archive = tar::Archive::new(decoder);
         let mut long_name = None;
         let mut pax_name = None;
@@ -137,7 +148,7 @@ impl TarGz {
         // Consume gzip's footer even after tar's end marker so CRC failures are visible.
         let trailing =
             std::io::copy(&mut archive.into_inner().take(1024 * 1024 + 1), &mut std::io::sink())
-                .context("invalid gzip stream")?;
+                .context("invalid tar trailing data")?;
         ensure!(trailing <= 1024 * 1024, "excessive archive trailing data");
         Ok(())
     }

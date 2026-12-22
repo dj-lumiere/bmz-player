@@ -2692,3 +2692,22 @@ fn d4_a_recorded_branch_that_differs_from_the_recalculation_is_played_and_report
     );
     std::fs::remove_file(chart_path).unwrap();
 }
+
+#[test]
+fn melodia_plays_start_in_floating_when_it_is_a_toggle() {
+    let cases = [
+        (HispeedConfigPreset::Normal, HispeedMode::Normal),
+        (HispeedConfigPreset::Classic, HispeedMode::Classic),
+        (HispeedConfigPreset::Floating, HispeedMode::Floating),
+        (HispeedConfigPreset::NormalFloating, HispeedMode::Floating),
+        (HispeedConfigPreset::ClassicFloating, HispeedMode::Floating),
+    ];
+    for (preset, expected_mode) in cases {
+        let mut profile = ProfileConfig::new_default("default", "Default", 1);
+        profile.lane.set_hispeed_config(preset);
+        profile.play.rule_mode = RuleMode::Melodia;
+        let options = PlaySessionOptions { rule_mode: RuleMode::Melodia, ..PlaySessionOptions::default() };
+        let session = build_game_session(Arc::new(chart()), &profile, options);
+        assert_eq!(session.hispeed_mode, expected_mode, "preset={preset:?}");
+    }
+}

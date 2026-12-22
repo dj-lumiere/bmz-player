@@ -529,7 +529,10 @@ impl WinitApp {
                 base_hispeed_mode_from_config(self.boot.profile_config.lane.base_hispeed)
             }
             FloatingPolicyConfig::Locked => HispeedMode::Floating,
-            FloatingPolicyConfig::Toggle if self.select.hs_fix_option != HsFixOption::Off => {
+            FloatingPolicyConfig::Toggle
+                if self.select.hs_fix_option != HsFixOption::Off
+                    || self.boot.profile_config.play.rule_mode == RuleMode::Melodia =>
+            {
                 HispeedMode::Floating
             }
             FloatingPolicyConfig::Toggle => {

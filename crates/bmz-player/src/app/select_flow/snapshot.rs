@@ -136,7 +136,10 @@ impl WinitApp {
             mode_config.as_ref().is_some_and(|config| match config.floating_policy {
                 FloatingPolicyConfig::Disabled => false,
                 FloatingPolicyConfig::Locked => true,
-                FloatingPolicyConfig::Toggle => self.select.hs_fix_option != HsFixOption::Off,
+                FloatingPolicyConfig::Toggle => {
+                    self.select.hs_fix_option != HsFixOption::Off
+                        || self.boot.profile_config.play.rule_mode == RuleMode::Melodia
+                }
             });
         let note_display_duration_ms =
             mode_config.as_ref().map(Self::configured_note_display_duration_ms);

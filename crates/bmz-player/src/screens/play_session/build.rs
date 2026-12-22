@@ -100,7 +100,8 @@ pub fn apply_placeholder_session_visuals(
             snapshot.lift,
         )
     };
-    let hispeed_mode = initial_hispeed_mode(&mode_config, hs_fix, speed_locked);
+    let hispeed_mode =
+        initial_hispeed_mode(&mode_config, hs_fix, speed_locked, rule_mode == RuleMode::Melodia);
     snapshot.hispeed_mode_index = hispeed_mode_index(hispeed_mode);
     snapshot.base_hispeed_index = match mode_config.base_hispeed {
         BaseHispeedConfig::Classic | BaseHispeedConfig::Lr2 => 0,
@@ -476,6 +477,7 @@ fn build_rule_session(
             speed_constraint: options.speed_constraint,
             session_mode,
             playback_rate_percent: options.playback_rate_percent,
+            melodia: rule_mode == RuleMode::Melodia,
         },
     );
 
@@ -881,6 +883,7 @@ struct InitialLaneSpeedOptions {
     speed_constraint: bmz_core::course::CourseSpeedConstraint,
     session_mode: crate::select_options::SessionMode,
     playback_rate_percent: u16,
+    melodia: bool,
 }
 
 impl InitialLaneSpeedOptions {
@@ -890,6 +893,7 @@ impl InitialLaneSpeedOptions {
             speed_constraint: options.speed_constraint,
             session_mode: options.session_mode,
             playback_rate_percent: options.playback_rate_percent,
+            melodia: options.rule_mode == RuleMode::Melodia,
         }
     }
 }
@@ -902,7 +906,7 @@ fn initial_lane_speed(
 ) -> InitialLaneSpeed {
     let hs_fix = options.hs_fix;
     let speed_locked = options.speed_constraint == bmz_core::course::CourseSpeedConstraint::NoSpeed;
-    let hispeed_mode = initial_hispeed_mode(mode_config, hs_fix, speed_locked);
+    let hispeed_mode = initial_hispeed_mode(mode_config, hs_fix, speed_locked, options.melodia);
     let target_green_number = mode_config.target_green_number.max(1);
     let lift = if speed_locked { 0.0 } else { lift_from_mode_config(mode_config) };
     let lane_cover = if speed_locked {
@@ -1060,6 +1064,7 @@ pub(super) fn initial_hispeed_mode(
     config: &PlayModeConfig,
     hs_fix: HsFixOption,
     speed_locked: bool,
+    melodia: bool,
 ) -> HispeedMode {
     if speed_locked {
         return HispeedMode::Classic;
@@ -1067,8 +1072,10 @@ pub(super) fn initial_hispeed_mode(
     match config.floating_policy {
         FloatingPolicyConfig::Disabled => base_hispeed_mode(config.base_hispeed),
         FloatingPolicyConfig::Locked => HispeedMode::Floating,
+        // Under Melodia a play with Floating as a toggle starts in Floating, so the note display
+        // time is kept unless the player toggles it off.
         FloatingPolicyConfig::Toggle => {
-            if hs_fix == HsFixOption::Off {
+            if hs_fix == HsFixOption::Off && !melodia {
                 base_hispeed_mode(config.base_hispeed)
             } else {
                 HispeedMode::Floating

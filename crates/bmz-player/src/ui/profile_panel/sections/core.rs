@@ -171,6 +171,11 @@ pub(in crate::ui::profile_panel) fn build_profile_judge_section(
                 );
                 ui.label(tr!(text, "profile-fast-slow-threshold-help"));
             }
+            ui.add(
+                egui::Slider::new(&mut profile.judge.cool_plus_ms, 1..=29)
+                    .text(tr!(text, "profile-cool-plus")),
+            );
+            ui.label(tr!(text, "profile-cool-plus-help"));
         });
 }
 

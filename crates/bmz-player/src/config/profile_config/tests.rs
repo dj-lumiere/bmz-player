@@ -1487,3 +1487,21 @@ fn hispeed_change_ratio_profile_round_trips() {
     assert_eq!(normalize_hispeed_change_ratio(100.0), HISPEED_CHANGE_RATIO_MAX);
     assert_eq!(normalize_hispeed_change_ratio(f32::INFINITY), 0.25);
 }
+
+#[test]
+fn cool_plus_threshold_defaults_to_15_for_old_profiles_and_stays_in_range() {
+    let mut profile = ProfileConfig::new_default("default", "Player", 0);
+    assert_eq!(profile.judge.cool_plus_ms, 15);
+    let mut legacy = toml::Value::try_from(&profile).unwrap();
+    legacy.get_mut("judge").unwrap().as_table_mut().unwrap().remove("cool_plus_ms");
+    let decoded: ProfileConfig = legacy.try_into().unwrap();
+    assert_eq!(decoded.judge.cool_plus_ms, 15);
+
+    profile.judge.cool_plus_ms = 22;
+    let decoded: ProfileConfig = toml::from_str(&toml::to_string(&profile).unwrap()).unwrap();
+    assert_eq!(decoded.judge.cool_plus_ms, 22);
+    profile.judge.cool_plus_ms = 0;
+    assert_eq!(profile.judge.cool_plus_ms_clamped(), 1);
+    profile.judge.cool_plus_ms = 99;
+    assert_eq!(profile.judge.cool_plus_ms_clamped(), 29);
+}

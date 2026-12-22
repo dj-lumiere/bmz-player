@@ -277,6 +277,7 @@ pub fn sample_result_scene() -> AppSceneSnapshot {
         melodia_max_score: 0,
         melodia_judged_max: 0,
         melodia_ticks: 0,
+        cool_plus: Default::default(),
         ln_score_policy_index: Some(0),
         result_gauge_graph_type: bmz_core::clear::GaugeType::Normal as i32,
         result_panel: 0,

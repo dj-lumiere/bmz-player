@@ -20,6 +20,15 @@ pub use bmz_skin_document::{
     ResultNoteGraphBucket, ResultTimingDistribution, ResultTimingPoint,
 };
 
+/// What a skin sees of the Melodia COOL+ count: the count so far, the threshold in ms and whether
+/// the latest judgement on 1P and 2P was a COOL+.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CoolPlusView {
+    pub count: u32,
+    pub threshold_ms: u32,
+    pub last: [bool; 2],
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DifficultyTableMembership {
     pub symbol: String,
@@ -597,6 +606,8 @@ pub struct RenderSnapshot {
     pub melodia_judged_max: u32,
     /// Melodia: the long note ticks of the chart, which count as judgements.
     pub melodia_ticks: u32,
+    /// Melodia: the COOL+ count, threshold and latest-judgement flags.
+    pub cool_plus: CoolPlusView,
     /// Melodia: when the scroll speed popup last started (READY, then every speed change).
     pub scroll_speed_changed_at: Option<std::time::Instant>,
     /// BMZ extension: normalized LN policy index stored in the score key.

@@ -764,6 +764,7 @@ fn build_rule_session(
         input_system,
         score: {
             let mut score = ScoreState::for_rule_mode(primary_key_mode, rule_mode);
+            score.cool_plus_limit_us = i64::from(profile.judge.cool_plus_ms_clamped()) * 1_000;
             if let Some(max) = melodia_max {
                 score.melodia_max = max;
                 score.melodia_ticks = melodia_ticks;
@@ -803,6 +804,7 @@ fn build_rule_session(
         result_judgements: Default::default(),
         hit_error_ring: HitErrorRing::default(),
         last_judge: None,
+        last_cool_plus: [false; 2],
         input_offset_auto_adjust_enabled,
         input_offset_auto_adjust,
         gauge_increase_started_at: None,

@@ -1115,6 +1115,23 @@ pub struct JudgeConfig {
     /// FAST/SLOW を表示する判定範囲。PGREAT を除外するなど。
     #[serde(default)]
     pub fast_slow_display_scope: FastSlowDisplayScope,
+    /// Melodia: a COOL whose timing error is at most this many ms counts as COOL+ (1-29).
+    #[serde(default = "default_cool_plus_ms")]
+    pub cool_plus_ms: u32,
+}
+
+pub const COOL_PLUS_MS_MIN: u32 = 1;
+pub const COOL_PLUS_MS_MAX: u32 = 29;
+
+pub const fn default_cool_plus_ms() -> u32 {
+    15
+}
+
+impl JudgeConfig {
+    /// The COOL+ threshold kept inside 1-29 ms.
+    pub fn cool_plus_ms_clamped(&self) -> u32 {
+        self.cool_plus_ms.clamp(COOL_PLUS_MS_MIN, COOL_PLUS_MS_MAX)
+    }
 }
 
 /// FAST/SLOW 表示モード。

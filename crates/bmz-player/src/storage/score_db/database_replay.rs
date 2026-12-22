@@ -203,6 +203,24 @@ impl ScoreDatabase {
         Ok(())
     }
 
+    /// Stores the COOL+ count of a Melodia play and the threshold in ms it was counted with.
+    pub fn set_cool_plus(&self, id: i64, count: u32, threshold_ms: u32) -> Result<()> {
+        self.conn.execute(
+            "UPDATE score_history SET cool_plus = ?2, cool_plus_ms = ?3 WHERE id = ?1",
+            params![id, count, threshold_ms],
+        )?;
+        Ok(())
+    }
+
+    /// The stored COOL+ count and threshold of a history row, NULL as `None`.
+    pub fn cool_plus_of(&self, id: i64) -> Result<(Option<u32>, Option<u32>)> {
+        Ok(self.conn.query_row(
+            "SELECT cool_plus, cool_plus_ms FROM score_history WHERE id = ?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?)
+    }
+
     /// Drops rescored history rows, in one transaction. The best of each affected key is built
     /// again from the history that remains (real plays, imports and the other rescored rows),
     /// and the replay slots that pointed at a dropped row's replay are cleared. Returns the replay

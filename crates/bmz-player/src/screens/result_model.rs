@@ -30,6 +30,8 @@ pub struct ResultSummary {
     pub melodia_max_score: u32,
     /// Melodia: the long note ticks of the chart.
     pub melodia_ticks: u32,
+    /// Melodia: the COOL+ count of the play and the threshold in ms it was counted with.
+    pub cool_plus: bmz_render::snapshot::CoolPlusView,
     pub chart_md5: Option<[u8; 16]>,
     pub chart_sha256: Option<[u8; 32]>,
     /// This saved attempt's time, not the previous best. None for unsaved modes.
@@ -194,6 +196,11 @@ impl ResultSummary {
             melodia: result.score.melodia,
             melodia_max_score: result.score.melodia_max,
             melodia_ticks: result.score.melodia_ticks,
+            cool_plus: bmz_render::snapshot::CoolPlusView {
+                count: result.score.cool_plus,
+                threshold_ms: (result.score.cool_plus_limit_us / 1_000) as u32,
+                last: [false; 2],
+            },
             clear_type: result.clear_type,
             chart_md5: Some(chart.identity.file_md5),
             chart_sha256: Some(chart.identity.file_sha256),

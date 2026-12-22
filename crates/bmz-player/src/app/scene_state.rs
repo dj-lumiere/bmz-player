@@ -95,6 +95,7 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         melodia_max_score: summary.melodia_max_score,
         melodia_judged_max: summary.melodia_max_score,
         melodia_ticks: summary.melodia_ticks,
+        cool_plus: summary.cool_plus,
         ln_score_policy_index: Default::default(),
         result_gauge_graph_type: summary.gauge_type as i32,
         result_panel: Default::default(),

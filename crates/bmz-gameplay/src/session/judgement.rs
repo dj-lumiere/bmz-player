@@ -234,6 +234,7 @@ fn apply_untimed_judge_outcome(
     let mut display_only_combos = Vec::with_capacity(outcome.events.len());
     for event in &mut outcome.events {
         if session.display_only_lane_mask[event.lane.index()] {
+            note_last_cool_plus(session, event);
             if let Some(score) = &mut session.opponent.score {
                 score.apply(event);
             }
@@ -289,6 +290,9 @@ fn apply_untimed_judge_outcome(
     let mut events = Vec::new();
     for (event, display_only_combo) in outcome.events.into_iter().zip(display_only_combos) {
         let counted = !session.score.frozen;
+        if !session.display_only_lane_mask[event.lane.index()] {
+            note_last_cool_plus(session, &event);
+        }
         session.score.apply(&event);
         if event.affects_score && counted {
             update_course_combo_state(session, &event);
@@ -361,6 +365,17 @@ fn apply_untimed_judge_outcome(
     }
     update_failed_state_from_gauge(session);
     events
+}
+
+/// Remembers whether the latest judgement on the lane's side was a COOL+. Any judgement that
+/// scores replaces it, so it is true only from a COOL+ until the next judgement on that side.
+fn note_last_cool_plus(session: &mut GameSession, event: &JudgementEvent) {
+    if !event.affects_score {
+        return;
+    }
+    let second = session.display_only_lane_mask[event.lane.index()]
+        || session.primary_key_mode.is_second_player(event.lane);
+    session.last_cool_plus[usize::from(second)] = session.score.is_cool_plus(event);
 }
 
 /// A hit mine: the gauge damage and, under LR2, the POOR / BP count. The

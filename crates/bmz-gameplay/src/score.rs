@@ -144,6 +144,10 @@ pub struct ScoreState {
     pub melodia_ticks: u32,
     /// Melodia: the assisted gauge ran out, so no later judgement adds anything.
     pub frozen: bool,
+    /// Melodia COOL+: a COOL whose offset is at most this many microseconds. 0 turns it off.
+    pub cool_plus_limit_us: i64,
+    /// Melodia COOL+: the COOLs of notes and long note heads inside the limit. It touches nothing else.
+    pub cool_plus: u32,
     /// In-memory breakdown for a played attempt. Imported scores have no lane data.
     pub lane_scores: Option<Box<[LaneScore; LANE_COUNT]>>,
 }
@@ -169,6 +173,18 @@ impl ScoreState {
         self.lane_scores.as_deref().map_or(LaneScore::default(), |scores| scores[lane.index()])
     }
 
+    /// Whether this judgement is a COOL+: a Melodia COOL of a note or long note head whose offset,
+    /// early or late, is within the limit. Ticks are not judgement events, so they never count.
+    pub fn is_cool_plus(&self, event: &JudgementEvent) -> bool {
+        self.melodia
+            && self.cool_plus_limit_us > 0
+            && event.affects_score
+            && event.advances_score
+            && event.note_id.is_some()
+            && event.judge == Judge::PGreat
+            && event.delta.0.abs() <= self.cool_plus_limit_us
+    }
+
     /// Stops counting. The judgement that emptied the assisted gauge is already in.
     pub fn freeze(&mut self) {
         self.frozen = true;
@@ -178,6 +194,7 @@ impl ScoreState {
         if self.frozen {
             return;
         }
+        let cool_plus = self.is_cool_plus(event);
         let lane = &mut self
             .lane_scores
             .get_or_insert_with(|| Box::new([LaneScore::default(); LANE_COUNT]))
@@ -192,6 +209,9 @@ impl ScoreState {
         }
         if self.melodia && event.advances_score {
             self.melodia_judged_max += crate::grade::COOL_SCORE;
+        }
+        if cool_plus {
+            self.cool_plus += 1;
         }
         match event.judge {
             Judge::PGreat => lane.ex_score += 2,

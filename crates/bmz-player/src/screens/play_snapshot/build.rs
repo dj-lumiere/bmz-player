@@ -469,6 +469,11 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         melodia_max_score: session.score.melodia_max,
         melodia_judged_max: session.score.melodia_judged_max,
         melodia_ticks: session.score.melodia_ticks,
+        cool_plus: bmz_render::snapshot::CoolPlusView {
+            count: session.score.cool_plus,
+            threshold_ms: (session.score.cool_plus_limit_us / 1_000) as u32,
+            last: session.last_cool_plus,
+        },
         scroll_speed_changed_at: (session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia)
             .then_some(session.scroll_speed_changed_at)
             .flatten(),

@@ -138,7 +138,7 @@ pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
 pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
 
-/// Melodia number ids: 40301, 40320-40326, 40340, 40341, 40400-40412.
+/// Melodia number ids: 40301, 40320-40326, 40340-40343, 40400-40412.
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
         return None;
@@ -174,6 +174,9 @@ pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Opt
                 )
             })
         }
+        // The COOL+ count of the play (live in play, final in the result) and its threshold in ms.
+        40342 => Some(i64::from(state.cool_plus.count)),
+        40343 => Some(i64::from(state.cool_plus.threshold_ms)),
         40400..=40411 => recent_offsets(state).nth((ref_id - 40400) as usize),
         40412 => Some(recent_offsets(state).count() as i64),
         _ => None,
@@ -204,7 +207,7 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 }
 
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
-/// and 40210 (the lamp is HAZARD CLEAR).
+/// and 40210 (the lamp is HAZARD CLEAR), and 40220 / 40221 (the latest judgement on 1P / 2P was a COOL+).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
         40004 => Some(state.key_mode == KeyMode::K4),
@@ -213,6 +216,8 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         // The gauge ids follow the gauge slots: A-EZ, EZ, NM, HD, EXH, HAZARD.
         40100..=40105 => Some(state.gauge_type == op - 40100),
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
+        // The latest judgement on 1P / 2P was a COOL+.
+        40220 | 40221 => Some(melodia_on(state) && state.cool_plus.last[(op - 40220) as usize]),
         40200..=40203 => {
             let grade = if state.select_screen {
                 select_melodia_grade(state)
@@ -475,6 +480,28 @@ mod tests {
             state.last_judge = Some(judge);
             assert_eq!(melodia_number(40301, &state), Some(id));
         }
+    }
+
+    #[test]
+    fn cool_plus_ids_follow_the_play_and_stay_off_under_other_rules() {
+        let view =
+            crate::snapshot::CoolPlusView { count: 7, threshold_ms: 15, last: [true, false] };
+        let state = SkinDrawState { score_per_note: 300, cool_plus: view, ..Default::default() };
+        assert_eq!(melodia_option(40220, &state), Some(true));
+        assert_eq!(melodia_option(40221, &state), Some(false));
+        assert_eq!(melodia_number(40342, &state), Some(7));
+        assert_eq!(melodia_number(40343, &state), Some(15));
+        // A GREAT after the COOL+ turns the option off.
+        let after_great = SkinDrawState {
+            cool_plus: crate::snapshot::CoolPlusView { last: [false, false], ..view },
+            ..state.clone()
+        };
+        assert_eq!(melodia_option(40220, &after_great), Some(false));
+        assert_eq!(melodia_number(40342, &after_great), Some(7));
+        // Another rule: no option, no number.
+        let other = SkinDrawState { score_per_note: 2, cool_plus: view, ..Default::default() };
+        assert_eq!(melodia_option(40220, &other), Some(false));
+        assert_eq!(melodia_number(40342, &other), None);
     }
 
     #[test]

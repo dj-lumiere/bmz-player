@@ -951,3 +951,69 @@ fn melodia_ticks_score_300_and_a_missed_one_costs_half_a_bad() {
     assert_eq!((session.score.combo, session.score.cb(), session.score.past_notes), (0, 1, 2));
     assert_eq!(session.score.melodia_score(), 300);
 }
+
+fn cool_plus_session(limit_ms: i64) -> GameSession {
+    let mut session = session_with_autoplay(chart_with_keysound());
+    session.autoplay = None;
+    session.rule_mode = RuleMode::Melodia;
+    session.score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    session.score.cool_plus_limit_us = limit_ms * 1_000;
+    session
+}
+
+fn judge_at(session: &mut GameSession, judge: Judge, delta_us: i64) {
+    let mut event = judgement_event(judge, delta_us);
+    event.time = TimeUs(1_000_000);
+    apply_judge_outcome(session, JudgeOutcome { events: vec![event], ..Default::default() });
+}
+
+#[test]
+fn cool_plus_counts_up_to_the_threshold_early_and_late() {
+    let mut session = cool_plus_session(15);
+    judge_at(&mut session, Judge::PGreat, 15_000);
+    judge_at(&mut session, Judge::PGreat, -15_000);
+    assert_eq!(session.score.cool_plus, 2);
+    assert_eq!(session.last_cool_plus, [true, false]);
+    judge_at(&mut session, Judge::PGreat, 16_000);
+    judge_at(&mut session, Judge::PGreat, -16_000);
+    assert_eq!(session.score.cool_plus, 2);
+    assert_eq!(session.last_cool_plus, [false, false]);
+    // COOL+ changes nothing else: four COOLs score 1200 either way.
+    assert_eq!(session.score.melodia_score(), 1_200);
+    assert_eq!(session.score.combo, 4);
+}
+
+#[test]
+fn cool_plus_turns_off_after_a_great_and_ticks_do_not_count() {
+    use crate::judge::model::{HoldGaugeEvent, MelodiaHold};
+    let mut session = cool_plus_session(15);
+    judge_at(&mut session, Judge::PGreat, 0);
+    assert_eq!(session.last_cool_plus, [true, false]);
+    // A tick is no judgement: it neither counts nor turns the flag off.
+    apply_judge_outcome(
+        &mut session,
+        JudgeOutcome {
+            hold_ticks: vec![HoldGaugeEvent {
+                lane: Lane::Key1,
+                time: TimeUs(1_000_000),
+                increase: true,
+                melodia: Some(MelodiaHold::Tick { held: true }),
+            }],
+            ..Default::default()
+        },
+    );
+    assert_eq!((session.score.cool_plus, session.last_cool_plus), (1, [true, false]));
+    judge_at(&mut session, Judge::Great, 0);
+    assert_eq!(session.last_cool_plus, [false, false]);
+    assert_eq!(session.score.cool_plus, 1);
+}
+
+#[test]
+fn cool_plus_is_off_under_other_rules() {
+    let mut session = session_with_autoplay(chart_with_keysound());
+    session.autoplay = None;
+    session.score.cool_plus_limit_us = 15_000;
+    judge_at(&mut session, Judge::PGreat, 0);
+    assert_eq!(session.score.cool_plus, 0);
+    assert_eq!(session.last_cool_plus, [false, false]);
+}

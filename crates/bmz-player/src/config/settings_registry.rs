@@ -44,6 +44,7 @@ impl SettingsEntryId {
         Self::JudgeAlgorithm,
         Self::FastSlowDisplayScope,
         Self::FastSlowDisplayThresholdMs,
+        Self::CoolPlusMs,
     ];
 
     // 旧単一行の `Assist` はLEGACY NOTEだけを切り替えるため一覧から除外し、
@@ -235,6 +236,7 @@ impl SettingsEntryId {
             Self::JudgeAlgorithm => "JUDGE ALGO",
             Self::FastSlowDisplayScope => "FAST/SLOW MODE",
             Self::FastSlowDisplayThresholdMs => "FAST/SLOW LIMIT",
+            Self::CoolPlusMs => "COOL+ LIMIT",
             Self::RuleMode => "RULE MODE",
             Self::LnModePolicy => "LN MODE",
             Self::Gauge => "GAUGE",
@@ -380,6 +382,7 @@ impl SettingsEntryId {
             Self::FastSlowDisplayThresholdMs => {
                 "settings-entry-description-fast-slow-display-threshold"
             }
+            Self::CoolPlusMs => "settings-entry-description-cool-plus",
             Self::RuleMode => "settings-entry-description-rule-mode",
             Self::LnModePolicy => "settings-entry-description-ln-mode-policy",
             Self::Gauge => "settings-entry-description-gauge",

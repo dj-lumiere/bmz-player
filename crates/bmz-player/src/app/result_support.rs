@@ -437,6 +437,7 @@ pub(super) fn apply_result_summary_lua_load_state(
         melodia_max_score: summary.melodia_max_score,
         melodia_judged_max: summary.melodia_max_score,
         melodia_ticks: summary.melodia_ticks,
+        cool_plus: summary.cool_plus,
         hazard_clear: summary.clear_type == ClearType::HazardClear,
         difficulty: bmz_render::plan::skin_difficulty_code(&summary.difficulty_name),
         ex_score: summary.ex_score,

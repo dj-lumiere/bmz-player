@@ -392,6 +392,12 @@ fn rescore_replay(
             && bp == result.score.bp()
             && clear == result.clear_type.as_str()
         {
+            // The row keeps its score, but its COOL+ is counted with the current threshold.
+            ctx.score_db.set_cool_plus(
+                id,
+                result.score.cool_plus,
+                (result.score.cool_plus_limit_us / 1_000) as u32,
+            )?;
             return Ok(RescoreOutcome::Unchanged);
         }
         // The same replay judged again with another result replaces its own row, and the best

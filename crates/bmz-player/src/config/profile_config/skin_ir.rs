@@ -1,6 +1,6 @@
 use super::schema::{
-    default_base_hispeed, default_classic_hispeed_step, default_floating_hispeed_step,
-    default_floating_policy,
+    default_base_hispeed, default_classic_hispeed_step, default_cool_plus_ms,
+    default_floating_hispeed_step, default_floating_policy,
 };
 use super::*;
 use crate::paths::AppPaths;
@@ -880,6 +880,7 @@ impl ProfileConfig {
                 judge_algorithm: JudgeAlgorithmConfig::Combo,
                 fast_slow_display_threshold_ms: 0,
                 fast_slow_display_scope: FastSlowDisplayScope::Auto,
+                cool_plus_ms: default_cool_plus_ms(),
             },
             lane: LaneViewConfig {
                 hispeed_transition_ms: default_hispeed_transition_ms(),

@@ -358,9 +358,10 @@ Melodia は Melodia プレイヤーの判定とゲージに合わせたルール
 - ターゲットは等級の境界を使います。RANK_A 70%、RANK_AA- 75%、RANK_AA 80%、RANK_AAA- 85%、RANK_AAA 90%、RANK_MAX- 95%、MAX 100% で、スコアは 境界 × 300N を切り上げた整数です。RANK_NEXT は自己ベストの上にある次の等級 (E 30% からの全等級、+ 等級を含む) を狙い、IR / ライバルのターゲットも同じく次の等級を狙います。SCORE の目標値 (151、153) とペースメーカー 40320-40324 / 40330 もこのターゲットに従います。
 - 等級は精度で決めます。S は全ノート COOL、AAA+ 95%、AAA 90%、AA+ 85%、AA 80%、A+ 75%、A 70%、B 60%、C 50%、D 40%、E 30%、それ未満は F です。beatoraja スキンの等級枠 (AAA から F の8枠) には S / AAA+ / AAA を AAA、AA+ / AA を AA、A+ / A を A として出します。
 - 選曲画面の各行の RATE と等級、リザルトの最高記録等級、スクリーンショット名の `{rank}` も Melodia スコア (1ノート 300) で計算します。`{melodia_score}` は Melodia のときだけ値が入ります。
+- COOL+: 判定オフセット (早い・遅いを問わず) がしきい値以内の COOL を別に数えます。しきい値はプロファイルの `[judge] cool_plus_ms` (既定 15、1-29 ms、1 ms 刻み) です。通常ノーツと長押しの始端だけが対象で、tick は数えません。スコア、ゲージ、ランプ、等級、コンボ、BP には影響しません。プレイごとに `score_history` の `cool_plus` / `cool_plus_ms` に保存し (ベストは比べません)、再採点は現在のしきい値で数え直します。
 - 40301 (直近の判定) は MISS と EMPTY も含みます。40400-40412 (直近の誤差) は COOL / GREAT / GOOD / BAD だけを数えます。
 - 練習の開始ゲージは Melodia では 100% です。
-- スキンの Melodia 拡張 ID (`bmz-render/src/skin/melodia_skin.rs`): オプション 40004 / 40006 / 40008 (4K / 6K / 8K)、40100-40105 (ゲージ GRACE から HAZARD)、40200 / 40201 / 40202 / 40203 (等級 S / AAA+ / AA+ / A+)。数値 40301 (直近の判定)、40320-40324 (ペースメーカー)、40325 (等級番号)、40326 (精度の小数点以下4桁)、40340 / 40341 (FAST / SLOW 合計)、40400-40412 (直近の誤差)。バーグラフ 40330 / 40331。
+- スキンの Melodia 拡張 ID (`bmz-render/src/skin/melodia_skin.rs`): オプション 40004 / 40006 / 40008 (4K / 6K / 8K)、40100-40105 (ゲージ GRACE から HAZARD)、40200 / 40201 / 40202 / 40203 (等級 S / AAA+ / AA+ / A+)、40220 / 40221 (1P / 2P の直近の判定が COOL+)。数値 40301 (直近の判定)、40320-40324 (ペースメーカー)、40325 (等級番号)、40326 (精度の小数点以下4桁)、40340 / 40341 (FAST / SLOW 合計)、40342 (このプレイの COOL+ 数)、40343 (COOL+ のしきい値 ms)、40400-40412 (直近の誤差)。バーグラフ 40330 / 40331。
 
 実装の入口は `RuleMode::Melodia` (`crates/bmz-gameplay/src/rule.rs`)、`judge/window.rs` の `melodia_*`、`judge/engine/melodia_hcn.rs`、`gauge/definitions.rs` の `melodia_gauge_definitions`、`grade.rs` です。
 

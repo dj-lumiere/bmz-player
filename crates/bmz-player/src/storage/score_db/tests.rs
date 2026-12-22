@@ -468,3 +468,17 @@ fn legacy_score_keys_follow_the_ln_policy_like_other_rules() {
     assert_eq!(key.ln_policy, LnScorePolicy::AutoHcn);
     assert_eq!(key.rule_mode, RuleMode::Lr2);
 }
+
+#[test]
+fn cool_plus_is_stored_on_a_history_row_and_old_rows_have_none() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let mut melodia = record(1_000, ClearType::Normal);
+    melodia.rule_mode = "Melodia".into();
+    let id = db.insert_score(&melodia).unwrap();
+    assert_eq!(db.cool_plus_of(id).unwrap(), (None, None));
+    db.set_cool_plus(id, 42, 15).unwrap();
+    assert_eq!(db.cool_plus_of(id).unwrap(), (Some(42), Some(15)));
+}

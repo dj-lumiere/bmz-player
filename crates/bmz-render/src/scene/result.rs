@@ -269,6 +269,8 @@ pub struct ResultSnapshot {
     /// Melodia: the most the judged notes and parts could have scored.
     pub melodia_judged_max: u32,
     pub melodia_ticks: u32,
+    /// Melodia: the final COOL+ count and its threshold.
+    pub cool_plus: crate::snapshot::CoolPlusView,
     /// BMZ extension: normalized LN policy index stored in this attempt's score key.
     pub ln_score_policy_index: Option<usize>,
     pub result_gauge_graph_type: i32,

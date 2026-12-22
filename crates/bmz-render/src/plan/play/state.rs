@@ -162,6 +162,7 @@ pub(in crate::plan) fn build_play_skin_state(
         melodia_max_score: snapshot.melodia_max_score,
         melodia_judged_max: snapshot.melodia_judged_max,
         melodia_ticks: snapshot.melodia_ticks,
+        cool_plus: snapshot.cool_plus,
         scroll_speed_shown_ms: (snapshot.rule_mode_index == 4)
             .then_some(snapshot.scroll_speed_changed_at)
             .flatten()

@@ -84,6 +84,7 @@ fn course_result_summary_for_skin_uses_aggregate_course_values() {
             melodia: false,
             melodia_max_score: 0,
             melodia_ticks: 0,
+            cool_plus: Default::default(),
             last_played_at: None,
             chart_md5: None,
             chart_sha256: None,

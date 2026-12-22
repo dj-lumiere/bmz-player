@@ -211,6 +211,16 @@ define_settings! {
             format!("{} ms", profile.judge.fast_slow_display_threshold_ms)
         },
     }
+    CoolPlusMs(u32) {
+        value: [field judge.cool_plus_ms],
+        adjust: |profile, delta| {
+            profile.judge.cool_plus_ms = profile.judge.cool_plus_ms_clamped();
+            adjust_u32(&mut profile.judge.cool_plus_ms, delta, 1, 29)
+        },
+        format: |profile| {
+            format!("{} ms", profile.judge.cool_plus_ms_clamped())
+        },
+    }
     RuleMode(RuleMode) {
         value: [field play.rule_mode],
         adjust: |profile, delta| cycle_enum(delta, profile.play.rule_mode, cycle_rule_mode)

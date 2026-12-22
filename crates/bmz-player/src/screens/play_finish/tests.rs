@@ -2591,6 +2591,7 @@ pub(crate) fn session() -> GameSession {
         result_judgements: Default::default(),
         hit_error_ring: bmz_gameplay::hit_error::HitErrorRing::default(),
         last_judge: None,
+        last_cool_plus: [false; 2],
         gauge_increase_started_at: None,
         gauge_max_started_at: None,
         full_combo_started_at: None,

@@ -797,6 +797,23 @@ mod tests {
     }
 
     #[test]
+    fn score_migration_56_adds_the_cool_plus_columns_as_null() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let before = SCORE_MIGRATIONS.iter().position(|m| m.version == 56).unwrap();
+        run_migrations(&mut conn, &SCORE_MIGRATIONS[..before]).unwrap();
+        assert!(!column_exists(&conn, "score_history", "cool_plus").unwrap());
+        run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+        assert!(column_exists(&conn, "score_history", "cool_plus").unwrap());
+        assert!(column_exists(&conn, "score_history", "cool_plus_ms").unwrap());
+        // Running again changes nothing.
+        run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+        assert_eq!(
+            conn.pragma_query_value(None, "user_version", |r| r.get::<_, i32>(0)).unwrap(),
+            56
+        );
+    }
+
+    #[test]
     fn pre_merge_kaleid_databases_keep_data_and_gain_main_columns() {
         for (migrations, before, old_version, kaleid_version, table, column) in [
             (LIBRARY_MIGRATIONS, 36, 37, 38, "chart_files", "failed_import_version"),

@@ -268,6 +268,13 @@ pub fn store_play_result_as(
         score_db.update_score_clear_only(&record)?;
         0
     };
+    if score_history_id > 0 && rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
+        score_db.set_cool_plus(
+            score_history_id,
+            result.score.cool_plus,
+            (result.score.cool_plus_limit_us / 1_000) as u32,
+        )?;
+    }
 
     let mut slot_paths: [Option<String>; 4] = [None, None, None, None];
     if !replay_path.is_empty() && request.mode.save_replay_slots() {

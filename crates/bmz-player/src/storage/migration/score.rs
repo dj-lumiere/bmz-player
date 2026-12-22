@@ -1508,4 +1508,13 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
              WHERE rule_mode = 'Melodia';",
         ],
     },
+    // The COOL+ count of a Melodia play and the threshold in ms it was counted with. NULL for
+    // rows of other rules and for rows made before the count existed.
+    Migration {
+        version: 56,
+        statements: &[
+            "ALTER TABLE score_history ADD COLUMN cool_plus INTEGER;",
+            "ALTER TABLE score_history ADD COLUMN cool_plus_ms INTEGER;",
+        ],
+    },
 ];

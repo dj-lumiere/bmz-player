@@ -46,6 +46,16 @@ pub(in crate::skin) fn melodia_grade(state: &SkinDrawState) -> MelodiaGrade {
     MelodiaGrade::from_score(state.ex_score, max)
 }
 
+/// The grade of the selected song's best Melodia score on the select screen, if it has one.
+fn select_melodia_grade(state: &SkinDrawState) -> Option<MelodiaGrade> {
+    if !melodia_on_or_select(state) || !super::select_state::select_rank_available(state) {
+        return None;
+    }
+    let max = state.max_score_select();
+    let score = state.select_ex_score?;
+    (max > 0).then(|| MelodiaGrade::from_score(score, max))
+}
+
 /// The accuracy in millionths, from the notes judged so far.
 fn accuracy_millionths(state: &SkinDrawState) -> u64 {
     let max = u64::from(max_judged(state));
@@ -201,7 +211,11 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         40100..=40105 => Some(state.gauge_type == op - 40100),
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
         40200..=40203 => {
-            let grade = melodia_on(state).then(|| melodia_grade(state));
+            let grade = if state.select_screen {
+                select_melodia_grade(state)
+            } else {
+                melodia_on(state).then(|| melodia_grade(state))
+            };
             let wanted = [
                 MelodiaGrade::S,
                 MelodiaGrade::AaaPlus,
@@ -367,6 +381,22 @@ mod tests {
         let plain = SkinDrawState { ex_score: 10, past_notes: 5, ..Default::default() };
         assert_eq!(melodia_number(40325, &plain), None);
         assert_eq!(melodia_option(40200, &plain), Some(false));
+
+        // The select screen reads the selected song's best score.
+        let select = |score| SkinDrawState {
+            select_screen: true,
+            score_per_note: 300,
+            select_row_kind: SelectRowKind::Song,
+            select_in_library: true,
+            select_ex_score: Some(score),
+            select_total_notes: 100,
+            ..Default::default()
+        };
+        assert_eq!(melodia_option(40201, &select(28_600)), Some(true));
+        assert_eq!(melodia_option(40202, &select(25_800)), Some(true));
+        assert_eq!(melodia_option(40203, &select(22_600)), Some(true));
+        assert_eq!(melodia_option(40200, &select(30_000)), Some(true));
+        assert_eq!(melodia_option(40201, &select(27_000)), Some(false));
         let state = SkinDrawState { gauge_type: 3, key_mode: KeyMode::K6, ..Default::default() };
         assert_eq!(melodia_option(40103, &state), Some(true));
         assert_eq!(melodia_option(40102, &state), Some(false));

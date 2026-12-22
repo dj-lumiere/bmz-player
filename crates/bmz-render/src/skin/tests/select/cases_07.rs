@@ -1257,3 +1257,52 @@ fn current_folder_distribution_text_uses_the_lower_edge() {
     assert!(approx_eq(style.max_width, 0.23));
     assert_eq!(style.color, Color::rgba(0.0, 0.0, 0.0, 128.0 / 255.0));
 }
+
+#[test]
+fn folder_lamp_graph_draws_hazard_clear_in_the_twelfth_cell() {
+    let cells = |divx: i32| -> Vec<(i32, i32, i32)> {
+        let width = divx * 4;
+        let document: SkinDocument = serde_json::from_str(&format!(
+            r#"{{
+                "type": 5, "w": 100, "h": 100,
+                "graph": [{{ "id": "lamps", "src": "1", "x": 0, "y": 0, "w": {width}, "h": 4,
+                             "divx": {divx}, "divy": 1, "type": -1 }}],
+                "songlist": {{
+                    "id": "songlist", "center": 0,
+                    "liston": [{{ "id": "row", "dst": [{{ "x": 0, "y": 0, "w": 100, "h": 20 }}] }}],
+                    "graph": {{ "id": "lamps", "dst": [{{ "x": 0, "y": 0, "w": 100, "h": 4 }}] }}
+                }},
+                "destination": [{{ "id": "songlist" }}]
+            }}"#
+        ))
+        .unwrap();
+        let mut counts = [0; 11];
+        counts[6] = 1;
+        counts[7] = 3;
+        let snapshot = SelectSnapshot {
+            rows: vec![SelectRowSnapshot {
+                is_folder: true,
+                kind: SelectRowKind::Folder,
+                folder_lamp_counts: counts,
+                folder_hazard_count: 2,
+                ..SelectRowSnapshot::default()
+            }],
+            ..SelectSnapshot::default()
+        };
+        document
+            .select_render_items(&mock_source("1", width as f32, 4.0), &snapshot)
+            .iter()
+            .filter_map(|item| match item {
+                SkinRenderItem::Image { rect, uv, .. } => Some((
+                    (uv.x * divx as f32).round() as i32,
+                    (rect.x * 100.0).round() as i32,
+                    (rect.width * 100.0).round() as i32,
+                )),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(cells(12), vec![(11, 0, 50), (7, 50, 25), (6, 75, 25)]);
+    // An image of eleven lamps keeps HAZARD CLEAR in the EXHARD cell.
+    assert_eq!(cells(11), vec![(7, 0, 75), (6, 75, 25)]);
+}

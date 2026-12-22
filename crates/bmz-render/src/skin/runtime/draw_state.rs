@@ -377,6 +377,7 @@ pub struct SkinDrawState {
     /// beatoraja ValueType folder_noplay..folder_max (320..330) 用のランプ別曲数。
     pub select_folder_lamp_counts: [u32; 11],
     pub select_current_folder_lamp_counts: Option<[u32; 11]>,
+    pub select_current_folder_hazard_count: u32,
     pub select_current_folder_score_rank_counts: Option<[u32; 9]>,
     /// 選択中バー種別。OPTION_FOLDERBAR / SONGBAR / GRADEBAR の判定に使う。
     pub select_row_kind: SelectRowKind,
@@ -852,6 +853,7 @@ impl Default for SkinDrawState {
             select_replay_slot_rule_indices: [0; 4],
             select_folder_lamp_counts: [0; 11],
             select_current_folder_lamp_counts: None,
+            select_current_folder_hazard_count: 0,
             select_current_folder_score_rank_counts: None,
             select_row_kind: SelectRowKind::Song,
             select_course_constraints: CourseConstraintFlags::default(),

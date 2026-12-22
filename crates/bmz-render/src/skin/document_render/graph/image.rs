@@ -183,16 +183,19 @@ macro_rules! skin_document_render_graph_image_methods {
         ) -> Option<Vec<SkinRenderItem>> {
             if let Some(distribution) = graph.distribution {
                 use bmz_skin_document::SkinGraphDistribution;
-                let counts: &[u32] = match distribution {
+                let (counts, hazard): (&[u32], u32) = match distribution {
                     SkinGraphDistribution::CurrentFolderLamp => {
-                        state.select_current_folder_lamp_counts.as_ref()?
+                        (
+                            state.select_current_folder_lamp_counts.as_ref()?,
+                            state.select_current_folder_hazard_count,
+                        )
                     }
                     SkinGraphDistribution::CurrentFolderScoreRank => {
-                        state.select_current_folder_score_rank_counts.as_ref()?
+                        (state.select_current_folder_score_rank_counts.as_ref()?, 0)
                     }
                 };
                 return Some(self.select_bar_graph_render_items(
-                    SelectBarGraph::Distribution(counts),
+                    SelectBarGraph::Distribution(counts, hazard),
                     graph,
                     destination,
                     frame,

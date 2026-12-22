@@ -45,7 +45,8 @@ mod songlist_parts;
 pub(in crate::skin) use songlist_parts::SongListBarParts;
 
 pub(in crate::skin) enum SelectBarGraph<'a> {
-    Distribution(&'a [u32]),
+    /// Counts per lamp or rank cell, and how many of the EXHARD lamps are HAZARD CLEAR.
+    Distribution(&'a [u32], u32),
     TaskProgress(crate::scene::SelectRowTaskProgress),
 }
 

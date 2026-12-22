@@ -67,7 +67,7 @@ macro_rules! skin_document_render_select_graph_methods {
                 return Vec::new();
             }
             let data = if select_row_shows_folder_distribution(row) {
-                SelectBarGraph::Distribution(&row.folder_lamp_counts)
+                SelectBarGraph::Distribution(&row.folder_lamp_counts, row.folder_hazard_count)
             } else if let Some(progress) = row.task_progress.filter(|_| !graph.lr2_distribution) {
                 SelectBarGraph::TaskProgress(progress)
             } else {
@@ -120,7 +120,7 @@ macro_rules! skin_document_render_select_graph_methods {
                 1
             } else {
                 match data {
-                    SelectBarGraph::Distribution(counts) => counts.len() as i32,
+                    SelectBarGraph::Distribution(counts, _) => counts.len() as i32,
                     SelectBarGraph::TaskProgress(_) => 11,
                 }
             };
@@ -196,8 +196,8 @@ macro_rules! skin_document_render_select_graph_methods {
             };
 
             let dst = normalize_skin_frame_rect(frame, self.w, self.h);
-            let counts = match data {
-                SelectBarGraph::Distribution(counts) => counts,
+            let (counts, hazard) = match data {
+                SelectBarGraph::Distribution(counts, hazard) => (counts, hazard),
                 SelectBarGraph::TaskProgress(progress) => {
                     // Endless Dream: cell 0 fills the region, and the progress cell
                     // fills a 1px-inset bar from the left.
@@ -231,7 +231,23 @@ macro_rules! skin_document_render_select_graph_methods {
             let labels = graph.labels.as_ref().filter(|_| standalone);
             let mut items = Vec::new();
             let mut filled = 0u64;
+            // HAZARD CLEAR has its own cell (11) in an image of twelve lamps, drawn between NO BREAK
+            // and EXHARD. An image of eleven keeps it inside EXHARD.
+            let hazard = if graph.lr2_distribution || columns < 12 || counts.len() != 11 {
+                0
+            } else {
+                hazard.min(counts[7])
+            };
+            let mut cells = Vec::with_capacity(counts.len() + 1);
             for (bucket, &count) in counts.iter().enumerate().rev() {
+                if bucket == 7 && hazard > 0 {
+                    cells.push((11, hazard));
+                    cells.push((7, count - hazard));
+                } else {
+                    cells.push((bucket, count));
+                }
+            }
+            for (bucket, count) in cells {
                 if count == 0 {
                     continue;
                 }

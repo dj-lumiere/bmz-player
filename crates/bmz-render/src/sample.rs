@@ -118,6 +118,7 @@ pub fn sample_select_scene() -> AppSceneSnapshot {
         current_folder: String::new(),
         directory: String::new(),
         current_folder_lamp_counts: None,
+        current_folder_hazard_count: 0,
         current_folder_score_rank_counts: None,
         key_hint: "UP DOWN  RIGHT/Z/X/C/V:ENTER  LEFT/S:BACK".to_string(),
         option_hint:

@@ -1051,6 +1051,22 @@ fn select_folder_summary_counts_recursive_folder_lamps() {
     assert_eq!(summary.lamp_counts[5], 2);
     assert_eq!(summary.lamp_counts[6], 1);
     assert_eq!(summary.lamp_counts.iter().sum::<u32>(), 4);
+    assert_eq!(summary.hazard_count, 0);
+
+    // HAZARD CLEAR counts as EXHARD in the eleven lamps, and on its own next to them.
+    let mut hazard_score = score_for_chart(hard.identity.file_sha256);
+    hazard_score.clear_type = ClearType::HazardClear;
+    score_db.insert_score(&hazard_score).unwrap();
+    let after = select_folder_summary(
+        &library_db,
+        &score_db,
+        "/songs/folder",
+        SelectRowKind::Folder,
+        LnPolicySetting::AutoLn,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((after.lamp_counts[7], after.hazard_count), (1, 1));
     assert_eq!(summary.score_rank_counts, [2, 1, 0, 0, 0, 0, 0, 0, 1]);
     assert_eq!(summary.clear_type(), "");
 }

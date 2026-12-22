@@ -347,12 +347,17 @@ pub struct CourseEntryPreview {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SelectFolderSummary {
     pub lamp_counts: [u32; 11],
+    /// HAZARD CLEAR charts, which `lamp_counts` counts as EXHARD.
+    pub hazard_count: u32,
     pub score_rank_counts: [u32; 9],
 }
 
 impl SelectFolderSummary {
     pub fn clear_type(&self) -> String {
         let index = self.lamp_counts.iter().position(|count| *count > 0).unwrap_or(0);
+        if index == 7 && self.hazard_count == self.lamp_counts[7] {
+            return "HazardClear".to_string();
+        }
         clear_type_name_for_folder_lamp(index).to_string()
     }
 
@@ -365,6 +370,9 @@ impl SelectFolderSummary {
         let lamp_index =
             score.map(|score| folder_lamp_index_from_clear_type(&score.clear_type)).unwrap_or(0);
         self.lamp_counts[lamp_index] += 1;
+        if score.is_some_and(|score| score.clear_type == "HazardClear") {
+            self.hazard_count += 1;
+        }
 
         // The atlas starts with no score, followed by F through AAA.
         let score_index = score

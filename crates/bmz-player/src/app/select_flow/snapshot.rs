@@ -542,6 +542,8 @@ impl WinitApp {
             current_folder,
             directory,
             current_folder_lamp_counts: current_folder_summary.map(|summary| summary.lamp_counts),
+            current_folder_hazard_count: current_folder_summary
+                .map_or(0, |summary| summary.hazard_count),
             current_folder_score_rank_counts: current_folder_summary
                 .map(|summary| summary.score_rank_counts),
             key_hint: self.select.select_keys.key_hint().to_string(),

@@ -130,6 +130,8 @@ pub struct SelectSnapshot {
     /// name followed by " > ", from the top level down. Empty at the top level.
     pub directory: String,
     pub current_folder_lamp_counts: Option<[u32; 11]>,
+    /// HAZARD CLEAR charts among the EXHARD count of `current_folder_lamp_counts`.
+    pub current_folder_hazard_count: u32,
     pub current_folder_score_rank_counts: Option<[u32; 9]>,
     pub key_hint: String,
     pub option_hint: String,
@@ -372,6 +374,7 @@ impl Default for SelectSnapshot {
             current_folder: String::new(),
             directory: String::new(),
             current_folder_lamp_counts: None,
+            current_folder_hazard_count: 0,
             current_folder_score_rank_counts: None,
             key_hint: String::new(),
             option_hint: String::new(),
@@ -506,6 +509,8 @@ pub struct SelectRowSnapshot {
     /// beatoraja DirectoryBar-style lamp distribution for folder rows.
     /// Indexes match SkinBar BARLAMP IDs: 0 no play, 1 failed, ... 10 max.
     pub folder_lamp_counts: [u32; 11],
+    /// HAZARD CLEAR charts among the EXHARD count of `folder_lamp_counts`.
+    pub folder_hazard_count: u32,
     /// Background task progress for chart rows, drawn with the songlist `graph`
     /// images as in LR2oraja Endless Dream. `None` hides it.
     pub task_progress: Option<SelectRowTaskProgress>,
@@ -620,6 +625,7 @@ impl Default for SelectRowSnapshot {
             chart_distribution: Vec::new(),
             chart_bpm_graph_segments: Vec::new(),
             folder_lamp_counts: [0; 11],
+            folder_hazard_count: 0,
             task_progress: None,
             is_folder: false,
             kind: SelectRowKind::default(),

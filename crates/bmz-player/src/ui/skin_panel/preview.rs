@@ -451,6 +451,7 @@ mod screenshot_tests {
             bmz_render::FontCoverage::Korean,
             &[paths.bundled_noto_cjk_font_root()],
         );
+        super::super::theme::apply_social_theme(&ctx);
         let mut renderer = Renderer::default();
         renderer.set_default_font_search_paths(vec![paths.bundled_noto_cjk_font_root()]);
         renderer.attach_offscreen(SurfaceSize { width, height }).unwrap();

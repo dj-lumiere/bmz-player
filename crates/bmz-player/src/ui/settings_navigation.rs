@@ -432,14 +432,18 @@ impl SettingsSection {
             return;
         }
         ui.push_id(self.id, |ui| {
-            ui.add_space(8.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.strong(&self.title);
-                ui.weak(&self.scope);
+            ui.add_space(6.0);
+            super::theme::card_frame(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    super::theme::title_mark(ui);
+                    ui.strong(&self.title);
+                    ui.weak(&self.scope);
+                });
+                ui.add_space(4.0);
+                contents(ui);
             });
-            ui.separator();
-            contents(ui);
-            ui.add_space(12.0);
+            ui.add_space(6.0);
         });
     }
 }
@@ -491,25 +495,19 @@ pub(super) fn build_menu_window(
                                         if page == SettingsPage::Licenses || page.is_tool() {
                                             continue;
                                         }
-                                        let label = page.label(text);
-                                        ui.selectable_value(&mut navigation.page, page, label);
+                                        nav_tab(ui, &mut navigation.page, page, text);
                                     }
                                     ui.separator();
                                     ui.weak(tr!(text, "menu-tools"));
                                     for page in SettingsPage::ALL {
                                         if page.is_tool() {
-                                            let label = page.label(text);
-                                            ui.selectable_value(&mut navigation.page, page, label);
+                                            nav_tab(ui, &mut navigation.page, page, text);
                                         }
                                     }
                                 });
                             ui.separator();
                             build_manual_button(ui, text);
-                            ui.selectable_value(
-                                &mut navigation.page,
-                                SettingsPage::Licenses,
-                                SettingsPage::Licenses.label(text),
-                            );
+                            nav_tab(ui, &mut navigation.page, SettingsPage::Licenses, text);
                         },
                     );
                     ui.separator();
@@ -534,7 +532,13 @@ pub(super) fn build_menu_window(
                                 build_manual_button(ui, text);
                             });
                         } else {
-                            ui.heading(navigation.page.label(text));
+                            ui.horizontal(|ui| {
+                                super::theme::title_mark(ui);
+                                ui.heading(
+                                    egui::RichText::new(navigation.page.label(text))
+                                        .color(ui.visuals().strong_text_color()),
+                                );
+                            });
                         }
                         let subpages = navigation.page.subpages();
                         if !subpages.is_empty() {
@@ -594,6 +598,20 @@ pub(super) fn build_menu_window(
     *open
         && egui::collapsing_header::CollapsingState::load(ctx, menu_collapse_id())
             .is_some_and(|state| state.is_open())
+}
+
+/// One page of the menu sidebar: a full width pill, filled with the accent when selected.
+fn nav_tab(ui: &mut egui::Ui, current: &mut SettingsPage, page: SettingsPage, text: Localizer) {
+    let selected = *current == page;
+    let mut label = egui::RichText::new(page.label(text));
+    if selected {
+        label = label.strong();
+    }
+    let button =
+        egui::Button::selectable(selected, label).min_size(egui::vec2(ui.available_width(), 0.0));
+    if ui.add(button).clicked() {
+        *current = page;
+    }
 }
 
 fn build_manual_button(ui: &mut egui::Ui, text: Localizer) {

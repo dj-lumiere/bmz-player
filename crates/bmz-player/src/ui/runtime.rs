@@ -24,6 +24,7 @@ impl EguiLayer {
         ctx.options_mut(|options| options.zoom_with_keyboard = false);
         let font_coverage = bmz_render::FontCoverage::Japanese;
         install_cjk_fonts(&ctx, font_coverage, &font_search_paths);
+        super::theme::apply_social_theme(&ctx);
         let state = egui_winit::State::new(
             ctx.clone(),
             ViewportId::ROOT,
@@ -1015,7 +1016,8 @@ pub(super) fn install_cjk_fonts(
     let started_at = std::time::Instant::now();
     let fallbacks = bmz_render::renderer::load_cjk_font_fallback_data(preferred, font_search_paths);
     let font_count = fallbacks.len();
-    ctx.set_fonts(super::fonts::cjk_font_definitions(fallbacks));
+    let fonts = super::fonts::cjk_font_definitions(fallbacks);
+    ctx.set_fonts(super::theme::with_primary_ui_font(fonts));
     tracing::info!(
         ?preferred,
         font_count,

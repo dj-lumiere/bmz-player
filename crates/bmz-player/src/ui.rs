@@ -131,6 +131,7 @@ mod model;
 mod profile_runtime;
 mod runtime;
 mod song_merge;
+mod theme;
 mod widgets;
 
 use delete_score_dialog::*;

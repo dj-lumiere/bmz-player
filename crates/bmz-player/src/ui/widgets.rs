@@ -3,8 +3,7 @@
 
 /// A group box for one section of a page.
 pub(super) fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::group(ui.style())
-        .inner_margin(egui::Margin::same(10))
+    super::theme::card_frame(ui.style())
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)

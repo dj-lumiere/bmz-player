@@ -327,6 +327,8 @@ mod select_support;
 mod skin_catalog;
 #[path = "app/skin_flow/entry.rs"]
 mod skin_flow_entry;
+#[path = "app/skin_flow/hot_reload.rs"]
+mod skin_flow_hot_reload;
 #[path = "app/skin_flow/prewarm.rs"]
 mod skin_flow_prewarm;
 #[path = "app/skin_flow/profile.rs"]
@@ -469,6 +471,7 @@ enum AppUserEvent {
     RivalSync,
     IrManual,
     VideoExportFinished,
+    SkinFilesChanged,
     #[cfg(target_os = "windows")]
     ShellOpen(ShellOpenCompletion),
     ViewerCommand(crate::viewer_ipc::ViewerCommand),

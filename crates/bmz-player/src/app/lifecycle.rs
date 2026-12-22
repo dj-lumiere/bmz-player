@@ -431,6 +431,7 @@ impl ApplicationHandler<AppUserEvent> for WinitApp {
                 let drain_start = Instant::now();
                 let skin_drain_stats = self.drain_pending_skins();
                 self.poll_scene_skin_entries();
+                self.poll_skin_hot_reload();
                 let drain_us = instant_elapsed_us_u64(drain_start);
                 let input_start = Instant::now();
                 self.sync_input_capture_target();
@@ -638,6 +639,10 @@ impl ApplicationHandler<AppUserEvent> for WinitApp {
                 if let Some(message) = self.ui.video_export.poll(text) {
                     self.show_left_overlay_toast(message);
                 }
+                self.request_redraw();
+            }
+            AppUserEvent::SkinFilesChanged => {
+                self.poll_skin_hot_reload();
                 self.request_redraw();
             }
             AppUserEvent::RivalSync => {

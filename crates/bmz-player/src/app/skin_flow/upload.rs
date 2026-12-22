@@ -587,9 +587,9 @@ impl WinitApp {
             );
             return false;
         }
-        self.skin
-            .skin_pipeline
-            .record_load_result(&path, uploaded.as_ref().err().map(|error| format!("{error:#}")));
+        let load_error = uploaded.as_ref().err().map(|error| format!("{error:#}"));
+        self.report_skin_hot_reload(kind, load_error.as_deref());
+        self.skin.skin_pipeline.record_load_result(&path, load_error);
         let uploaded = match uploaded {
             Ok(uploaded) => uploaded,
             Err(error) => {

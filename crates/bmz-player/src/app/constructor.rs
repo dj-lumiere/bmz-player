@@ -562,6 +562,7 @@ impl WinitApp {
                 last_result_skin_signature: initial_result_skin_signature.map(Box::new),
                 result_skin_prewarm: None,
                 select_skin_prewarm: None,
+                hot_reload: Default::default(),
             },
             audio: AppAudioRuntimeState {
                 pending_audio_apply: false,

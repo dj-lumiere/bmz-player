@@ -68,6 +68,7 @@ mod screenshot_filename;
 pub mod select_detail_options;
 pub mod select_options;
 pub mod skin_audio;
+pub(crate) mod skin_hot_reload;
 pub(crate) mod skin_extension;
 pub mod skin_loader;
 pub mod song_archive;

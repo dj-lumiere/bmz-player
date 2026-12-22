@@ -404,6 +404,8 @@ pub(super) struct SkinRuntimeState {
     pub(super) result_skin_prewarm: Option<Box<PrewarmedSceneSkin>>,
     /// Select skin decoded while Result is shown.
     pub(super) select_skin_prewarm: Option<Box<PrewarmedSceneSkin>>,
+    /// Reloads the skins in use when their files change.
+    pub(super) hot_reload: crate::skin_hot_reload::SkinHotReload,
 }
 
 pub(super) struct AppAudioRuntimeState {

@@ -29,6 +29,16 @@ pub struct CoolPlusView {
     pub last: [bool; 2],
 }
 
+/// The BPM a skin shows where it differs from the BPM the lane scrolls by (Melodia keeps the
+/// scroll constant but shows the chart's own BPM).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ChartBpm {
+    pub now: f64,
+    pub min: f64,
+    pub max: f64,
+    pub has_stop: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DifficultyTableMembership {
     pub symbol: String,
@@ -608,6 +618,8 @@ pub struct RenderSnapshot {
     pub melodia_ticks: u32,
     /// Melodia: the COOL+ count, threshold and latest-judgement flags.
     pub cool_plus: CoolPlusView,
+    /// The chart's own BPM, when the lane scrolls by another.
+    pub chart_bpm: Option<ChartBpm>,
     /// Melodia: when the scroll speed popup last started (READY, then every speed change).
     pub scroll_speed_changed_at: Option<std::time::Instant>,
     /// BMZ extension: normalized LN policy index stored in the score key.

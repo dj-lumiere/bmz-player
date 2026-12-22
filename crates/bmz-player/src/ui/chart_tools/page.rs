@@ -317,6 +317,7 @@ impl VideoExportPanel {
         profile_summaries: &mut crate::ui::ProfileSummariesCache,
         text: Localizer,
     ) {
+        self.melodia = profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
         let result = matches!(target, Some(VideoExportTarget::Result { .. }));
         match target {
             Some(VideoExportTarget::Select(row)) => target_card(ui, row, text),
@@ -327,11 +328,17 @@ impl VideoExportPanel {
                     ui.strong(format!("{table} {} {}", summary.title, summary.subtitle));
                     ui.label(format!(
                         "{}   EX SCORE {}   BP {}   {}   {}   {}",
-                        summary.clear_type.as_str(),
+                        crate::screenshot_filename::shown_clear_name(
+                            summary.clear_type.as_str(),
+                            play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+                        ),
                         summary.ex_score,
                         summary.bp,
                         summary.arrange,
-                        summary.gauge_type.as_str(),
+                        crate::screenshot_filename::shown_gauge_name(
+                            summary.gauge_type.as_str(),
+                            play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+                        ),
                         play.rule_mode.display_name()
                     ));
                     ui.weak(tr!(text, "chart-tools-profile", "id" => profile.id.as_str()));
@@ -683,6 +690,16 @@ impl VideoExportPanel {
                 });
             }
             Input::Choice { unset, choices } => {
+                // The Melodia rule calls its lowest gauge GRACE.
+                let melodia_gauge =
+                    self.melodia && matches!(field.flag, "--gauge" | "--gas-bottom");
+                let shown = |choice: &str, label: &Words| {
+                    if melodia_gauge && choice == "assist-easy" {
+                        "GRACE".to_owned()
+                    } else {
+                        label.get(text)
+                    }
+                };
                 let unset = unset.get(text);
                 let selected = if value.is_empty() {
                     unset.clone()
@@ -690,7 +707,7 @@ impl VideoExportPanel {
                     choices
                         .iter()
                         .find(|(choice, _)| choice == value)
-                        .map_or_else(|| value.clone(), |(_, label)| label.get(text))
+                        .map_or_else(|| value.clone(), |(choice, label)| shown(choice, label))
                 };
                 egui::ComboBox::from_id_salt(field.flag)
                     .width(width)
@@ -698,7 +715,7 @@ impl VideoExportPanel {
                     .show_ui(ui, |ui| {
                         ui.selectable_value(value, String::new(), unset);
                         for (choice, label) in choices {
-                            ui.selectable_value(value, (*choice).to_owned(), label.get(text));
+                            ui.selectable_value(value, (*choice).to_owned(), shown(choice, label));
                         }
                     });
             }

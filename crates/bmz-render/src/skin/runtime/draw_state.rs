@@ -267,6 +267,9 @@ pub struct SkinDrawState {
     pub has_bga: bool,
     /// 現在の曲に STOP イベントが含まれるかどうか (OPTION_BPMSTOP=1177)。
     pub has_bpm_stop: bool,
+    /// The chart's own BPM for the number refs and options, when the lane scrolls by another.
+    /// `now_bpm`, `min_bpm` and `max_bpm` keep the values the lane scrolls by.
+    pub chart_bpm: Option<crate::snapshot::ChartBpm>,
     /// BMZ BPM change preview facts (`19060..=19069`)。
     pub bpm_change_preview: crate::snapshot::BpmChangePreviewSnapshot,
     /// `bmzBpmChangePreview.leadMs`。未宣言なら予告option/timerは常にOFF。
@@ -800,6 +803,7 @@ impl Default for SkinDrawState {
             max_bpm: 0.0,
             has_bga: false,
             has_bpm_stop: false,
+            chart_bpm: None,
             bpm_change_preview: Default::default(),
             bpm_change_preview_lead_ms: None,
             exit_hold: Default::default(),

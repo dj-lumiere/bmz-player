@@ -450,21 +450,24 @@ pub(in crate::skin) fn skin_number_with_window(
             if !select_chart_metadata_available(state) {
                 return None;
             }
-            let bpm = if state.max_bpm > 0.0 { state.max_bpm } else { state.select_max_bpm };
+            let max = state.chart_bpm.map_or(state.max_bpm, |chart| chart.max);
+            let bpm = if max > 0.0 { max } else { state.select_max_bpm };
             Some(i64::from(state.displayed_bpm(bpm) as i32))
         }
         91 => {
             if !select_chart_metadata_available(state) {
                 return None;
             }
-            let bpm = if state.min_bpm > 0.0 { state.min_bpm } else { state.select_min_bpm };
+            let min = state.chart_bpm.map_or(state.min_bpm, |chart| chart.min);
+            let bpm = if min > 0.0 { min } else { state.select_min_bpm };
             Some(i64::from(state.displayed_bpm(bpm) as i32))
         }
         160 => {
             if !select_chart_metadata_available(state) {
                 return None;
             }
-            let bpm = if state.now_bpm > 0.0 { state.now_bpm } else { state.select_bpm };
+            let now = state.chart_bpm.map_or(state.now_bpm, |chart| chart.now);
+            let bpm = if now > 0.0 { now } else { state.select_bpm };
             Some(i64::from(state.displayed_bpm(bpm) as i32))
         }
         // レーンカバー: NUMBER_LANECOVER1=14 (0-1000)

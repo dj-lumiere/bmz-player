@@ -21,7 +21,11 @@ pub struct DeleteScoreBucketSummary {
 }
 
 impl DeleteScoreBucketSummary {
-    pub fn from_preview(preview: &ChartScoreDeletePreview, unsent_ir_job_count: u32) -> Self {
+    pub fn from_preview(
+        preview: &ChartScoreDeletePreview,
+        unsent_ir_job_count: u32,
+        melodia: bool,
+    ) -> Self {
         Self {
             best_bucket_count: preview.best_bucket_count,
             normal_history_count: preview.normal_history_count,
@@ -30,7 +34,9 @@ impl DeleteScoreBucketSummary {
             unrecorded_play_count: preview.unrecorded_play_count,
             unsent_ir_job_count,
             best_ex_score: preview.best_ex_score,
-            best_clear_label: preview.best_clear_type.map(|clear| clear.as_str().to_string()),
+            best_clear_label: preview.best_clear_type.map(|clear| {
+                crate::screenshot_filename::shown_clear_name(clear.as_str(), melodia).to_string()
+            }),
             total_play_count: preview.total_play_count,
         }
     }

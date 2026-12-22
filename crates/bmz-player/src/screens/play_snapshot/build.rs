@@ -48,6 +48,7 @@ pub fn apply_prepared_chart_to_render_snapshot(
     snapshot.has_bga = chart.metadata.has_bga;
     snapshot.has_long_notes = Some(!chart.long_notes.is_empty());
     snapshot.has_bpm_stop = cache.has_bpm_stop;
+    snapshot.chart_bpm = cache.chart_bpm(TimeUs(0));
     snapshot.key_mode = chart.metadata.key_mode;
     snapshot.skin_attempt.ln_mode_index =
         Some(crate::skin_extension::long_note_mode_index(chart.metadata.long_note_mode));
@@ -393,6 +394,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         has_bga: session.chart.metadata.has_bga,
         has_long_notes: Some(!session.chart.long_notes.is_empty()),
         has_bpm_stop: cache.has_bpm_stop,
+        chart_bpm: cache.chart_bpm(lane_render_now),
         bpm_change_preview: bpm_change_preview(
             &cache.bpm_changes,
             lane_render_now,

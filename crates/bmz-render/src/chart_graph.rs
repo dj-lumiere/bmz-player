@@ -167,7 +167,7 @@ pub fn build_bpm_graph_segments(chart: &PlayableChart) -> Vec<BpmGraphSegment> {
     let mut segments = Vec::new();
     let mut current_bpm = chart.metadata.initial_bpm;
     let mut segment_start_us = 0_i64;
-    for event in &chart.timing_events {
+    for event in chart.display_timing_events() {
         let event_us = event.time.0;
         if event_us <= segment_start_us {
             // セグメント開始以前（または同時刻）のイベントは BPM 更新のみ行い、

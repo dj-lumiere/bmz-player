@@ -134,6 +134,7 @@ settings-entry-description-assist-scroll-mode = 选择移除还是添加音符�
 settings-entry-description-assist-long-note-mode = 移除长条音符，或添加指定类型的长条音符。
 settings-entry-description-assist-mine-mode = 移除地雷音符，或在指定位置添加。
 settings-entry-description-assist-auto-scratch = 自动演奏转盘。通关只记录为 ASSIST EASY。
+settings-entry-description-assist-auto-scratch-melodia = 自动演奏转盘。通关只记录为 ASSIST CLEAR。
 settings-entry-description-hide-auto-scratch-notes = 隐藏 AUTO SCRATCH 自动演奏的转盘轨道上的音符。按键音仍会播放。
 settings-entry-description-assist-scroll-section = 添加 SCROLL 时，决定将谱面分成几个区间。
 settings-entry-description-assist-scroll-rate = 在各区间添加 SCROLL 变化的概率。

@@ -275,6 +275,7 @@ impl PlayfieldProjection {
         snapshot.time_lines.clear();
         apply_chart_text(snapshot, &self.chart, chart_now, self.chart_miss_text);
         snapshot.now_bpm = self.timing_map.bpm_at_time(lane_now);
+        snapshot.chart_bpm = self.cache.chart_bpm(lane_now);
         snapshot.playback_rate_percent = Some(self.playback_rate_percent);
         snapshot.bpm_change_preview =
             bpm_change_preview(&self.cache.bpm_changes, lane_now, self.playback_rate_percent);

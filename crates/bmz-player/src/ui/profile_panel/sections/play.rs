@@ -315,12 +315,9 @@ pub(in crate::ui::profile_panel) fn build_profile_play_section(
                         if ui.checkbox(&mut auto_scratch, "AUTO SCRATCH").changed() {
                             profile.play.set_auto_scratch(auto_scratch);
                         }
-                        setting_help(
-                            ui,
-                            text,
-                            "AUTO SCRATCH",
-                            "settings-entry-description-assist-auto-scratch",
-                        );
+                        let help = crate::config::settings_registry::SettingsEntryId::AssistAutoScratch
+                            .description_key_for(profile);
+                        setting_help(ui, text, "AUTO SCRATCH", help);
                     });
                     ui.horizontal_wrapped(|ui| {
                         let label = tr!(text, "profile-play-hide-auto-scratch-notes");

@@ -10,7 +10,12 @@ use std::sync::Arc;
 #[derive(Default)]
 pub(super) struct DetailOptionsState {
     pub cursor: usize,
+    /// The rows shown, in display order. `None` is the whole catalog.
     order: Option<Box<[DetailOptionDef]>>,
+    /// The skin's preferred order of ids.
+    preferred: Vec<i64>,
+    /// The rows with no meaning under Melodia are left out of the list.
+    melodia: bool,
     pub last_presented: Option<(Arc<DetailOptionsSnapshot>, f32, TimeUs)>,
     pub value_latched: bool,
     pub blocked_controls: std::collections::HashSet<InputSource>,
@@ -57,12 +62,28 @@ impl DetailOptionsState {
     }
 
     fn set_order(&mut self, preferred: &[i64]) {
+        self.preferred = preferred.to_vec();
+        self.rebuild_rows();
+    }
+
+    fn set_melodia(&mut self, melodia: bool) {
+        if self.melodia != melodia {
+            self.melodia = melodia;
+            self.rebuild_rows();
+        }
+    }
+
+    /// Keeps the selected row when it is still shown, else the first row.
+    fn rebuild_rows(&mut self) {
         let item = self.selected_item().id;
+        let preferred = &self.preferred;
+        let melodia = self.melodia;
         let ids = preferred
             .iter()
             .filter_map(|&id| DetailOptionDef::by_id(id))
-            .chain(CATALOG.iter().copied().filter(|item| !preferred.contains(&item.id)));
-        self.order = (!preferred.is_empty()).then(|| ids.collect());
+            .chain(CATALOG.iter().copied().filter(|item| !preferred.contains(&item.id)))
+            .filter(|item| !(melodia && item.hidden_under_melodia()));
+        self.order = (!preferred.is_empty() || melodia).then(|| ids.collect());
         self.cursor = self.items().iter().position(|candidate| candidate.id == item).unwrap_or(0);
         self.scroll.reset();
         self.repeat_value = None;
@@ -85,7 +106,7 @@ impl DetailOptionsState {
     fn scroll_frame(&self, now: Instant) -> (usize, f32) {
         let remaining = self.scroll.remaining_at(now);
         (
-            select_scroll_center_index(self.cursor, CATALOG.len(), remaining),
+            select_scroll_center_index(self.cursor, self.items().len(), remaining),
             select_scroll_fraction(remaining) * remaining.signum() as f32,
         )
     }
@@ -95,8 +116,8 @@ impl DetailOptionsState {
             return;
         }
         self.repeat_value = None;
-        self.cursor =
-            (self.cursor as i64 + i64::from(direction)).rem_euclid(CATALOG.len() as i64) as usize;
+        self.cursor = (self.cursor as i64 + i64::from(direction))
+            .rem_euclid(self.items().len() as i64) as usize;
         self.scroll.move_by(direction, now, duration);
     }
 
@@ -139,6 +160,13 @@ impl WinitApp {
             .and_then(|doc| doc.detail_menu_layout.as_ref())
             .map_or(&[][..], |layout| layout.order.as_slice());
         self.select.detail_options.set_order(order);
+        self.sync_detail_menu_rule();
+    }
+
+    fn sync_detail_menu_rule(&mut self) {
+        let melodia =
+            self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
+        self.select.detail_options.set_melodia(melodia);
     }
 
     pub(super) fn execute_detail_options_event(&mut self, id: i32, arg: i32) {
@@ -310,6 +338,7 @@ impl WinitApp {
     }
 
     pub(super) fn reset_detail_options_input(&mut self) {
+        self.sync_detail_menu_rule();
         self.select.detail_options.last_presented = None;
         self.select.detail_options.repeat_value = None;
         self.select.detail_options.closing = None;
@@ -434,7 +463,7 @@ impl WinitApp {
     }
 
     fn select_detail_options_index(&mut self, index: usize) {
-        let count = CATALOG.len() as i32;
+        let count = self.select.detail_options.items().len() as i32;
         let forward = (index as i32 - self.select.detail_options.cursor as i32).rem_euclid(count);
         self.move_detail_options(if forward > count / 2 { forward - count } else { forward });
         self.select.detail_options.value_latched = self.detail_value_keys_held();
@@ -593,7 +622,8 @@ impl WinitApp {
                 .and_then(|doc| doc.detail_menu_layout.as_ref())
                 .map(|layout| [layout.slots, layout.center]),
         };
-        let viewport_start = detail_options_viewport(displayed_cursor, CATALOG.len());
+        let row_count = self.select.detail_options.items().len();
+        let viewport_start = detail_options_viewport(displayed_cursor, row_count);
         let mut cache = self.select.detail_options.cache.borrow_mut();
         if let Some((previous, snapshot)) = cache.as_mut()
             && *previous == key
@@ -622,7 +652,7 @@ impl WinitApp {
             title: text.text("detail-options-title"),
             scope_label,
             guide: text.text(order[cursor].guide_key(key.nine_key)),
-            position: format!("{} / {}", cursor + 1, CATALOG.len()),
+            position: format!("{} / {}", cursor + 1, order.len()),
         });
         *cache = Some((key, snapshot.clone()));
         Some(snapshot)
@@ -985,6 +1015,31 @@ mod tests {
         );
         assert_eq!(row.scope, 7);
         assert!(row.editable);
+    }
+
+    #[test]
+    fn melodia_leaves_its_unused_rows_out_of_the_list_and_the_cursor_skips_them() {
+        let ids = |state: &DetailOptionsState| {
+            state.items().iter().map(|item| item.id).collect::<Vec<_>>()
+        };
+        let mut state = DetailOptionsState::default();
+        let all = ids(&state);
+        state.set_melodia(true);
+        let shown = ids(&state);
+        assert_eq!(shown.len(), all.len() - 4);
+        assert!(![301, 302, 303, 401].iter().any(|id| shown.contains(id)));
+        // Stepping down from the row before them lands on the next row shown.
+        state.cursor = shown.iter().position(|&id| id == 104).unwrap_or(3);
+        let before = state.cursor;
+        state.move_cursor(1, Instant::now(), Duration::ZERO);
+        assert_eq!(state.cursor, before + 1);
+        assert_eq!(state.items()[state.cursor].id, 304);
+        // A skin's order keeps the rows out too, and other rules show every row again.
+        state.set_order(&[401, 701]);
+        assert!(!ids(&state).contains(&401));
+        state.set_melodia(false);
+        assert_eq!(ids(&state).len(), all.len());
+        assert_eq!(ids(&state)[0], 401);
     }
 
     #[test]

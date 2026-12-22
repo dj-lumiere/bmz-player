@@ -182,6 +182,11 @@ impl DetailOptionDef {
         }
     }
 
+    /// Whether the Melodia rule leaves the row out of the list.
+    pub fn hidden_under_melodia(self) -> bool {
+        melodia_unused(self.setting)
+    }
+
     pub fn guide_key(self, nine_key: bool) -> &'static str {
         match (matches!(self.kind, DetailValueKind::Number { .. }), nine_key) {
             (true, false) => "detail-options-guide-number",
@@ -352,7 +357,7 @@ impl DetailOptionDef {
         unreachable!("registry cycle must contain the catalog choice")
     }
 
-    fn choice_label(self, index: usize, text: &Localizer) -> String {
+    fn choice_label(self, p: &ProfileConfig, index: usize, text: &Localizer) -> String {
         use crate::config::settings_registry::{
             format_bottom_shiftable_gauge, format_hispeed_mode,
         };
@@ -369,6 +374,10 @@ impl DetailOptionDef {
             SettingsEntryId::BgaMode => ["ON", "AUTO", "OFF"][index].into(),
             SettingsEntryId::JudgeAlgorithm => {
                 JudgeAlgorithmConfig::ORDER[index].beatoraja_name().to_uppercase()
+            }
+            // The Melodia rule calls its lowest gauge GRACE.
+            SettingsEntryId::BottomShiftableGauge if melodia_rule(p) && index == 0 => {
+                "GRACE".into()
             }
             SettingsEntryId::BottomShiftableGauge => format_bottom_shiftable_gauge(
                 [
@@ -437,7 +446,7 @@ impl DetailOptionDef {
         let value_label = if !editable {
             text.text("detail-options-unavailable")
         } else if (0..self.choices).contains(&value) {
-            self.choice_label(value as usize, text)
+            self.choice_label(p, value as usize, text)
         } else if self.setting == SettingsEntryId::TargetGreenNumber && melodia_rule(p) {
             format_scroll_speed(value)
         } else if melodia_rule(p) && melodia_unused(self.setting) {
@@ -503,7 +512,7 @@ impl DetailOptionDef {
             choices: (0..self.choices as usize)
                 .map(|index| DetailOptionChoice {
                     value: index as i64,
-                    label: self.choice_label(index, text),
+                    label: self.choice_label(p, index, text),
                 })
                 .collect(),
             kind: self.kind_for(p),

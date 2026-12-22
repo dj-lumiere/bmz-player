@@ -230,7 +230,7 @@ impl ConfigSelectRow {
     }
 
     pub fn description_text(self, profile: &ProfileConfig) -> String {
-        Localizer::new(profile.ui.locale()).text(self.entry_id.description_key())
+        Localizer::new(profile.ui.locale()).text(self.entry_id.description_key_for(profile))
     }
 }
 

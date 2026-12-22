@@ -158,6 +158,9 @@ pub fn apply_chart_assists_for_rule(
         // The scroll changes are always taken away, so the scroll speed is the same on every
         // chart. The long note ticks stay on the chart's own beats.
         fix_melodia_long_note_ticks(chart);
+        // The BPM the player sees stays the chart's own.
+        chart.metadata.melodia_original_timing =
+            Some(std::sync::Arc::new(chart.timing_events.clone()));
         remove_scroll_changes(chart);
     }
     match config.scroll_mode {

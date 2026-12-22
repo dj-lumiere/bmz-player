@@ -99,7 +99,10 @@ pub(super) fn build_course_result_content(
             }
             ui.end_row();
             ui.label(tr!(text, "course-column-clear"));
-            ui.label(&best.clear_type);
+            ui.label(crate::screenshot_filename::shown_clear_name(
+                &best.clear_type,
+                summary.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+            ));
             ui.end_row();
             ui.label(tr!(text, "course-max-combo"));
             ui.label(format!("{}", best.max_combo));
@@ -136,7 +139,10 @@ pub(super) fn build_course_result_content(
                 ui.label(format!("{}", entry.ex_score));
                 ui.label(format!("{}", entry.max_combo));
                 // Color the clear cell so failed entries stand out.
-                let clear_text = entry.clear_type.as_str();
+                let clear_text = crate::screenshot_filename::shown_clear_name(
+                    entry.clear_type.as_str(),
+                    summary.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+                );
                 let clear_color = if summary.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
                     melodia_lamp_color(entry.clear_type, ui.input(|input| input.time))
                 } else {

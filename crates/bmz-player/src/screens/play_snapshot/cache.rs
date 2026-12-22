@@ -36,6 +36,8 @@ pub struct PlayRenderSnapshotCache {
     pub(super) min_bpm: f64,
     pub(super) max_bpm: f64,
     pub(super) has_bpm_stop: bool,
+    /// The chart's own timing and its (min, max, has stop), when the lane scrolls by another.
+    pub(super) shown_bpm: Option<(TimingMap, f64, f64, bool)>,
     pub(super) bpm_changes: BpmChangePreviewPoints,
     pub(super) end_of_note_time: TimeUs,
     pub(super) scroll_integral: ScrollIntegralCache,
@@ -47,6 +49,18 @@ pub struct PlayRenderSnapshotCache {
     /// 元のペア番号順。逆スクロールでは始点順の索引を使わない。
     pub(super) dummy_longs: Arc<[bool]>,
     pub(super) bga_events: BgaEventCache,
+}
+
+impl PlayRenderSnapshotCache {
+    /// The BPM the player is shown at `time`, when it differs from what the lane scrolls by.
+    pub(super) fn chart_bpm(&self, time: TimeUs) -> Option<bmz_render::snapshot::ChartBpm> {
+        self.shown_bpm.as_ref().map(|(timing, min, max, has_stop)| bmz_render::snapshot::ChartBpm {
+            now: timing.bpm_at_time(time),
+            min: *min,
+            max: *max,
+            has_stop: *has_stop,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -107,6 +121,18 @@ impl PlayRenderSnapshotCache {
             .timing_events
             .iter()
             .any(|event| matches!(event.kind, TimingEventKind::Stop { .. }));
+        let shown_bpm = chart.metadata.melodia_original_timing.as_ref().map(|events| {
+            let timing = TimingMap::from_chart_timing_events(chart.metadata.initial_bpm, events);
+            let bpms = events.iter().filter_map(|event| match event.kind {
+                TimingEventKind::BpmChange { bpm } => Some(bpm),
+                _ => None,
+            });
+            let min = bpms.clone().fold(chart.metadata.initial_bpm, f64::min);
+            let max = bpms.fold(chart.metadata.initial_bpm, f64::max);
+            let has_stop =
+                events.iter().any(|event| matches!(event.kind, TimingEventKind::Stop { .. }));
+            (timing, min, max, has_stop)
+        });
         let bpm_changes = build_bpm_change_points(chart);
         let end_of_note_time = end_of_note_time(chart);
         let scroll_integral = ScrollIntegralCache::from_segments(
@@ -156,8 +182,8 @@ impl PlayRenderSnapshotCache {
                     chart, replay, mode, rule,
                 )),
                 has_long_notes: !chart.long_notes.is_empty(),
-                min_bpm,
-                max_bpm,
+                min_bpm: shown_bpm.as_ref().map_or(min_bpm, |shown| shown.1),
+                max_bpm: shown_bpm.as_ref().map_or(max_bpm, |shown| shown.2),
                 main_bpm: chart.metadata.initial_bpm,
             }),
             conditional_revision: chart.metadata.conditional_revision,
@@ -167,6 +193,7 @@ impl PlayRenderSnapshotCache {
             min_bpm,
             max_bpm,
             has_bpm_stop,
+            shown_bpm,
             bpm_changes,
             end_of_note_time,
             scroll_integral,

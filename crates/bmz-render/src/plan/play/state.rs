@@ -267,6 +267,7 @@ pub(in crate::plan) fn build_play_skin_state(
         max_bpm: snapshot.max_bpm,
         has_bga: snapshot.has_bga,
         has_bpm_stop: snapshot.has_bpm_stop,
+        chart_bpm: snapshot.chart_bpm,
         bpm_change_preview: snapshot.bpm_change_preview,
         chart_text_visible: !snapshot.chart_text.is_empty(),
         chart_text_event_ms: snapshot.chart_text_event_elapsed_ms,

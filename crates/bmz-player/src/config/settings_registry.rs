@@ -360,6 +360,14 @@ impl SettingsEntryId {
         }
     }
 
+    /// `description_key` in the words of the profile's rule, which names its lamps differently.
+    pub fn description_key_for(self, profile: &ProfileConfig) -> &'static str {
+        if self == Self::AssistAutoScratch && profile.play.rule_mode == RuleMode::Melodia {
+            return "settings-entry-description-assist-auto-scratch-melodia";
+        }
+        self.description_key()
+    }
+
     /// 選曲スキンの詳細欄へ表示する、設定項目自体の説明文キー。
     pub const fn description_key(self) -> &'static str {
         match self {

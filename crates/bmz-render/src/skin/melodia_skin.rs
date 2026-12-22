@@ -505,6 +505,21 @@ mod tests {
     }
 
     #[test]
+    fn the_bpm_refs_show_the_charts_own_bpm_and_not_the_scroll_one() {
+        use crate::snapshot::ChartBpm;
+        let chart_bpm = ChartBpm { now: 180.0, min: 90.0, max: 200.0, has_stop: true };
+        let state = SkinDrawState {
+            now_bpm: 120.0,
+            min_bpm: 120.0,
+            max_bpm: 120.0,
+            chart_bpm: Some(chart_bpm),
+            ..Default::default()
+        };
+        let number = |id| crate::skin::skin_state_number(id, &state);
+        assert_eq!((number(160), number(91), number(90)), (Some(180), Some(90), Some(200)));
+    }
+
+    #[test]
     fn melodia_draws_a_ez_ez_and_nm_in_their_base_colour_over_the_whole_bar() {
         // 12 nodes: the beatoraja layout of one gauge type is 6 logical slots, the odd one is the
         // image below the border and the even one the image above it.

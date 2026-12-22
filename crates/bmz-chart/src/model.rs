@@ -45,6 +45,9 @@ pub struct ChartMetadata {
     /// changes are taken away, so the ticks follow the chart's own beats. `None` computes them
     /// from the chart's timing.
     pub melodia_long_ticks: Option<std::collections::HashMap<NoteId, Vec<TimeUs>>>,
+    /// Melodia: the BPM and STOP events of the chart as written, kept when the scroll changes are
+    /// taken away. Only what the player is shown reads them. `None` shows the chart's own events.
+    pub melodia_original_timing: Option<std::sync::Arc<Vec<TimingEvent>>>,
     /// The first player's note count of a G-BATTLE chart whose second-player lanes copy the first
     /// player's chart (no opponent given): the count before the copy, plus what the assists changed
     /// on the first player's lanes. `None` for every other chart.
@@ -177,6 +180,7 @@ impl Default for ChartMetadata {
             kaleid: Default::default(),
             source_note_counts: None,
             melodia_long_ticks: None,
+            melodia_original_timing: None,
             battle_first_player_total: None,
             start_note_margin: TimeUs(0),
             free_zones: Vec::new(),
@@ -578,6 +582,15 @@ pub struct BgaAssetRef {
 }
 
 impl PlayableChart {
+    /// The BPM and STOP events to show the player: the chart as written, even where the scroll
+    /// was made constant. The times are right, the ticks are of the original timing.
+    pub fn display_timing_events(&self) -> &[TimingEvent] {
+        self.metadata
+            .melodia_original_timing
+            .as_deref()
+            .map_or(self.timing_events.as_slice(), Vec::as_slice)
+    }
+
     /// Last placement, excluding poor-only BGA, timing events and PCM tails.
     pub fn last_placement_time(&self, include_layer2: bool) -> TimeUs {
         self.lane_notes

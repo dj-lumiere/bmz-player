@@ -96,6 +96,8 @@ pub(crate) struct VideoExportPanel {
     skip_decide: bool,
     skip_result: bool,
     battle: bool,
+    /// The profile plays Melodia, which names its lowest gauge GRACE.
+    melodia: bool,
     output: String,
     /// The summary key and the full text of the last page action that failed.
     action_error: Option<(&'static str, String)>,

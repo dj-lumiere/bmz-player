@@ -119,6 +119,22 @@ fn clear_label_for(clear: ClearType, melodia: bool) -> &'static str {
     clear_label(clear)
 }
 
+/// A stored lamp name (`ClearType::as_str`) as BMZ's own panels show it. Under Melodia the A-EZ
+/// slot holds the assisted clear and the next slot the GRACE clear.
+pub(crate) fn shown_clear_name(clear: &str, melodia: bool) -> &str {
+    let slot = match clear {
+        "AssistEasy" if melodia => ClearType::AssistEasy,
+        "LightAssistEasy" if melodia => ClearType::LightAssistEasy,
+        _ => return clear,
+    };
+    clear_label_for(slot, true)
+}
+
+/// A stored gauge name (`GaugeType::as_str`) as BMZ's own panels show it.
+pub(crate) fn shown_gauge_name(gauge: &str, melodia: bool) -> &str {
+    if melodia && gauge == "AssistEasy" { "GRACE" } else { gauge }
+}
+
 fn clear_label(clear: ClearType) -> &'static str {
     match clear {
         ClearType::NoPlay => "NO PLAY",
@@ -396,6 +412,16 @@ pub(crate) fn preview(template: &str, scene: ScreenshotScene) -> Result<String> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn panel_names_of_the_melodia_lamps_and_lowest_gauge() {
+        assert_eq!(super::shown_clear_name("AssistEasy", true), "ASSIST CLEAR");
+        assert_eq!(super::shown_clear_name("LightAssistEasy", true), "GRACE CLEAR");
+        assert_eq!(super::shown_clear_name("Hard", true), "Hard");
+        assert_eq!(super::shown_clear_name("AssistEasy", false), "AssistEasy");
+        assert_eq!(super::shown_gauge_name("AssistEasy", true), "GRACE");
+        assert_eq!(super::shown_gauge_name("AssistEasy", false), "AssistEasy");
+    }
+
     use super::*;
 
     #[test]

@@ -263,7 +263,25 @@ fn populate_visible_guide_lines(
             });
         }
     }
-    for event in visible_timing_events(&session.chart.timing_events, visible_from, tick_range) {
+    // Under Melodia the BPM guide shows the chart's own events, placed on the constant scroll.
+    let shown_events: std::borrow::Cow<'_, [bmz_chart::model::TimingEvent]> =
+        match session.chart.metadata.melodia_original_timing.as_ref() {
+            None => session.chart.timing_events.as_slice().into(),
+            Some(events) => events
+                .iter()
+                .map(|event| {
+                    let tick = session.timing_map.time_to_tick_f64(event.time);
+                    bmz_chart::model::TimingEvent {
+                        tick: ChartTick(tick as u64),
+                        sub_tick: (tick.fract() * bmz_chart::timing::IMPORT_TICK_SCALE as f64)
+                            as u32,
+                        ..event.clone()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        };
+    for event in visible_timing_events(&shown_events, visible_from, tick_range) {
         let Some(alpha) = constant_object_alpha(session, scroll_time, event.time) else {
             continue;
         };

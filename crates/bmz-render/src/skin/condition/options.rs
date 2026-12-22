@@ -369,11 +369,11 @@ pub(in crate::skin) fn test_skin_op(
         174 => select_song_option_matches(state) && !state.select_has_document,
         175 => select_song_option_matches(state) && state.select_has_document,
         // OPTION_BPMCHANGE (BPM変化あり) / OPTION_BPMSTOP (STOP命令あり)
-        176 => chart_metadata_option_available(state) && state.min_bpm >= state.max_bpm,
-        177 => chart_metadata_option_available(state) && state.min_bpm < state.max_bpm,
+        176 => chart_metadata_option_available(state) && shown_min_max_bpm(state).0 >= shown_min_max_bpm(state).1,
+        177 => chart_metadata_option_available(state) && shown_min_max_bpm(state).0 < shown_min_max_bpm(state).1,
         178 => state.skin_attempt.has_random_sequence == Some(false),
         179 => state.skin_attempt.has_random_sequence == Some(true),
-        1177 => state.has_bpm_stop,
+        1177 => state.chart_bpm.map_or(state.has_bpm_stop, |chart| chart.has_stop),
         // OPTION_NOW_LOADING / OPTION_LOADED
         80 => !state.skin_loaded,
         81 => state.skin_loaded,
@@ -623,4 +623,9 @@ pub(in crate::skin) fn gradebar_constraint_op_matches(op: i32, state: &SkinDrawS
         1017 => constraints.hcn,
         _ => false,
     }
+}
+
+/// The lowest and highest BPM the player is shown.
+fn shown_min_max_bpm(state: &SkinDrawState) -> (f64, f64) {
+    state.chart_bpm.map_or((state.min_bpm, state.max_bpm), |chart| (chart.min, chart.max))
 }

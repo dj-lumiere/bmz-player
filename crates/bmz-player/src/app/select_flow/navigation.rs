@@ -1222,6 +1222,8 @@ impl WinitApp {
             .count_unsent_ir_jobs_for_local_scores(&all_db_preview.normal_history_ids)
             .unwrap_or(0);
 
+        let melodia =
+            self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
         self.select.delete_score_dialog = Some(crate::ui::DeleteScoreDialogState {
             chart_sha256,
             chart_title: row.display_title().to_string(),
@@ -1231,10 +1233,12 @@ impl WinitApp {
             current_preview: crate::ui::DeleteScoreBucketSummary::from_preview(
                 &current_db_preview,
                 current_unsent_ir,
+                melodia,
             ),
             all_preview: crate::ui::DeleteScoreBucketSummary::from_preview(
                 &all_db_preview,
                 all_unsent_ir,
+                melodia,
             ),
             error_message: None,
         });

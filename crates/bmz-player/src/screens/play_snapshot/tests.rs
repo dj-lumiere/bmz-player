@@ -218,3 +218,33 @@ mod missed_notes;
 mod performance;
 #[path = "tests/scroll_bounds.rs"]
 mod scroll_bounds;
+
+#[test]
+fn melodia_scrolls_at_the_start_bpm_but_shows_the_charts_own_bpm() {
+    use bmz_chart::model::{TimingEvent, TimingEventKind};
+    let mut chart = chart();
+    // 120 BPM for 1 s (960 ticks a second), then 180.
+    let timing = bmz_chart::timing::TimingMap::from_chart_timing_events(120.0, &[]);
+    chart.timing_events = vec![TimingEvent {
+        tick: timing.time_to_tick(TimeUs(1_000_000)),
+        sub_tick: 0,
+        time: TimeUs(1_000_000),
+        kind: TimingEventKind::BpmChange { bpm: 180.0 },
+    }];
+    chart.end_time = TimeUs(2_000_000);
+    crate::assist::apply_chart_assists_for_rule(&mut chart, Default::default(), 1, true);
+    assert!(chart.timing_events.is_empty());
+    let session = build_game_session(
+        Arc::new(chart),
+        &ProfileConfig::new_default("default", "Player", 0),
+        PlaySessionOptions::default(),
+    );
+    let at = |time| {
+        let snapshot = build_render_snapshot(&session, TimeUs(time), &[], None);
+        (snapshot.now_bpm, snapshot.chart_bpm.unwrap())
+    };
+    let (scrolled, shown) = at(500_000);
+    assert_eq!((scrolled, shown.now, shown.min, shown.max), (120.0, 120.0, 120.0, 180.0));
+    let (scrolled, shown) = at(1_500_000);
+    assert_eq!((scrolled, shown.now), (120.0, 180.0));
+}

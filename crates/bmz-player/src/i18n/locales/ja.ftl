@@ -85,6 +85,7 @@ settings-entry-description-assist-scroll-mode = ノーツの流れる速さの�
 settings-entry-description-assist-long-note-mode = ロングノートを取り除くか、指定した種類のロングノートを追加します。
 settings-entry-description-assist-mine-mode = 地雷ノーツを取り除くか、指定した位置に追加します。
 settings-entry-description-assist-auto-scratch = スクラッチを自動で演奏します。クリアはASSIST EASYとしてだけ記録されます。
+settings-entry-description-assist-auto-scratch-melodia = スクラッチを自動で演奏します。クリアはASSIST CLEARとしてだけ記録されます。
 settings-entry-description-hide-auto-scratch-notes = AUTO SCRATCHで自動演奏するスクラッチレーンのノーツを非表示にします。キー音は再生します。
 settings-entry-description-assist-scroll-section = SCROLL を追加するとき、譜面をいくつの区間に分けるかを決めます。
 settings-entry-description-assist-scroll-rate = 各区間に SCROLL の変化を追加する確率です。

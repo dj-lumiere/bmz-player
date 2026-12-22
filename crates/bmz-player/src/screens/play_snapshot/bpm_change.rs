@@ -112,8 +112,10 @@ enum PreviewEvent {
 /// Merge changes on the same lane clock used by rendering. Timing-map gaps
 /// between STOP markers and following segments are the actual stopped intervals.
 pub(super) fn build_bpm_change_points(chart: &PlayableChart) -> BpmChangePreviewPoints {
-    let timing_map =
-        TimingMap::from_chart_timing_events(chart.metadata.initial_bpm, &chart.timing_events);
+    let timing_map = TimingMap::from_chart_timing_events(
+        chart.metadata.initial_bpm,
+        chart.display_timing_events(),
+    );
     let mut events = Vec::new();
     for segment in &timing_map.segments {
         events.push((segment.start_time, PreviewEvent::Bpm(segment.bpm)));

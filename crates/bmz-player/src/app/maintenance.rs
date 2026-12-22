@@ -72,6 +72,7 @@ impl WinitApp {
         self.poll_pending_song_scan();
         self.poll_pending_replay_import();
         self.poll_pending_rescore();
+        self.poll_course_stage_records();
         self.poll_ir_manual();
         self.poll_pending_update_check();
         self.poll_pending_update_download();

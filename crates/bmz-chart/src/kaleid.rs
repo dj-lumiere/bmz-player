@@ -24,6 +24,10 @@ pub struct KaleidPlayEvidence {
     /// Explicit completion before natural score settlement.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub finished_early: bool,
+    /// When an emptied gauge closed the play with notes left. A course stage that ended this way
+    /// is judged as a stopped single-chart play.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gauge_closed_at: Option<bmz_core::time::TimeUs>,
     pub options: std::collections::BTreeMap<String, serde_json::Value>,
 }
 

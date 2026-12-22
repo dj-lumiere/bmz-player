@@ -57,6 +57,8 @@ pub struct StorePlayResultRequest {
     pub ready_holds: Vec<bmz_core::replay::ReplayReadyHold>,
     pub judge_algorithm: JudgeAlgorithm,
     pub judge_window_rates: Option<bmz_gameplay::judge::window::JudgeWindowRates>,
+    /// See [`ReplayFile::input_excludes_start_margin`]. A live play leaves it false.
+    pub input_excludes_start_margin: bool,
     pub branch_decisions: Option<Vec<bmz_core::replay::BranchDecision>>,
     pub kaleid: Option<bmz_chart::kaleid::KaleidPlayEvidence>,
     pub arrange: ArrangeOption,
@@ -208,6 +210,7 @@ pub fn store_play_result_as(
         .with_freq_semitones(freq_semitones);
         replay.freq_audio_mode = request.freq_audio_mode;
         replay.lr2_seed = request.lr2_seed;
+        replay.input_excludes_start_margin = request.input_excludes_start_margin;
         replay.judge_algorithm = Some(request.judge_algorithm);
         if replay_config.auto_save_enabled() {
             match save_play_history_replay(profile_paths, &replay, result.chart_sha256) {

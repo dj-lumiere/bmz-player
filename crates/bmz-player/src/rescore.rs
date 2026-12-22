@@ -6,7 +6,8 @@
 //! counts and replay slots then follow the usual merging of a finished play.
 //!
 //! A course stage is judged as a single-chart play of its chart, so every gauge starts at 100%.
-//! Course records stay as they are.
+//! A live Melodia course stage is recorded the same way as soon as it ends. Course records stay
+//! as they are.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,6 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use anyhow::{Context, Result};
 use bmz_audio::clock::AudioClock;
 use bmz_audio::queue::ScheduledSoundQueue;
+use bmz_chart::model::PlayableChart;
 use bmz_core::lane::KeyMode;
 use bmz_gameplay::input::backend::NullInputBackend;
 use bmz_gameplay::rule::RuleMode;
@@ -25,15 +27,15 @@ use crate::config::profile_config::{ProfileConfig, ReplaySlotRule};
 use crate::ln_policy::{LnPolicySetting, LnScorePolicy};
 use crate::paths::ProfilePaths;
 use crate::screens::play_session::{
-    build_prepared_play_session_from_preloaded, prepare_play_chart,
-    preload_prepared_play_chart_silent,
+    build_prepared_play_session_from_preloaded, preload_prepared_play_chart_silent,
+    prepare_play_chart,
 };
 use crate::storage::library_db::LibraryDatabase;
 use crate::storage::play_result::{
-    StorePlayResultMode, StorePlayResultRequest, store_play_result_as,
+    StorePlayResultMode, StorePlayResultRequest, StoredPlayResult, store_play_result_as,
 };
 use crate::storage::replay::{
-    ReplayFile, load_replay_for_chart, load_replay_for_chart_policy_and_double_option,
+    ReplayFile, load_replay, load_replay_for_chart, load_replay_for_chart_policy_and_double_option,
 };
 use crate::storage::score_db::{
     CourseStageReplaySource, ReplaySlotRecord, ScoreDatabase, ScoreKey, ScoreSourceKind,
@@ -45,6 +47,8 @@ const COUNTDOWN_US: i64 = 3_000_000;
 const FRAME_STEP: u64 = 192;
 /// A session that has not finished this long after its chart ended is given up.
 const OVERRUN_US: i64 = 120_000_000;
+/// How long before the last note a replay without a gauge stop time must end to count as stopped.
+const LEGACY_STOP_MARGIN_US: i64 = 1_000_000;
 
 /// Why a replay was left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -244,10 +248,8 @@ pub fn rescore_all(
     // Scores of earlier Melodia plays need the chart's maximum on the select screen.
     // Only the played charts are done here. The background thread records the rest of the library,
     // which can take an hour, and a rescore does not wait for it.
-    let recorded = ctx
-        .score_db
-        .melodia_charts_without_max()
-        .and_then(|played| record_chart_max(ctx, played));
+    let recorded =
+        ctx.score_db.melodia_charts_without_max().and_then(|played| record_chart_max(ctx, played));
     if let Err(error) = recorded {
         tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
     }
@@ -322,19 +324,66 @@ fn rescore_course_stage(
     stage: &CourseStageReplaySource,
 ) -> Result<RescoreOutcome> {
     let path = ctx.paths.root_dir.join(&stage.replay_path);
-    let Ok(mut file) = load_replay_for_chart(&path, stage.chart_sha256) else {
+    let Ok(file) = load_replay_for_chart(&path, stage.chart_sha256) else {
         return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
     };
+    judge_course_stage(ctx, file, stage.chart_sha256, stage.ln_policy, &stage.replay_path)
+}
+
+/// Records the single-chart play of a course stage that just ended. `stored` is what the stage
+/// saved. A later rescore of the same stage finds this row and adds no second one.
+pub fn record_course_stage(
+    ctx: &mut RescoreContext<'_>,
+    chart_sha256: [u8; 32],
+    stored: &StoredPlayResult,
+) -> Result<RescoreOutcome> {
+    let file = match &stored.pending_replay {
+        Some(file) => file.as_ref().clone(),
+        None => load_replay(&ctx.paths.root_dir.join(&stored.replay_path))?,
+    };
+    let ln_policy = LnScorePolicy::from_str_opt(&file.ln_policy).unwrap_or(LnScorePolicy::ForceHcn);
+    judge_course_stage(ctx, file, chart_sha256, ln_policy, &stored.replay_path)
+}
+
+/// [`record_course_stage`] on its own thread with its own database connections, so that the
+/// stage result does not wait for it.
+pub fn spawn_course_stage_record(
+    library_db_path: PathBuf,
+    paths: ProfilePaths,
+    profile: ProfileConfig,
+    chart_sha256: [u8; 32],
+    stored: StoredPlayResult,
+) -> std::io::Result<std::thread::JoinHandle<Result<RescoreOutcome>>> {
+    std::thread::Builder::new().name("melodia-course-stage".to_string()).spawn(move || {
+        let library = LibraryDatabase::open(&library_db_path)?;
+        let mut score_db = ScoreDatabase::open(&paths.score_db)?;
+        let mut ctx = RescoreContext {
+            library: &library,
+            score_db: &mut score_db,
+            paths: &paths,
+            profile: &profile,
+        };
+        record_course_stage(&mut ctx, chart_sha256, &stored)
+    })
+}
+
+fn judge_course_stage(
+    ctx: &mut RescoreContext<'_>,
+    mut file: ReplayFile,
+    chart_sha256: [u8; 32],
+    ln_policy: LnScorePolicy,
+    replay_path: &str,
+) -> Result<RescoreOutcome> {
     // A course can narrow the judge windows (no GOOD, no GREAT). A single-chart play does not.
     file.judge_window_rates = Some(Default::default());
     let slot = ReplaySlotRecord {
-        chart_sha256: stage.chart_sha256,
-        ln_policy: LnScorePolicy::from_str_opt(&file.ln_policy).unwrap_or(stage.ln_policy),
+        chart_sha256,
+        ln_policy: LnScorePolicy::from_str_opt(&file.ln_policy).unwrap_or(ln_policy),
         double_option: file.double_option_bucket(),
         rule_mode: RuleMode::Melodia,
         slot: 0,
         rule: ReplaySlotRule::Always,
-        replay_path: stage.replay_path.clone(),
+        replay_path: replay_path.to_string(),
         played_at: file.played_at,
         ex_score: None,
         bp: None,
@@ -345,11 +394,39 @@ fn rescore_course_stage(
         source_path: String::new(),
         source_fingerprint: String::new(),
     };
-    rescore_loaded(ctx, &file, &slot)
+    rescore_loaded(ctx, &file, &slot, true)
+}
+
+/// A course ends a stage when its gauge empties. The input stops there, so the single-chart play
+/// of it is a stopped play. A replay saved before that time was recorded only has the time it
+/// ended, which counts when it is clearly before the last note.
+fn stop_where_the_course_stopped(file: &mut ReplayFile, chart: &PlayableChart) {
+    let Some(evidence) = file.kaleid.as_mut() else { return };
+    if evidence.manually_stopped || evidence.finished_early {
+        return;
+    }
+    let last_note = chart
+        .lane_notes
+        .iter()
+        .flatten()
+        .map(|note| note.time.0)
+        .chain(chart.long_notes.iter().map(|pair| pair.end_time.0))
+        .max()
+        .unwrap_or(0);
+    let ended_early = (evidence.ended_at.0 > 0
+        && evidence.ended_at.0 + LEGACY_STOP_MARGIN_US < last_note)
+        .then_some(evidence.ended_at);
+    if let Some(at) = evidence.gauge_closed_at.or(ended_early) {
+        evidence.ended_at = at;
+        evidence.manually_stopped = true;
+    }
 }
 
 /// Rescores the replay of one slot.
-pub fn rescore_slot(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Result<RescoreOutcome> {
+pub fn rescore_slot(
+    ctx: &mut RescoreContext<'_>,
+    slot: &ReplaySlotRecord,
+) -> Result<RescoreOutcome> {
     let path = ctx.paths.root_dir.join(&slot.replay_path);
     let Ok(file) = load_replay_for_chart_policy_and_double_option(
         &path,
@@ -359,13 +436,14 @@ pub fn rescore_slot(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Re
     ) else {
         return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
     };
-    rescore_loaded(ctx, &file, slot)
+    rescore_loaded(ctx, &file, slot, false)
 }
 
 fn rescore_loaded(
     ctx: &mut RescoreContext<'_>,
     file: &ReplayFile,
     slot: &ReplaySlotRecord,
+    course_stage: bool,
 ) -> Result<RescoreOutcome> {
     if let Some(reason) = history_skip_reason(ctx.score_db, &slot.replay_path)? {
         return Ok(RescoreOutcome::Skipped(reason));
@@ -382,13 +460,17 @@ fn rescore_loaded(
     else {
         return Ok(RescoreOutcome::Skipped(SkipReason::UnsupportedMode));
     };
-    rescore_replay(ctx, file, chart.chart_id, key_mode, ln_setting, slot)
+    rescore_replay(ctx, file, chart.chart_id, key_mode, ln_setting, slot, course_stage)
 }
 
 /// A replay that came from a play with assist or autoplay is not rescored. A replay with no
 /// local history row (an imported one) has no such mark.
 fn history_skip_reason(score_db: &ScoreDatabase, replay_path: &str) -> Result<Option<SkipReason>> {
     use rusqlite::OptionalExtension;
+    // A stage played with replay saving off has no file to look up.
+    if replay_path.is_empty() {
+        return Ok(None);
+    }
     let row: Option<(u32, bool)> = score_db
         .conn()
         .query_row(
@@ -411,6 +493,7 @@ fn rescore_replay(
     key_mode: KeyMode,
     ln_setting: LnPolicySetting,
     slot: &ReplaySlotRecord,
+    course_stage: bool,
 ) -> Result<RescoreOutcome> {
     let mut profile = ctx.profile.clone();
     profile.play.rule_mode = RuleMode::Melodia;
@@ -426,6 +509,11 @@ fn rescore_replay(
     // The chart is needed to know whether the replay can reproduce its BMS branches.
     let probe = prepare_play_chart(ctx.library, chart_id, &options, false)
         .context("could not load the chart")?;
+    let mut file = file.clone();
+    if course_stage {
+        stop_where_the_course_stopped(&mut file, &probe.chart);
+    }
+    let file = &file;
     crate::video_export::apply_replay_play_options(&mut options, &profile, &probe.chart, file)?;
     options.rule_mode = RuleMode::Melodia;
     let prepared = prepare_play_chart(ctx.library, chart_id, &options, false)
@@ -469,7 +557,7 @@ fn rescore_replay(
         ctx.score_db.rescored_history_row(score_key, played_at, random_seed)?
     {
         if ex_score == result.score.ex_score()
-            && bp == result.score.bp()
+            && bp == result.record_bp()
             && clear == result.clear_type.as_str()
         {
             // The row keeps its score, but its COOL+ is counted with the current threshold.
@@ -501,6 +589,7 @@ fn rescore_replay(
         ready_holds: file.ready_holds.clone(),
         judge_algorithm: play.session.judge.core.algorithm,
         judge_window_rates: file.judge_window_rates,
+        input_excludes_start_margin: file.input_excludes_start_margin,
         branch_decisions: file.branch_decisions.clone(),
         kaleid: file.kaleid.clone(),
         arrange: arrange.arrange,
@@ -539,7 +628,8 @@ fn rescore_replay(
 fn run_headless(session: &mut bmz_gameplay::session::GameSession) -> Result<()> {
     let rate = session.audio_clock.playback_rate_percent();
     let frames = Arc::new(AtomicU64::new(0));
-    session.audio_clock = AudioClock::with_position(48_000, 0, -COUNTDOWN_US, frames.clone(), false);
+    session.audio_clock =
+        AudioClock::with_position(48_000, 0, -COUNTDOWN_US, frames.clone(), false);
     session.audio_clock.set_playback_rate_percent(rate);
     session.audio_clock.running = true;
     let mut queue = ScheduledSoundQueue::new();
@@ -554,7 +644,10 @@ fn run_headless(session: &mut bmz_gameplay::session::GameSession) -> Result<()> 
             return Ok(());
         }
         let now_us = (cursor as i128 * 1_000_000 / 48_000) as i64;
-        anyhow::ensure!(now_us <= limit * 100 / i64::from(rate.max(1)), "the replay never finished");
+        anyhow::ensure!(
+            now_us <= limit * 100 / i64::from(rate.max(1)),
+            "the replay never finished"
+        );
     }
 }
 

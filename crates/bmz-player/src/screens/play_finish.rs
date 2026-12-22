@@ -569,6 +569,11 @@ impl FinishSessionSnapshot {
                 scored_through: session.replay_stop_scored_through(),
                 manually_stopped: session.manually_stopped,
                 finished_early: session.finished_early,
+                gauge_closed_at: (session.state == PlayState::Failed
+                    && !session.manually_stopped
+                    && !session.judge.is_exhausted(&session.chart))
+                .then(|| session.result_settled_at())
+                .flatten(),
                 options: std::collections::BTreeMap::from([
                     ("judge_windows".into(), serde_json::json!(session.base_judge_windows)),
                     ("rule_mode".into(), serde_json::json!(session.rule_mode.as_str())),
@@ -805,6 +810,7 @@ fn finish_session_snapshot_result(
                     ready_holds: snapshot.ready_holds.clone(),
                     judge_algorithm: snapshot.judge_algorithm,
                     judge_window_rates: snapshot.judge_window_rates,
+                    input_excludes_start_margin: false,
                     branch_decisions: snapshot.branch_decisions.clone(),
                     kaleid: Some(snapshot.kaleid.clone()),
                     arrange,

@@ -1,4 +1,7 @@
 use super::*;
+use crate::screens::play_finish::{
+    FinishResultMode, FinishSessionResultRequest, FinishedPlaySession,
+};
 use crate::storage::migration::{LIBRARY_MIGRATIONS, SCORE_MIGRATIONS, run_migrations};
 use crate::storage::replay::{ReplayInputs, save_replay};
 use crate::storage::score_db::{
@@ -259,7 +262,11 @@ fn a_rescore_under_new_rules_replaces_the_old_rescored_rows_and_rebuilds_the_bes
     let version: i64 = fixture
         .score_db
         .conn()
-        .query_row("SELECT melodia_rule_version FROM score_history WHERE source_kind = 'Rescored'", [], |row| row.get(0))
+        .query_row(
+            "SELECT melodia_rule_version FROM score_history WHERE source_kind = 'Rescored'",
+            [],
+            |row| row.get(0),
+        )
         .unwrap();
     assert_eq!(version, i64::from(MELODIA_RULE_VERSION));
     // No play was counted by any of it.
@@ -275,7 +282,10 @@ fn a_rescore_cancelled_after_dropping_old_rows_leaves_a_consistent_database() {
     fixture
         .score_db
         .conn()
-        .execute("UPDATE score_history SET melodia_rule_version = 1 WHERE source_kind = 'Rescored'", [])
+        .execute(
+            "UPDATE score_history SET melodia_rule_version = 1 WHERE source_kind = 'Rescored'",
+            [],
+        )
         .unwrap();
     let mut ctx = RescoreContext {
         library: &fixture.library,
@@ -437,7 +447,8 @@ fn a_cancelled_rescore_stops_between_replays() {
 fn a_rescore_judges_an_older_melodia_play_again_and_keeps_its_row() {
     let mut fixture = Fixture::new(CHART);
     let slot = fixture.replay("live", &[Some(0), Some(0), Some(0), Some(0)]);
-    let mut live = crate::storage::score_db::fixture_score_record(2, bmz_core::clear::ClearType::Easy);
+    let mut live =
+        crate::storage::score_db::fixture_score_record(2, bmz_core::clear::ClearType::Easy);
     live.chart_sha256 = fixture.sha;
     live.rule_mode = "Melodia".to_string();
     live.ln_policy = slot.ln_policy;
@@ -607,4 +618,240 @@ fn a_course_stage_with_assist_is_skipped() {
     assert_eq!((summary.total, summary.rescored), (1, 0), "{summary:?}");
     assert_eq!(summary.skipped.get(&SkipReason::Assist), Some(&1), "{summary:?}");
     assert_eq!(fixture.rescored_rows(), 0);
+}
+
+/// Forty taps on KEY1, a quarter of a second apart, from 2.0 s.
+const LONG_CHART: &str = "#TITLE Stage fixture\n#BPM 120\n#WAV01 a.wav\n\
+#00111:0101010101010101\n#00211:0101010101010101\n#00311:0101010101010101\n\
+#00411:0101010101010101\n#00511:0101010101010101\n";
+
+/// Plays `input` and finishes it the way a live play does, as a course stage or on its own.
+/// `stop_us` empties the course gauge at that chart time.
+fn live_play(
+    fixture: &mut Fixture,
+    input: &ReplaySlotRecord,
+    rates: Option<bmz_gameplay::judge::window::JudgeWindowRates>,
+    mode: FinishResultMode,
+    stop_us: Option<i64>,
+) -> FinishedPlaySession {
+    let mut file =
+        crate::storage::replay::load_replay(&fixture.root.join(&input.replay_path)).unwrap();
+    file.judge_window_rates = rates;
+    let mut profile = fixture.profile.clone();
+    profile.play.rule_mode = RuleMode::Melodia;
+    profile.play.ln_mode_policy = LnPolicySetting::ForceHcn;
+    profile.activate_play_mode(KeyMode::K7);
+    let chart_id =
+        fixture.library.preferred_chart_metadata(fixture.sha).unwrap().remove(0).chart.chart_id;
+    let mut options = crate::app::offline_play_options(&profile);
+    options.rule_mode = RuleMode::Melodia;
+    let probe = prepare_play_chart(&fixture.library, chart_id, &options, false).unwrap();
+    crate::video_export::apply_replay_play_options(&mut options, &profile, &probe.chart, &file)
+        .unwrap();
+    let prepared = prepare_play_chart(&fixture.library, chart_id, &options, false).unwrap();
+    let preloaded = preload_prepared_play_chart_silent(prepared, &options).unwrap();
+    let mut play = build_prepared_play_session_from_preloaded(
+        preloaded,
+        &profile,
+        options,
+        Box::new(NullInputBackend),
+    );
+    let session = &mut play.session;
+    session.offsets.input_offset_us = 0;
+    session.input_offset_auto_adjust_enabled = false;
+    session.input_offset_auto_adjust = None;
+    match stop_us {
+        None => run_headless(session).unwrap(),
+        Some(stop) => {
+            let frames = Arc::new(AtomicU64::new(0));
+            session.audio_clock =
+                AudioClock::with_position(48_000, 0, -COUNTDOWN_US, frames.clone(), false);
+            session.audio_clock.running = true;
+            let mut queue = ScheduledSoundQueue::new();
+            while session.audio_clock.now().0 < stop {
+                frames.fetch_add(FRAME_STEP, Ordering::Relaxed);
+                advance_offline_session_frame(session, &mut queue);
+                queue.drain_in_request_order().for_each(drop);
+            }
+            session.state = PlayState::Failed;
+        }
+    }
+    // The input came from a player, not from a replay.
+    session.replay_player = None;
+    session.replay_recorder.events = file.events.clone();
+    crate::storage::migration::migrate_network_db(&fixture.paths.network_db).unwrap();
+    let mut network =
+        crate::storage::network_db::NetworkDatabase::open(&fixture.paths.network_db).unwrap();
+    let key = fixture.melodia_key();
+    crate::screens::play_finish::finish_session_result(
+        &mut fixture.score_db,
+        &mut network,
+        FinishSessionResultRequest {
+            ir_privacy: None,
+            profile_paths: &fixture.paths,
+            replay_config: &profile.replay,
+            ir_config: &Default::default(),
+            session: &play.session,
+            played_at: 1_800_000_000,
+            applied_arrange: &play.applied_arrange,
+            source_ln_profile: crate::ln_policy::ChartLnProfile::from_chart(&play.session.chart),
+            chart_length_ms: None,
+            play_duration_ms: None,
+            target_ex_score: None,
+            score_key: key,
+            practice_mode: false,
+            finish_mode: mode,
+        },
+    )
+    .unwrap()
+}
+
+fn record_stage(fixture: &mut Fixture, stage: &FinishedPlaySession) -> RescoreOutcome {
+    let mut ctx = RescoreContext {
+        library: &fixture.library,
+        score_db: &mut fixture.score_db,
+        paths: &fixture.paths,
+        profile: &fixture.profile,
+    };
+    record_course_stage(&mut ctx, stage.result.chart_sha256, &stage.stored).unwrap()
+}
+
+/// The result columns of the newest history row of a source kind.
+fn result_row(fixture: &Fixture, source_kind: &str) -> Vec<String> {
+    fixture
+        .score_db
+        .conn()
+        .query_row(
+            "SELECT clear_type, gauge_type, gauge_value, ex_score, bp, cb, max_combo,
+                    fast_pgreat + slow_pgreat, fast_great + slow_great, fast_good + slow_good,
+                    fast_bad + slow_bad, fast_poor + slow_poor, melodia_rule_version
+             FROM score_history WHERE source_kind = ?1 ORDER BY id DESC LIMIT 1",
+            [source_kind],
+            |row| {
+                (0..13)
+                    .map(|i| Ok(format!("{:?}", row.get::<_, rusqlite::types::Value>(i)?)))
+                    .collect()
+            },
+        )
+        .unwrap()
+}
+
+fn history_rows(fixture: &Fixture) -> i64 {
+    fixture
+        .score_db
+        .conn()
+        .query_row("SELECT COUNT(*) FROM score_history", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// Every note on time except one GOOD and several notes nobody hit.
+fn hard_offsets() -> Vec<Option<i64>> {
+    let mut offsets = vec![Some(0); 40];
+    offsets[5] = Some(-100);
+    for index in (10..40).step_by(3) {
+        offsets[index] = None;
+    }
+    offsets
+}
+
+#[test]
+fn a_live_course_stage_records_the_single_chart_result_once() {
+    // The play of the same input on its own.
+    let mut alone = Fixture::new(LONG_CHART);
+    let input = alone.replay("alone", &hard_offsets());
+    live_play(&mut alone, &input, None, FinishResultMode::Normal, None);
+    let expected = result_row(&alone, "Local");
+
+    let mut fixture = Fixture::new(LONG_CHART);
+    let input = fixture.replay("stage", &hard_offsets());
+    // The course takes GOOD away.
+    let mut rates = bmz_gameplay::judge::window::JudgeWindowRates::default();
+    rates.keys[2] = 0;
+    let stage = live_play(&mut fixture, &input, Some(rates), FinishResultMode::CourseStage, None);
+    assert_eq!(melodia_best(&fixture).clear_type, "NoPlay");
+    add_course(&mut fixture, &stage.stored.replay_path);
+    let course_before = course_rows(&fixture);
+
+    assert_eq!(record_stage(&mut fixture, &stage), RescoreOutcome::Rescored);
+    let recorded = result_row(&fixture, "Rescored");
+    assert_eq!(recorded, expected);
+    let best = melodia_best(&fixture);
+    assert_eq!(best.clear_type, "Hard", "{recorded:?}");
+    assert_eq!(best.play_count, 1, "the stage already counted the play");
+    assert_eq!(course_rows(&fixture), course_before);
+
+    let rows = history_rows(&fixture);
+    assert_eq!(rows, 2);
+    assert_eq!(record_stage(&mut fixture, &stage), RescoreOutcome::Unchanged);
+    let summary = fixture.rescore();
+    assert_eq!((summary.rescored, summary.unchanged), (0, 1), "{summary:?}");
+    assert_eq!(history_rows(&fixture), rows);
+}
+
+#[test]
+fn a_course_stage_is_recorded_with_replay_saving_off() {
+    let mut fixture = Fixture::new(LONG_CHART);
+    fixture.profile.replay.auto_save = false;
+    let input = fixture.replay("unsaved", &hard_offsets());
+    let stage = live_play(&mut fixture, &input, None, FinishResultMode::CourseStage, None);
+    assert!(stage.stored.replay_path.is_empty());
+    assert_eq!(record_stage(&mut fixture, &stage), RescoreOutcome::Rescored);
+    assert_eq!(melodia_best(&fixture).clear_type, "Hard");
+}
+
+#[test]
+fn a_stage_the_course_gauge_stopped_is_recorded_as_a_stopped_play() {
+    let mut fixture = Fixture::new(LONG_CHART);
+    let input = fixture.replay("failed-stage", &vec![Some(0); 40]);
+    // The gauge empties after the twelfth note.
+    let stop = fixture.note_times[11].0 + 100_000;
+    let stage = live_play(&mut fixture, &input, None, FinishResultMode::CourseStage, Some(stop));
+    assert_eq!(record_stage(&mut fixture, &stage), RescoreOutcome::Rescored);
+    let best = melodia_best(&fixture);
+    assert_eq!(best.clear_type, "Failed");
+    assert_eq!((best.ex_score, best.bp), (12 * 300, 28));
+    let summary = fixture.rescore();
+    assert_eq!((summary.rescored, summary.unchanged), (0, 1), "{summary:?}");
+    assert_eq!(history_rows(&fixture), 2);
+}
+
+#[test]
+fn an_older_replay_that_ended_well_before_the_last_note_is_a_stopped_play() {
+    let mut fixture = Fixture::new(LONG_CHART);
+    let slot = fixture.replay("legacy-stage", &vec![Some(0); 40]);
+    let path = fixture.root.join(&slot.replay_path);
+    let mut file = crate::storage::replay::load_replay(&path).unwrap();
+    file.kaleid = Some(bmz_chart::kaleid::KaleidPlayEvidence {
+        ended_at: TimeUs(fixture.note_times[11].0 + 100_000),
+        ..Default::default()
+    });
+    save_replay(&path, &file).unwrap();
+    add_stage_history(&mut fixture, &slot, 0);
+    assert_eq!(fixture.rescore().rescored, 1);
+    let best = melodia_best(&fixture);
+    assert_eq!((best.clear_type.as_str(), best.ex_score), ("Failed", 12 * 300));
+}
+
+#[test]
+fn a_rescored_replay_copy_keeps_the_start_margin_flag() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("imported", &[Some(0), Some(0), Some(0), Some(0)]);
+    let path = fixture.root.join(&slot.replay_path);
+    let mut file = crate::storage::replay::load_replay(&path).unwrap();
+    file.input_excludes_start_margin = true;
+    save_replay(&path, &file).unwrap();
+    fixture.add_slot(&slot);
+    assert_eq!(fixture.rescore().rescored, 1);
+    let copy: String = fixture
+        .score_db
+        .conn()
+        .query_row(
+            "SELECT replay_path FROM score_history WHERE source_kind = 'Rescored'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_ne!(copy, slot.replay_path);
+    let copy = crate::storage::replay::load_replay(&fixture.root.join(copy)).unwrap();
+    assert!(copy.input_excludes_start_margin);
 }

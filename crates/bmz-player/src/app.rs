@@ -211,6 +211,8 @@ mod course_flow_finish;
 mod course_flow_ir;
 #[path = "app/course_flow/metrics.rs"]
 mod course_flow_metrics;
+#[path = "app/course_flow/stage_record.rs"]
+mod course_flow_stage_record;
 #[path = "app/course_flow/start.rs"]
 mod course_flow_start;
 #[path = "app/course_metrics_state.rs"]

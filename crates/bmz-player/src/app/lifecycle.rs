@@ -929,6 +929,7 @@ impl WinitApp {
     }
 
     fn wait_for_pending_play_result_on_exit(&mut self) {
+        self.wait_for_course_stage_records();
         let pending = self
             .play
             .active_play

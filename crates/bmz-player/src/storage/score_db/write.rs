@@ -217,6 +217,14 @@ pub(super) fn insert_score_history(
         conn.prepare_cached("UPDATE score_history SET freq_semitones = ?1 WHERE id = ?2")?
             .execute(params![freq_semitones, id])?;
     }
+    // A play judged here, live or from a replay, was judged under the current Melodia rule.
+    if record_rule_mode(record) == RuleMode::Melodia
+        && matches!(record.source_kind, ScoreSourceKind::Local | ScoreSourceKind::Rescored)
+        && conn.prepare_cached("SELECT melodia_rule_version FROM score_history LIMIT 0").is_ok()
+    {
+        conn.prepare_cached("UPDATE score_history SET melodia_rule_version = ?1 WHERE id = ?2")?
+            .execute(params![crate::rescore::MELODIA_RULE_VERSION, id])?;
+    }
     // Only imports carry independent source evidence. Leave ordinary histories
     // at the nullable column's default, without changing their computed BP.
     if let Some(source_min_bp) = score_record_source_min_bp(record) {
@@ -469,6 +477,7 @@ pub(super) fn upsert_score_best(
     )?;
 
     let eligible_prior = eligible_prior_condition(conn);
+    let current_rule = current_rule_condition(conn, "prior");
     let (current_ex_score, current_clear_rank, representative, has_numeric_best) = conn.query_row(
         &format!(
             "SELECT b.ex_score, b.clear_type, h.ex_score, h.bp, h.cb, h.max_combo,
@@ -482,7 +491,7 @@ pub(super) fn upsert_score_best(
                       AND CASE prior.rule_mode
                           WHEN 'Lr2Oraja' THEN 'Lr2Oraja'
                           WHEN 'Dx' THEN 'Dx' WHEN 'Lr2' THEN 'Lr2' WHEN 'Melodia' THEN 'Melodia' ELSE 'Beatoraja' END = b.rule_mode
-                      AND prior.id != ?5 {eligible_prior}
+                      AND prior.id != ?5 {eligible_prior}{current_rule}
                 )
          FROM score_best AS b
          LEFT JOIN score_history AS h ON h.id = b.best_score_history_id

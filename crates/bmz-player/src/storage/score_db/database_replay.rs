@@ -194,15 +194,6 @@ impl ScoreDatabase {
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
-    /// Stamps a rescored row with the rule version it was judged under.
-    pub fn set_melodia_rule_version(&self, id: i64, version: i32) -> Result<()> {
-        self.conn.execute(
-            "UPDATE score_history SET melodia_rule_version = ?2 WHERE id = ?1",
-            params![id, version],
-        )?;
-        Ok(())
-    }
-
     /// Stores the COOL+ count of a Melodia play and the threshold in ms it was counted with.
     pub fn set_cool_plus(&self, id: i64, count: u32, threshold_ms: u32) -> Result<()> {
         self.conn.execute(

@@ -290,7 +290,7 @@ pub fn store_play_result_as(
         for (slot_index, &rule) in replay_config.slot_rules.iter().enumerate() {
             let slot = slot_index as u8;
             let update = (|| -> Result<bool> {
-                let prev = score_db.replay_slot(key, slot)?;
+                let prev = score_db.replay_slot_to_beat(key, slot)?;
                 if !evaluate_slot_update(rule, prev.as_ref(), &candidate) {
                     return Ok(false);
                 }

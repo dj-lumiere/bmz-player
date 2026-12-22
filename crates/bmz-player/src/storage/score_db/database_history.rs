@@ -96,12 +96,62 @@ impl ScoreDatabase {
                 device_type,
                 source_kind,
                 applied_double_option,
-                freq_semitones
+                freq_semitones,
+                rule_mode,
+                melodia_rule_version
             FROM score_history
             ORDER BY played_at DESC, id DESC
             LIMIT ?1 OFFSET ?2",
         )?;
         let rows = stmt.query_map(params![limit, offset], score_history_entry_from_row)?;
+        rows.collect::<std::result::Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    /// Changes whenever any connection wrote to this database.
+    pub(crate) fn write_stamp(&self) -> Result<(i64, i64)> {
+        Ok(self.conn.query_row(
+            "SELECT data_version, total_changes() FROM pragma_data_version",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?)
+    }
+
+    /// The plays of one chart, newest first, for the in-game history list.
+    pub fn chart_history(&self, chart_sha256: [u8; 32], limit: u32) -> Result<Vec<ScoreHistoryEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT
+                id,
+                chart_sha256,
+                played_at,
+                clear_type,
+                gauge_type,
+                gauge_value,
+                total_notes,
+                ex_score,
+                bp,
+                cb,
+                max_combo,
+                autoplay,
+                replay_path,
+                course_score_id,
+                ln_policy,
+                old_clear_type,
+                old_ex_score,
+                old_max_combo,
+                old_bp,
+                old_cb,
+                device_type,
+                source_kind,
+                applied_double_option,
+                freq_semitones,
+                rule_mode,
+                melodia_rule_version
+            FROM score_history
+            WHERE chart_sha256 = ?1
+            ORDER BY played_at DESC, id DESC
+            LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![hash_to_hex(&chart_sha256), limit], score_history_entry_from_row)?;
         rows.collect::<std::result::Result<Vec<_>, _>>().map_err(Into::into)
     }
 }

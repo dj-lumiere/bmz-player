@@ -226,7 +226,8 @@ pub struct RescoreContext<'a> {
     pub profile: &'a ProfileConfig,
 }
 
-/// Rescores every stored single-chart replay of another rule. `progress` gets (done, total) and
+/// Rescores every stored single-chart replay of another rule, and Melodia plays of an older
+/// rule version. `progress` gets (done, total) and
 /// `cancel` is read between replays.
 pub fn rescore_all(
     ctx: &mut RescoreContext<'_>,
@@ -249,8 +250,13 @@ pub fn rescore_all(
     let stale = ctx.score_db.stale_rescored_row_ids(MELODIA_RULE_VERSION)?;
     let freed = ctx.score_db.drop_rescored_rows(&stale)?;
     remove_unreferenced_files(ctx, &freed);
-    let slots =
+    let mut slots =
         ctx.score_db.replay_slots_to_rescore(RuleMode::Melodia, LnScorePolicy::ForceHcn)?;
+    // Melodia plays of an older rule version are judged again too. Their own rows stay.
+    let old_plays = ctx.score_db.old_version_melodia_replays(MELODIA_RULE_VERSION)?;
+    slots.extend(
+        old_plays.into_iter().filter(|play| ctx.paths.root_dir.join(&play.replay_path).is_file()),
+    );
     // One replay file can sit in several slots.
     let mut seen = std::collections::HashSet::new();
     let slots: Vec<ReplaySlotRecord> =
@@ -444,7 +450,7 @@ fn rescore_replay(
         update_score: true,
         mode: StorePlayResultMode::Normal,
     };
-    let stored = store_play_result_as(
+    store_play_result_as(
         ctx.score_db,
         ctx.paths,
         &profile.replay,
@@ -452,9 +458,6 @@ fn rescore_replay(
         request,
         ScoreSourceKind::Rescored,
     )?;
-    if stored.score_history_id > 0 {
-        ctx.score_db.set_melodia_rule_version(stored.score_history_id, MELODIA_RULE_VERSION)?;
-    }
     Ok(RescoreOutcome::Rescored)
 }
 

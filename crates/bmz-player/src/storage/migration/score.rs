@@ -1517,4 +1517,16 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
             "ALTER TABLE score_history ADD COLUMN cool_plus_ms INTEGER;",
         ],
     },
+    // Course records carry the Melodia rule version like history rows do. The table holds the
+    // version the Melodia bests are built from, and an empty table makes the next open rebuild them.
+    Migration {
+        version: 57,
+        statements: &[
+            "ALTER TABLE course_scores ADD COLUMN melodia_rule_version INTEGER NOT NULL DEFAULT 0;",
+            "CREATE TABLE IF NOT EXISTS melodia_best_version (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                version INTEGER NOT NULL
+             );",
+        ],
+    },
 ];

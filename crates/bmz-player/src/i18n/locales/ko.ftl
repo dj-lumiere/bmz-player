@@ -1567,3 +1567,8 @@ data-migration-incomplete-retry = BMZ Player를 다시 시작하면 이어서 �
 data-migration-in-progress-elsewhere = 저장 데이터를 다른 폴더의 BMZ Player로 옮기는 중입니다. 옮기기가 끝날 때까지 이 BMZ Player에서는 이 데이터를 사용할 수 없습니다.
 data-migration-in-progress-elsewhere-action = 다음 폴더의 BMZ Player를 시작하면 이어서 옮깁니다. 외장 드라이브라면 먼저 연결한 뒤 시작하십시오.
 data-migration-in-progress-remove-marker = 그 BMZ Player가 더 이상 없는 경우에만 다음 파일을 삭제하십시오. 삭제하면 옮기지 않은 나머지 데이터를 이 BMZ Player에서 사용합니다.
+
+play-history-title = 플레이 이력
+play-history-empty = 이 채보를 플레이한 기록이 아직 없습니다.
+play-history-version-help = 최고 기록과 램프는 현재 버전의 기록만으로 만듭니다. 버전 0은 버전을 기록하기 전의 플레이입니다.
+melodia-rule-version = 현재 Melodia 규칙 버전: { $version }

@@ -228,7 +228,7 @@ pub(super) fn delete_score_history_ids(conn: &Connection, history_ids: &[i64]) -
 }
 
 // History excluded from normal bests (old BATTLE AS) feeds no best, lamp or count.
-const SCORE_KEY: &str = "h.chart_sha256 = score_best.chart_sha256
+const HISTORY_KEY: &str = "h.chart_sha256 = score_best.chart_sha256
     AND h.ln_policy = score_best.ln_policy
     AND h.double_option = score_best.double_option
     AND CASE h.rule_mode
@@ -239,6 +239,11 @@ const SCORE_KEY: &str = "h.chart_sha256 = score_best.chart_sha256
         ELSE 'Beatoraja'
     END = score_best.rule_mode
     AND h.normal_best_eligible = 1";
+
+/// The history rows that feed the best row of `score_best` in an outer query.
+fn score_key(conn: &Connection) -> String {
+    format!("{HISTORY_KEY}{}", current_rule_condition(conn, "h"))
+}
 
 fn clear_rank(column: &str) -> String {
     format!(
@@ -261,15 +266,16 @@ fn clear_rank(column: &str) -> String {
 
 fn rebuild_chart_score_aggregates(conn: &Connection, affected: &str) -> Result<()> {
     let clear_rank = clear_rank("h.clear_type");
+    let score_key = score_key(conn);
     let score_source = format!(
         "SELECT h.id FROM score_history AS h
-         WHERE {SCORE_KEY}
+         WHERE {score_key}
          ORDER BY h.ex_score DESC, h.bp ASC, h.cb ASC, h.max_combo DESC, h.id ASC
          LIMIT 1"
     );
     let clear_source = format!(
         "SELECT h.id FROM score_history AS h
-         WHERE {SCORE_KEY}
+         WHERE {score_key}
          ORDER BY {clear_rank} DESC, h.id ASC
          LIMIT 1"
     );
@@ -286,13 +292,13 @@ fn rebuild_chart_score_aggregates(conn: &Connection, affected: &str) -> Result<(
         )
     };
     let aggregate = |expression: &str| {
-        format!("(SELECT {expression} FROM score_history AS h WHERE {SCORE_KEY})")
+        format!("(SELECT {expression} FROM score_history AS h WHERE {score_key})")
     };
 
     conn.execute(
         &format!(
             "DELETE FROM score_best
-             WHERE {affected} AND NOT EXISTS (SELECT 1 FROM score_history AS h WHERE {SCORE_KEY})"
+             WHERE {affected} AND NOT EXISTS (SELECT 1 FROM score_history AS h WHERE {score_key})"
         ),
         [],
     )?;
@@ -417,9 +423,10 @@ pub(super) fn rebuild_score_aggregates(conn: &Connection) -> Result<()> {
         .query_row("SELECT playtime_seconds FROM player_stats WHERE id = 1", [], |row| row.get(0))
         .optional()?
         .unwrap_or(0);
+    let score_key = score_key(conn);
     rebuild_chart_score_aggregates(
         conn,
-        &format!("EXISTS (SELECT 1 FROM cleanup_removed AS h WHERE {SCORE_KEY})"),
+        &format!("EXISTS (SELECT 1 FROM cleanup_removed AS h WHERE {score_key})"),
     )?;
     conn.execute("DELETE FROM player_stats", [])?;
     conn.execute(
@@ -457,6 +464,7 @@ pub(super) fn rebuild_score_aggregates(conn: &Connection) -> Result<()> {
 /// Replace the old BATTLE AS bests using eligible history, without touching profile totals.
 pub(crate) fn migrate_battle_as_bests(conn: &Connection, previous_v40: bool) -> Result<()> {
     const BATTLE_AS: &str = "double_option IN ('BattleAutoScratch', 'BattleAssist')";
+    let score_key = score_key(conn);
     let affected = if previous_v40 {
         // The first v40 excluded imports too. Only repair keys with imports that are still excluded.
         conn.execute_batch(&format!(
@@ -477,9 +485,9 @@ pub(crate) fn migrate_battle_as_bests(conn: &Connection, previous_v40: bool) -> 
         // Preserve clear-only contributions from plays made after the original v40 migration.
         conn.execute_batch(&format!(
             "CREATE TEMP TABLE battle_as_previous AS SELECT score_best.*,
-                MAX(0, play_count - (SELECT COUNT(*) FROM score_history h WHERE {SCORE_KEY})) AS extra_plays,
+                MAX(0, play_count - (SELECT COUNT(*) FROM score_history h WHERE {score_key})) AS extra_plays,
                 MAX(0, clear_count - (SELECT COUNT(*) FROM score_history h
-                    WHERE {SCORE_KEY} AND h.clear_type NOT IN ('NoPlay', 'Failed'))) AS extra_clears
+                    WHERE {score_key} AND h.clear_type NOT IN ('NoPlay', 'Failed'))) AS extra_clears
              FROM score_best WHERE {affected};
              UPDATE score_history SET normal_best_eligible = 1 WHERE {BATTLE_AS} AND source_kind <> 'Local';"
         ))?;

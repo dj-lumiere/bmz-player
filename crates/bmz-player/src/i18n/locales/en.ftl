@@ -1579,3 +1579,8 @@ data-migration-incomplete-retry = Start BMZ Player again to continue the move. I
 data-migration-in-progress-elsewhere = Your saved data is being moved to BMZ Player in another folder. Until the move finishes, this BMZ Player cannot use the data.
 data-migration-in-progress-elsewhere-action = Start BMZ Player in the following folder to continue the move. If it is on an external drive, connect the drive first.
 data-migration-in-progress-remove-marker = Only if that BMZ Player no longer exists, delete the following file. This BMZ Player then uses the data that has not been moved.
+
+play-history-title = Play History
+play-history-empty = No plays of this chart yet.
+play-history-version-help = Bests and lamps come only from plays of the current version. Version 0 is a play from before versions were recorded.
+melodia-rule-version = Current Melodia rule version: { $version }

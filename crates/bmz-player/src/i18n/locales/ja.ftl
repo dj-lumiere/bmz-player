@@ -1567,3 +1567,8 @@ data-migration-incomplete-retry = BMZ Playerをもう一度起動すると、続
 data-migration-in-progress-elsewhere = 保存データを別のフォルダのBMZ Playerへ移している途中です。移し終わるまで、このBMZ Playerではこのデータを使えません。
 data-migration-in-progress-elsewhere-action = 次のフォルダのBMZ Playerを起動すると、続きから移します。外付けドライブの場合は、つないでから起動してください。
 data-migration-in-progress-remove-marker = そのBMZ Playerがもう無い場合だけ、次のファイルを消してください。消すと、移していない残りのデータをこのBMZ Playerで使います。
+
+play-history-title = プレイ履歴
+play-history-empty = この譜面のプレイはまだありません。
+play-history-version-help = ベストとランプは現在のバージョンの記録だけから作られます。バージョン0はバージョン記録前のプレイです。
+melodia-rule-version = 現在のMelodiaルールバージョン: { $version }

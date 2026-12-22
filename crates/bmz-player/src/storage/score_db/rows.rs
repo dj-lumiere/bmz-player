@@ -124,6 +124,8 @@ pub(super) fn score_history_entry_from_row(
     };
 
     Ok(ScoreHistoryEntry {
+        rule_mode: row.get(24)?,
+        melodia_rule_version: row.get(25)?,
         id: row.get(0)?,
         chart_sha256,
         ln_policy: ln_policy_from_row(row, 14)?,

@@ -351,6 +351,7 @@ impl WinitApp {
                 player_stats,
                 course_builder: None,
                 delete_score_dialog: None,
+                play_history: Default::default(),
                 select_items,
                 replay_slot_cache: RefCell::new(None),
                 select_distribution_cache: RefCell::new(HashMap::new()),

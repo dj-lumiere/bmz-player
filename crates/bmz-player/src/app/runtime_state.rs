@@ -52,6 +52,8 @@ pub(super) struct SelectRuntimeState {
     pub(super) course_builder: Option<SelectCourseBuilderState>,
     /// 選択中譜面のローカルスコア削除確認モーダル状態。
     pub(super) delete_score_dialog: Option<crate::ui::DeleteScoreDialogState>,
+    /// The play history of the selected chart, read while the BMZ menu shows it.
+    pub(super) play_history: crate::ui::PlayHistory,
     pub(super) select_items: Vec<SelectItem>,
     pub(super) list_loader: Box<super::select_list_loader::SelectListLoader>,
     pub(super) virtual_folders: Result<crate::screens::select_model::VirtualFolderCatalog, String>,

@@ -746,6 +746,15 @@ impl EguiLayer {
                                     );
                                 }
                             });
+                            build_play_history_section(
+                                ui,
+                                select.play_history,
+                                matches!(
+                                    profile_config.play.rule_mode,
+                                    bmz_gameplay::rule::RuleMode::Melodia
+                                ),
+                                text,
+                            );
                             SettingsSection::new(SettingsPage::General, tr!(text, "menu-storage"))
                                 .id_salt("settings_general_directories")
                                 .show(ui, |ui| {

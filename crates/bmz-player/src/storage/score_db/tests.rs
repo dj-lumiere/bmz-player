@@ -269,7 +269,7 @@ fn dropping_rescored_rows_rebuilds_the_best_from_the_real_plays() {
     );
     let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
     assert_eq!(best.ex_score, 3_000);
-    assert_eq!(db.stale_rescored_row_ids(2).unwrap(), vec![rescored_id]);
+    assert_eq!(db.stale_rescored_row_ids(crate::rescore::MELODIA_RULE_VERSION + 1).unwrap(), vec![rescored_id]);
     db.drop_rescored_rows(&[rescored_id]).unwrap();
     // The real play is back as the best, and it was never touched.
     let best = db.best_scores_for_charts(&[key]).unwrap().remove(0);
@@ -451,6 +451,8 @@ mod cases_03;
 mod independent_bests;
 #[path = "tests/last_play.rs"]
 mod last_play;
+#[path = "tests/rule_version.rs"]
+mod rule_version;
 #[path = "tests/source_min_bp.rs"]
 mod source_min_bp;
 

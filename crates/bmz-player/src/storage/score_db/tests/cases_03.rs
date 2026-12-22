@@ -74,6 +74,7 @@ fn score_migration_assigns_idempotency_keys_to_existing_histories() {
          ALTER TABLE score_history DROP COLUMN cool_plus_ms;
          ALTER TABLE score_history DROP COLUMN freq_semitones;
          ALTER TABLE course_scores DROP COLUMN freq_semitones;
+         ALTER TABLE course_scores DROP COLUMN melodia_rule_version;
          PRAGMA user_version = 31;",
     )
     .unwrap();
@@ -516,7 +517,7 @@ fn dropping_rescored_rows_of_more_keys_than_the_expression_depth_limit_works() {
     real.rule_mode = "Melodia".into();
     let real_id = db.insert_score(&real).unwrap();
 
-    let stale = db.stale_rescored_row_ids(1).unwrap();
+    let stale = db.stale_rescored_row_ids(crate::rescore::MELODIA_RULE_VERSION + 1).unwrap();
     assert_eq!(stale.len(), count as usize);
     db.drop_rescored_rows(&stale).unwrap();
 

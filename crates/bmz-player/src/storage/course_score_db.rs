@@ -9,7 +9,7 @@ use crate::ln_policy::LnScorePolicy;
 
 use super::common::{hash_to_hex, hex_to_hash};
 use super::import_counts::{CourseDetails, CourseImportOutcome, ImportCounts};
-use super::score_db::ScoreSourceKind;
+use super::score_db::{ScoreSourceKind, current_rule_condition};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CourseScoreChartRecord {
@@ -292,6 +292,12 @@ fn insert_course_score_rows(
             .execute(params![freq_semitones, course_score_id])?;
     }
 
+    // A course played here was judged under the current Melodia rule.
+    if record.rule_mode == RuleMode::Melodia && replay_source_kind == "Local" && !replay_only {
+        tx.prepare_cached("UPDATE course_scores SET melodia_rule_version = ?1 WHERE id = ?2")?
+            .execute(params![crate::rescore::MELODIA_RULE_VERSION, course_score_id])?;
+    }
+
     for chart in &record.charts {
         tx.execute(
             "INSERT INTO course_score_charts (
@@ -455,9 +461,10 @@ pub(super) fn best_course_score(
     ln_policy: LnScorePolicy,
     rule_mode: RuleMode,
 ) -> Result<Option<CourseBestScore>> {
+    let current = current_rule_condition(conn, "cs");
     let mut best = conn
         .query_row(
-        "SELECT cs.id, cs.course_hash, cs.ln_policy, cs.rule_mode, cs.ex_score, cs.max_ex_score, cs.clear_type, cs.gauge_type,
+        &format!("SELECT cs.id, cs.course_hash, cs.ln_policy, cs.rule_mode, cs.ex_score, cs.max_ex_score, cs.clear_type, cs.gauge_type,
                 cs.gauge_value, cs.max_combo, cs.bp,
                 cs.course_failed, cs.course_clear,
                 cs.played_at,
@@ -467,7 +474,7 @@ pub(super) fn best_course_score(
                    AND last_cs.played_at > 0)
          FROM course_scores cs
          WHERE cs.course_hash = ?1 AND cs.ln_policy = ?2 AND cs.rule_mode = ?3
-           AND cs.replay_only = 0
+           AND cs.replay_only = 0{current}
          ORDER BY cs.ex_score DESC,
                   CASE cs.clear_type
                       WHEN 'NoPlay' THEN 0
@@ -487,7 +494,7 @@ pub(super) fn best_course_score(
                   cs.max_combo DESC,
                   cs.played_at DESC,
                   cs.id DESC
-         LIMIT 1",
+         LIMIT 1"),
         params![course_hash, ln_policy.as_str(), rule_mode.as_str()],
         course_best_score_from_row,
     )
@@ -502,12 +509,13 @@ pub(super) fn best_course_clear(
     ln_policy: LnScorePolicy,
     rule_mode: RuleMode,
 ) -> Result<Option<ClearType>> {
+    let current = current_rule_condition(conn, "course_scores");
     let value: Option<String> = conn
         .query_row(
-            "SELECT clear_type
+            &format!("SELECT clear_type
              FROM course_scores
              WHERE course_hash = ?1 AND ln_policy = ?2 AND rule_mode = ?3
-               AND replay_only = 0
+               AND replay_only = 0{current}
              ORDER BY CASE clear_type
                           WHEN 'NoPlay' THEN 0
                           WHEN 'Failed' THEN 1
@@ -522,7 +530,7 @@ pub(super) fn best_course_clear(
                           WHEN 'Max' THEN 11
                           ELSE 0
                       END DESC
-             LIMIT 1",
+             LIMIT 1"),
             params![course_hash, ln_policy.as_str(), rule_mode.as_str()],
             |row| row.get::<_, String>(0),
         )
@@ -561,8 +569,9 @@ pub(super) fn achieved_trophy_names_for_definition(
     rule_mode: RuleMode,
     trophies: &[CourseTrophy],
 ) -> Result<Vec<String>> {
+    let current = current_rule_condition(conn, "course_scores");
     let mut stmt = conn.prepare(
-        "SELECT ex_score, max_ex_score, bp
+        &format!("SELECT ex_score, max_ex_score, bp
          FROM course_scores
          WHERE course_hash = ?1
            AND ln_policy = ?2
@@ -570,7 +579,7 @@ pub(super) fn achieved_trophy_names_for_definition(
            AND replay_only = 0
            AND id NOT IN (SELECT course_score_id FROM imported_course_aggregates)
            AND course_clear = 1
-           AND arrange IN ('Normal', 'Mirror', 'Random')",
+           AND arrange IN ('Normal', 'Mirror', 'Random'){current}"),
     )?;
     let attempts = stmt
         .query_map(params![course_hash, ln_policy.as_str(), rule_mode.as_str()], |row| {
@@ -606,9 +615,10 @@ pub(super) fn best_course_score_for_trophy(
     rule_mode: RuleMode,
     trophy_name: &str,
 ) -> Result<Option<CourseBestScore>> {
+    let current = current_rule_condition(conn, "cs");
     let mut best = conn
         .query_row(
-        "SELECT cs.id, cs.course_hash, cs.ln_policy, cs.rule_mode, cs.ex_score, cs.max_ex_score, cs.clear_type,
+        &format!("SELECT cs.id, cs.course_hash, cs.ln_policy, cs.rule_mode, cs.ex_score, cs.max_ex_score, cs.clear_type,
                 cs.gauge_type, cs.gauge_value, cs.max_combo, cs.bp,
                 cs.course_failed, cs.course_clear,
                 cs.played_at,
@@ -621,7 +631,7 @@ pub(super) fn best_course_score_for_trophy(
              ON cta.course_score_id = cs.id
          WHERE cs.course_hash = ?1 AND cs.ln_policy = ?2 AND cs.rule_mode = ?3
            AND cs.replay_only = 0
-           AND cta.trophy_name = ?4
+           AND cta.trophy_name = ?4{current}
          ORDER BY cs.ex_score DESC,
                   CASE cs.clear_type
                       WHEN 'NoPlay' THEN 0
@@ -641,7 +651,7 @@ pub(super) fn best_course_score_for_trophy(
                   cs.max_combo DESC,
                   cs.played_at DESC,
                   cs.id DESC
-         LIMIT 1",
+         LIMIT 1"),
         params![course_hash, ln_policy.as_str(), rule_mode.as_str(), trophy_name],
         course_best_score_from_row,
     )
@@ -652,24 +662,25 @@ pub(super) fn best_course_score_for_trophy(
 
 fn hydrate_course_best(conn: &Connection, best: &mut Option<CourseBestScore>) -> Result<()> {
     let Some(best) = best else { return Ok(()) };
+    let current = current_rule_condition(conn, "cs");
     let totals = if super::import_counts::has_counts(conn, "course")? {
-        "SELECT MIN(SUM(plays),4294967295), MIN(SUM(clears),4294967295) FROM (
+        format!("SELECT MIN(SUM(plays),4294967295), MIN(SUM(clears),4294967295) FROM (
            SELECT COUNT(*) AS plays, COUNT(CASE WHEN clear_type NOT IN ('','NoPlay','Failed') THEN 1 END) AS clears
            FROM course_scores cs LEFT JOIN imported_course_aggregates a ON a.course_score_id = cs.id
-           WHERE cs.course_hash = ?1 AND cs.ln_policy = ?2 AND cs.rule_mode = ?3 AND cs.replay_only = 0
+           WHERE cs.course_hash = ?1 AND cs.ln_policy = ?2 AND cs.rule_mode = ?3 AND cs.replay_only = 0{current}
              AND NOT EXISTS (SELECT 1 FROM imported_play_counts i
                WHERE i.target_kind = 'course' AND i.target_hash = ?1 AND i.ln_policy = ?2 AND i.rule_mode = ?3
                  AND i.source_kind = a.source_kind AND (i.source_kind = 'Lr2' OR
                      i.source_mode / 10 % 10 = CASE cs.arrange WHEN 'Mirror' THEN 1
                          WHEN 'Random (unspecified)' THEN 2 ELSE 0 END))
            UNION ALL SELECT play_count, clear_count FROM imported_play_counts
-           WHERE target_kind = 'course' AND target_hash = ?1 AND ln_policy = ?2 AND rule_mode = ?3)"
+           WHERE target_kind = 'course' AND target_hash = ?1 AND ln_policy = ?2 AND rule_mode = ?3)")
     } else {
-        "SELECT COUNT(*), COUNT(CASE WHEN clear_type NOT IN ('','NoPlay','Failed') THEN 1 END)
-         FROM course_scores WHERE course_hash = ?1 AND ln_policy = ?2 AND rule_mode = ?3 AND replay_only = 0"
+        format!("SELECT COUNT(*), COUNT(CASE WHEN clear_type NOT IN ('','NoPlay','Failed') THEN 1 END)
+         FROM course_scores AS cs WHERE course_hash = ?1 AND ln_policy = ?2 AND rule_mode = ?3 AND replay_only = 0{current}")
     };
     (best.play_count, best.clear_count) = conn.query_row(
-        totals,
+        &totals,
         params![best.course_hash, best.ln_policy.as_str(), best.rule_mode.as_str()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;

@@ -1568,3 +1568,8 @@ data-migration-incomplete-retry = 再次啟動 BMZ Player 即可繼續移動。�
 data-migration-in-progress-elsewhere = 存檔資料正在移至另一個資料夾中的 BMZ Player。移動完成之前，此 BMZ Player 無法使用這些資料。
 data-migration-in-progress-elsewhere-action = 啟動以下資料夾中的 BMZ Player 即可繼續移動。如果位於外置硬碟，請先連接後再啟動。
 data-migration-in-progress-remove-marker = 僅當該 BMZ Player 已不存在時，才刪除以下檔案。刪除後，此 BMZ Player 將使用尚未移動的剩餘資料。
+
+play-history-title = 遊玩紀錄
+play-history-empty = 尚未遊玩過此譜面。
+play-history-version-help = 最佳成績與燈僅來自目前版本的紀錄。版本0為紀錄版本號之前的遊玩。
+melodia-rule-version = 目前 Melodia 規則版本：{ $version }

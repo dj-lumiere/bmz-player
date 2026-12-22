@@ -8,6 +8,10 @@ fn menu_collapse_id() -> egui::Id {
 }
 
 impl EguiLayer {
+    pub(crate) fn select_page_shown(&self) -> bool {
+        self.visible && SettingsNavigation::load(&self.ctx).page == SettingsPage::Select
+    }
+
     pub(crate) fn video_export_visible(&self) -> bool {
         self.visible
             && SettingsNavigation::load(&self.ctx).page == SettingsPage::VideoExport

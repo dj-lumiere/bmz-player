@@ -312,6 +312,15 @@ impl WinitApp {
             app_input: self.boot.app_config.input.clone(),
             settings: ProfileSettingsSnapshot::capture(&self.boot.profile_config),
         };
+        if egui.select_page_shown() {
+            let sha256 = match self.select.select_items.get(self.select.selected_index) {
+                Some(SelectItem::Chart(row)) if scene_kind == AppSceneKind::Select => {
+                    row.score_sha256()
+                }
+                _ => None,
+            };
+            self.select.play_history.refresh(&self.boot.score_db, sha256);
+        }
         egui.sync_midi(&mut self.midi);
         let mut output = egui.run(
             &window,
@@ -350,6 +359,7 @@ impl WinitApp {
                     table_fetch_status: table_fetch_status.as_deref(),
                 },
                 select: EguiSelectInput {
+                    play_history: &self.select.play_history,
                     random_trainer: &mut self.select.random_trainer,
                     course_preview: course_preview.as_ref(),
                     course_editor,

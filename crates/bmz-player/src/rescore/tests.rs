@@ -430,3 +430,40 @@ fn a_cancelled_rescore_stops_between_replays() {
     assert!(summary.cancelled);
     assert_eq!(summary.rescored, 0);
 }
+
+#[test]
+fn a_rescore_judges_an_older_melodia_play_again_and_keeps_its_row() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("live", &[Some(0), Some(0), Some(0), Some(0)]);
+    let mut live = crate::storage::score_db::fixture_score_record(2, bmz_core::clear::ClearType::Easy);
+    live.chart_sha256 = fixture.sha;
+    live.rule_mode = "Melodia".to_string();
+    live.ln_policy = slot.ln_policy;
+    live.played_at = slot.played_at;
+    live.replay_path = slot.replay_path.clone();
+    let live_id = fixture.score_db.insert_score(&live).unwrap();
+    fixture
+        .score_db
+        .conn()
+        .execute("UPDATE score_history SET melodia_rule_version = 0 WHERE id = ?1", [live_id])
+        .unwrap();
+
+    let summary = fixture.rescore();
+    assert_eq!((summary.total, summary.rescored), (1, 1), "{summary:?}");
+    let versions: Vec<(String, i32)> = {
+        let mut stmt = fixture
+            .score_db
+            .conn()
+            .prepare("SELECT source_kind, melodia_rule_version FROM score_history ORDER BY id")
+            .unwrap();
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    };
+    assert_eq!(
+        versions,
+        vec![("Local".to_string(), 0), ("Rescored".to_string(), MELODIA_RULE_VERSION)]
+    );
+    assert_eq!(melodia_best(&fixture).ex_score, 1200);
+}

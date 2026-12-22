@@ -505,6 +505,7 @@ impl WinitApp {
         self.result.last_play_freq_semitones = 0;
         self.select.autoplay_folder = None;
         self.select.delete_score_dialog = None;
+        self.select.play_history = Default::default();
         self.select.random_trainer = RandomTrainerState::default();
         self.select.select_ir = Default::default();
         self.select.ir_battle = Default::default();

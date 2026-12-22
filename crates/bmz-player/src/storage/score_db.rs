@@ -39,6 +39,7 @@ mod device_best;
 mod reconcile;
 pub(crate) use reconcile::migrate_battle_as_bests;
 mod rows;
+mod rule_version;
 mod write;
 
 pub(crate) use codec::{MAX_BATTLE_GHOST_EVENTS, battle_ghost_judges, decode_battle_ghost};
@@ -52,6 +53,7 @@ pub use database_delete::{
 };
 use reconcile::*;
 pub(super) use rows::player_stats_from_row;
+pub(crate) use rule_version::{current_rule_condition, sync_melodia_bests};
 use rows::*;
 use write::*;
 
@@ -591,6 +593,10 @@ pub struct ScoreHistoryEntry {
     pub replay_path: String,
     pub source_kind: ScoreSourceKind,
     pub freq_semitones: Option<i8>,
+    pub rule_mode: String,
+    /// The Melodia rule version the play was judged under. 0 for other rules and for plays
+    /// recorded before versions were stamped.
+    pub melodia_rule_version: i32,
     /// `score.db`'s `course_scores.id` if this chart play happened as part
     /// of a course attempt, otherwise `None`.
     pub course_score_id: Option<i64>,

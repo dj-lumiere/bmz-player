@@ -746,3 +746,17 @@ fn course_replay_slots_are_separate_per_rule_mode() {
         [true, false, false, false]
     );
 }
+
+#[test]
+fn melodia_course_bests_ignore_an_older_rule_version() {
+    let mut conn = open_conn();
+    let mut score = sample_score("version", 500, "Hard", 100);
+    score.rule_mode = RuleMode::Melodia;
+    let id = insert_course_score(&mut conn, &score).unwrap();
+    let best = best_course_clear(&conn, "version", LN_POLICY, RuleMode::Melodia).unwrap();
+    assert_eq!(best, Some(bmz_core::clear::ClearType::Hard));
+
+    conn.execute("UPDATE course_scores SET melodia_rule_version = 0 WHERE id = ?1", [id]).unwrap();
+    assert!(best_course_clear(&conn, "version", LN_POLICY, RuleMode::Melodia).unwrap().is_none());
+    assert!(best_course_score(&conn, "version", LN_POLICY, RuleMode::Melodia).unwrap().is_none());
+}

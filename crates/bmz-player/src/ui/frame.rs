@@ -51,6 +51,7 @@ pub struct EguiSelectInput<'a> {
     pub course_editor: &'a CourseEditorData,
     pub course_builder: Option<SelectCourseBuilderData<'a>>,
     pub delete_score_dialog: Option<&'a mut DeleteScoreDialogState>,
+    pub play_history: &'a PlayHistory,
 }
 
 pub struct EguiResultInput<'a> {

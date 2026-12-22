@@ -340,7 +340,7 @@ impl WinitApp {
         let mut saved_slots = [false; 4];
         for (slot_index, &rule) in slot_rules.iter().enumerate() {
             let slot = slot_index as u8;
-            let prev = match self.boot.score_db.course_replay_slot(
+            let prev = match self.boot.score_db.course_replay_slot_to_beat(
                 course_hash,
                 ln_policy,
                 rule_mode,

@@ -14,6 +14,13 @@ fn scoring_rules(ui: &mut egui::Ui, play: &mut PlayDefaultsConfig, text: Localiz
                 ui.selectable_value(&mut play.rule_mode, rule, rule.display_name());
             }
         });
+    if play.rule_mode == RuleMode::Melodia {
+        ui.small(tr!(
+            text,
+            "melodia-rule-version",
+            "version" => crate::rescore::MELODIA_RULE_VERSION
+        ));
+    }
     if matches!(play.rule_mode, RuleMode::Lr2 | RuleMode::Melodia) {
         return;
     }

@@ -20,7 +20,7 @@ pub fn apply_play_binding_for_device(
     named_device: Option<&str>,
 ) -> Result<(), crate::config::play_input::InheritError> {
     if let KeyBindingTarget::Action { action, slot } = target {
-        apply_action_binding(input, action, slot, control);
+        apply_action_binding(input, action, slot, control, named_device);
         return Ok(());
     }
 

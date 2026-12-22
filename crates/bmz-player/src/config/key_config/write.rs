@@ -63,11 +63,26 @@ pub(super) fn action_binding_for_device(
     }
 }
 
+/// Writes the buttons of an action on the shared controller row, each with its own device.
+fn write_shared_action_buttons(
+    input: &mut ProfileInputConfig,
+    action: InputActionConfig,
+    buttons: &[(String, String)],
+) {
+    input.ui.bindings.retain(|entry| {
+        !(entry.action == Some(action) && in_controller_group(&entry.device, "gamepad"))
+    });
+    for (device, control) in buttons {
+        input.ui.bindings.push(action_binding_for_device(device, control, action, None));
+    }
+}
+
 pub(super) fn apply_action_binding(
     input: &mut ProfileInputConfig,
     action: InputActionConfig,
     slot: KeyBindingSlot,
     control: &str,
+    named_device: Option<&str>,
 ) {
     let keyboard = read_action_keyboard_slots(input, action);
     match slot {
@@ -86,6 +101,18 @@ pub(super) fn apply_action_binding(
                 keyboard.primary.as_deref(),
                 Some(control),
             );
+        }
+        // The shared row keeps the controller each button was pressed on.
+        _ if slot.is_shared_controller() => {
+            let mut buttons = action_buttons_for_row(input, action, "gamepad");
+            let button = (named_device.unwrap_or("gamepad").to_string(), control.to_string());
+            let ordinal = slot.controller_ordinal();
+            if ordinal < buttons.len() {
+                buttons[ordinal] = button;
+            } else {
+                buttons.push(button);
+            }
+            write_shared_action_buttons(input, action, &buttons);
         }
         // 共通・1P・2P は互いの entry を消さず、編集した側だけを書き換える。
         // 2・3番目のスロットは、同じ機器の何番目かのボタンだけを入れ替える。
@@ -114,6 +141,14 @@ pub(super) fn clear_action_binding(
         }
         KeyBindingSlot::KeyboardSecondary => {
             write_action_keyboard_bindings(input, action, keyboard.primary.as_deref(), None);
+        }
+        _ if slot.is_shared_controller() => {
+            let mut buttons = action_buttons_for_row(input, action, "gamepad");
+            let ordinal = slot.controller_ordinal();
+            if ordinal < buttons.len() {
+                buttons.remove(ordinal);
+            }
+            write_shared_action_buttons(input, action, &buttons);
         }
         // 1P / 2P は明示的な未割り当てとして保存し、共通設定へ戻さない。
         _ => {

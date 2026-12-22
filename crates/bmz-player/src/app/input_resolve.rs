@@ -67,6 +67,9 @@ pub(super) enum BindingDevice {
     Midi,
     AnyController,
     ControllerSlot(PlayerSide),
+    /// A controller named by its stable id (`gamepad:<id>`), as the hash of that id. Only
+    /// the common and menu actions keep it, lanes outside play treat it as any controller.
+    NamedController(u32),
     Hid,
 }
 
@@ -85,14 +88,33 @@ impl BindingDevice {
         if trimmed.eq_ignore_ascii_case("hid") {
             return Some(Self::Hid);
         }
-        // A binding that names a controller opens the same menu actions as any controller. Only
-        // the play lanes tell the controllers apart.
+        // A lane binding that names a controller works from any controller outside play. Play
+        // lanes and actions (see `from_action_config`) tell the controllers apart.
         if crate::input::gamepad::named_gamepad_stable_id(trimmed).is_some() {
             return Some(Self::AnyController);
         }
         gamepad_player_index(trimmed)
             .and_then(PlayerSide::from_player_index)
             .map(Self::ControllerSlot)
+    }
+
+    /// The device of an action binding: a named controller stays tied to that controller.
+    pub(super) fn from_action_config(device: &str) -> Option<Self> {
+        match crate::input::gamepad::named_gamepad_stable_id(device.trim()) {
+            Some(stable_id) => {
+                Some(Self::NamedController(crate::input::gamepad::gamepad_stable_id_hash(stable_id)))
+            }
+            None => Self::from_config(device),
+        }
+    }
+
+    /// Whether an action binding answers a press from the controller `pad` (the hash of its
+    /// stable id, if it is a known controller).
+    fn matches_pad(self, control: &PhysicalControl, slot: Option<PlayerSide>, pad: Option<u32>) -> bool {
+        match (self, control) {
+            (Self::NamedController(hash), PhysicalControl::GamepadButton(_)) => pad == Some(hash),
+            _ => self.matches(control, slot),
+        }
     }
 
     fn matches(self, control: &PhysicalControl, slot: Option<PlayerSide>) -> bool {
@@ -331,6 +353,7 @@ impl ResolvedControl {
     /// プレイ用 resolver ([`super::PlayOptionInput`]) の解決結果から作る。
     pub(super) fn for_play(
         slot: Option<PlayerSide>,
+        pad: Option<u32>,
         mode: KeyMode,
         binding: Option<bmz_gameplay::input::binding::BindingResolution>,
         actions: &ActionTable,
@@ -380,9 +403,9 @@ impl ResolvedControl {
             nine_key: mode == KeyMode::K9,
             lane,
             e_action: actions
-                .e_action(control, slot)
+                .e_action(control, slot, pad)
                 .filter(|_| lane.is_none() || !matches!(control, PhysicalControl::Midi(_))),
-            shortcuts: actions.shortcuts(control, slot),
+            shortcuts: actions.shortcuts(control, slot, pad),
             standard: match control {
                 PhysicalControl::KeyboardKey(name) => StandardKey::from_keyboard_name(name),
                 _ => None,
@@ -857,7 +880,7 @@ impl ActionTable {
         let mut table = Self::default();
         for entry in &input.ui.bindings {
             let Some(action) = entry.action else { continue };
-            let Some(device) = BindingDevice::from_config(&entry.device) else { continue };
+            let Some(device) = BindingDevice::from_action_config(&entry.device) else { continue };
             if let BindingDevice::ControllerSlot(side) = device {
                 let overrides = &mut table.side_overrides[side.slot_index()];
                 if !overrides.contains(&action) {
@@ -914,8 +937,9 @@ impl ActionTable {
         entry: &ActionEntry,
         control: &PhysicalControl,
         slot: Option<PlayerSide>,
+        pad: Option<u32>,
     ) -> bool {
-        if entry.control != *control || !entry.device.matches(control, slot) {
+        if entry.control != *control || !entry.device.matches_pad(control, slot, pad) {
             return false;
         }
         match (entry.device, slot) {
@@ -929,11 +953,12 @@ impl ActionTable {
         &self,
         control: &PhysicalControl,
         slot: Option<PlayerSide>,
+        pad: Option<u32>,
     ) -> Option<InputActionConfig> {
         E_ACTIONS.into_iter().find(|action| {
             self.entries
                 .iter()
-                .any(|entry| entry.action == *action && self.entry_applies(entry, control, slot))
+                .any(|entry| entry.action == *action && self.entry_applies(entry, control, slot, pad))
         })
     }
 
@@ -941,10 +966,11 @@ impl ActionTable {
         &self,
         control: &PhysicalControl,
         slot: Option<PlayerSide>,
+        pad: Option<u32>,
     ) -> ShortcutSet {
         let mut set = ShortcutSet::default();
         for entry in &self.entries {
-            if self.entry_applies(entry, control, slot) {
+            if self.entry_applies(entry, control, slot, pad) {
                 set.insert(entry.action);
             }
         }
@@ -956,11 +982,12 @@ impl ActionTable {
         &self,
         control: &PhysicalControl,
         slot: Option<PlayerSide>,
+        pad: Option<u32>,
         action: InputActionConfig,
     ) -> bool {
         self.entries
             .iter()
-            .any(|entry| entry.action == action && self.entry_applies(entry, control, slot))
+            .any(|entry| entry.action == action && self.entry_applies(entry, control, slot, pad))
     }
 
     fn keyboard_controls_for(&self, action: InputActionConfig) -> impl Iterator<Item = &str> {
@@ -1135,12 +1162,13 @@ impl SceneInputResolver {
         slots: GamepadSlotMap,
     ) -> ResolvedControl {
         let slot = controller_slot(device, control, slots);
+        let pad = controller_pad(device, control, slots);
         let lane = self.resolve_lane(control, slot);
         let e_action = self
             .actions
-            .e_action(control, slot)
+            .e_action(control, slot, pad)
             .filter(|_| lane.is_none() || !matches!(control, PhysicalControl::Midi(_)));
-        let shortcuts = self.actions.shortcuts(control, slot);
+        let shortcuts = self.actions.shortcuts(control, slot, pad);
         let standard = match control {
             PhysicalControl::KeyboardKey(name) => StandardKey::from_keyboard_name(name),
             _ => None,
@@ -1195,6 +1223,18 @@ pub(super) fn controller_slot(
         PhysicalControl::GamepadButton(_) => {
             slots.player_for_device(device).and_then(PlayerSide::from_player_index)
         }
+        _ => None,
+    }
+}
+
+/// The hash of the stable id of the controller a press came from, if it is a known controller.
+pub(super) fn controller_pad(
+    device: DeviceId,
+    control: &PhysicalControl,
+    slots: GamepadSlotMap,
+) -> Option<u32> {
+    match control {
+        PhysicalControl::GamepadButton(_) => slots.stable_hash_for_device(device),
         _ => None,
     }
 }

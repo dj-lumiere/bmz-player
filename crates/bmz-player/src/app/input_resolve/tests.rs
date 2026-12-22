@@ -1338,3 +1338,43 @@ fn one_side_disconnect_and_reconnect_mid_play() {
     assert_eq!(pipeline.event(pad(RIGHT, "Button21", true)).scene().slot, Some(PlayerSide::P2));
     assert_eq!(note_lane(&pipeline, RIGHT, "Button21"), Some(Lane::Key8));
 }
+
+#[test]
+fn a_common_action_bound_on_one_controller_answers_only_that_controller() {
+    use crate::config::key_config::{
+        KeyBindingSlot, KeyBindingTarget, apply_play_binding_for_device, format_play_binding,
+    };
+    use crate::input::gamepad::{ConnectedGamepad, named_gamepad_device};
+
+    let mut profile = ProfileConfig::new_default("default", "Default", 0);
+    let e1 = KeyBindingTarget::Action { action: InputActionConfig::E1, slot: KeyBindingSlot::Controller };
+    let e1_second =
+        KeyBindingTarget::Action { action: InputActionConfig::E1, slot: KeyBindingSlot::Controller2 };
+    let a = named_gamepad_device("pad-a");
+    let b = named_gamepad_device("pad-b");
+    apply_play_binding_for_device(&mut profile.input, KeyMode::K7, e1, "Button20", Some(&a)).unwrap();
+    apply_play_binding_for_device(&mut profile.input, KeyMode::K7, e1_second, "Button21", Some(&b))
+        .unwrap();
+    // The key config shows the number of each button's controller.
+    assert_eq!(format_play_binding(&profile, KeyMode::K7, e1), "Button20 @ PAD 1");
+    assert_eq!(format_play_binding(&profile, KeyMode::K7, e1_second), "Button21 @ PAD 2");
+
+    let pad = |stable_id: &str, id: u32| ConnectedGamepad {
+        stable_id: stable_id.into(),
+        backend_id: id,
+        device_id: DeviceId(id),
+        name: stable_id.into(),
+        is_connected: true,
+    };
+    let slots = GamepadSlotMap::default().with_named_pads(&[pad("pad-a", 16), pad("pad-b", 17)]);
+    let scene = SceneInputResolver::from_profile(&profile.input);
+    let button = |name: &str| PhysicalControl::GamepadButton(name.into());
+    let e_action = |device: u32, name: &str| {
+        scene.resolve_control(DeviceId(device), &button(name), slots).e_action()
+    };
+    assert_eq!(e_action(16, "Button20"), Some(InputActionConfig::E1));
+    assert_eq!(e_action(17, "Button20"), None);
+    assert_eq!(e_action(17, "Button21"), Some(InputActionConfig::E1));
+    assert_eq!(e_action(16, "Button21"), None);
+    assert_eq!(e_action(18, "Button20"), None);
+}

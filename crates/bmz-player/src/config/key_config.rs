@@ -797,14 +797,11 @@ pub fn format_play_binding(
                 }
             }
             let label = format_target_control(&bindings, target);
-            // A button that belongs to one controller shows which.
+            // A button that belongs to one controller shows its number.
             if target.slot().is_shared_controller()
-                && let Some(stable_id) = shown_button(&bindings, target).and_then(|button| {
-                    crate::input::gamepad::named_gamepad_stable_id(&button.device)
-                        .map(str::to_string)
-                })
+                && let Some(button) = shown_button(&bindings, target)
             {
-                return format!("{label} @ {stable_id}");
+                return label_with_controller(&profile.input, &button.device, &label);
             }
             label
         }
@@ -955,11 +952,17 @@ fn format_action_binding(input: &ProfileInputConfig, target: KeyBindingTarget) -
                 .unwrap_or_else(|| "(none)".to_string())
         }
         _ if slot.controller_ordinal() > 0 => {
-            action_controls_for_slot(input, action, slot.first_of_device())
+            action_buttons_for_row(input, action, slot.first_of_device().device())
                 .into_iter()
                 .nth(slot.controller_ordinal())
+                .map(|(device, control)| label_with_controller(input, &device, &control))
                 .unwrap_or_else(|| "(none)".to_string())
         }
+        KeyBindingSlot::Controller => action_buttons_for_row(input, action, slot.device())
+            .into_iter()
+            .next()
+            .map(|(device, control)| label_with_controller(input, &device, &control))
+            .unwrap_or_else(|| "(none)".to_string()),
         _ => match action_controller_binding(input, action, slot) {
             ActionControllerBinding::Explicit(controls) if !controls.is_empty() => {
                 controls.into_iter().next().unwrap_or_default()

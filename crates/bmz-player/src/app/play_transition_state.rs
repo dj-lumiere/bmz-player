@@ -629,10 +629,11 @@ impl PlayOptionInput {
             return false;
         }
         let slot = self.slot(device, control);
-        self.actions.has_action(control, slot, action)
+        let pad = super::input_resolve::controller_pad(device, control, self.gamepad_slots);
+        self.actions.has_action(control, slot, pad, action)
             || (action == InputActionConfig::E1
                 && !self.melodia
-                && self.actions.has_action(control, slot, InputActionConfig::E4))
+                && self.actions.has_action(control, slot, pad, InputActionConfig::E4))
     }
 
     /// 共通 resolver 用の解決結果。レーンは現在のプレイモードのものを返す。
@@ -643,6 +644,7 @@ impl PlayOptionInput {
     ) -> super::input_resolve::ResolvedControl {
         super::input_resolve::ResolvedControl::for_play(
             self.slot(device, control),
+            super::input_resolve::controller_pad(device, control, self.gamepad_slots),
             self.key_mode,
             self.resolve_entry(device, control),
             &self.actions,

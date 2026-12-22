@@ -1096,11 +1096,11 @@ fn a_controller_button_can_belong_to_one_controller_and_round_trips() {
     // The UI shows which controller a button belongs to.
     assert_eq!(
         format_play_binding(&profile, KeyMode::K7, controller(LaneConfig::Key1)),
-        "Button13 @ pad-a"
+        "Button13 @ PAD 1"
     );
     assert_eq!(
         format_play_binding(&profile, KeyMode::K7, controller(LaneConfig::Key2)),
-        "Button13 @ pad-b"
+        "Button13 @ PAD 2"
     );
 
     // The profile round-trips and the device stays in the entry.

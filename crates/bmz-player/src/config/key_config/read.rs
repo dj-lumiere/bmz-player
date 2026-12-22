@@ -322,18 +322,55 @@ pub(super) fn action_controls_for_slot(
     action: InputActionConfig,
     slot: KeyBindingSlot,
 ) -> Vec<String> {
-    let device = slot.device();
+    action_buttons_for_row(input, action, slot.device())
+        .into_iter()
+        .map(|(_, control)| control)
+        .collect()
+}
+
+/// The (device, control) buttons of an action on one controller row. The shared row
+/// (`gamepad`) also holds the buttons tied to one controller (`gamepad:<id>`).
+pub(super) fn action_buttons_for_row(
+    input: &ProfileInputConfig,
+    action: InputActionConfig,
+    group: &str,
+) -> Vec<(String, String)> {
     input
         .ui
         .bindings
         .iter()
         .filter(|entry| {
-            entry.device.eq_ignore_ascii_case(device)
+            in_controller_group(&entry.device, group)
                 && entry.action == Some(action)
                 && !entry.control.is_empty()
         })
-        .map(|entry| entry.control.clone())
+        .map(|entry| (entry.device.clone(), entry.control.clone()))
         .collect()
+}
+
+/// The number shown for a controller a button is tied to: the place of its stable id among
+/// all the controllers the profile's bindings name, in id order, from 1.
+pub fn controller_number(input: &ProfileInputConfig, stable_id: &str) -> Option<usize> {
+    let mut ids: Vec<&str> = input
+        .ui
+        .bindings
+        .iter()
+        .chain(input.play.values().flat_map(|mode| mode.bindings.iter()))
+        .filter_map(|entry| crate::input::gamepad::named_gamepad_stable_id(&entry.device))
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.iter().position(|id| *id == stable_id).map(|index| index + 1)
+}
+
+/// `control`, with the number of its controller when the device names one.
+pub fn label_with_controller(input: &ProfileInputConfig, device: &str, control: &str) -> String {
+    match crate::input::gamepad::named_gamepad_stable_id(device)
+        .and_then(|stable_id| controller_number(input, stable_id))
+    {
+        Some(number) => format!("{control} @ PAD {number}"),
+        None => control.to_string(),
+    }
 }
 
 /// コントローラー側のアクション割り当て状態。

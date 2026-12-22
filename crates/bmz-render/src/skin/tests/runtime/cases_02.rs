@@ -62,6 +62,7 @@ fn split_judgement(
     timing_ms_suppressed: bool,
 ) -> crate::snapshot::DisplayJudgement {
     crate::snapshot::DisplayJudgement {
+        is_tick: false,
         lane,
         judge,
         side,

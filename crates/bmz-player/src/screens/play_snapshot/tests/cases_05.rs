@@ -429,11 +429,12 @@ fn misslayer_good_clear_respects_event_order_offsets_and_raw_snapshot_fallback()
             session.recent_judgements = vec![miss.clone(), hit.clone()];
             session.recent_display_judgements = vec![
                 DisplayJudgementEvent {
+                    tick: false,
                     judgement: miss.clone(),
                     display_time: miss.time,
                     combo: 0,
                 },
-                DisplayJudgementEvent { judgement: hit, display_time: TimeUs(200_000), combo: 1 },
+                DisplayJudgementEvent { tick: false, judgement: hit, display_time: TimeUs(200_000), combo: 1 },
             ];
             for enabled in [false, true] {
                 session.hide_misslayer_on_good = enabled;

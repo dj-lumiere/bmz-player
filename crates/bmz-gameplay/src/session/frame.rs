@@ -1395,6 +1395,7 @@ pub(super) fn apply_battle_opponent_outcome(
                         display_time: event.time,
                         judgement: event,
                         combo: opponent.score.combo,
+                        tick: false,
                     });
                 }
                 Effect::Hold(event) if event.melodia.is_some() => {}
@@ -1460,6 +1461,7 @@ fn apply_opponent_judgement(
         display_time: event.time,
         judgement: event,
         combo: opponent.score.combo,
+        tick: false,
     }
 }
 

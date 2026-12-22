@@ -363,6 +363,7 @@ mod tests {
         let mut state = SkinDrawState::default();
         for (delta, expected) in [(-1000, 0), (1000, 6), (0, 3)] {
             let event = crate::snapshot::DisplayJudgement {
+                is_tick: false,
                 lane: Lane::Key1,
                 judge: Judge::PGreat,
                 side: Some(TimingSide::Fast),
@@ -390,6 +391,7 @@ mod tests {
         use crate::snapshot::DisplayJudgement;
         use bmz_core::time::TimeUs;
         let hit = DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key1,
             judge: Judge::Great,
             side: Some(TimingSide::Fast),

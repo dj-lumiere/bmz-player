@@ -212,6 +212,7 @@ pub fn sample_play_scene() -> AppSceneSnapshot {
         body_state: LongBodyState::Inactive,
     });
     snapshot.recent_judgements.push(DisplayJudgement {
+        is_tick: false,
         lane: Lane::Key3,
         judge: bmz_core::judge::Judge::PGreat,
         side: Some(bmz_core::judge::TimingSide::Fast),

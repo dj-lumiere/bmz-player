@@ -171,6 +171,7 @@ fn miss_poor_does_not_flash_lane() {
     let snapshot = RenderSnapshot {
         time: TimeUs(1_000_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key3,
             judge: Judge::Poor,
             side: Some(TimingSide::Slow),

@@ -481,6 +481,7 @@ fn wmii_fhd_lr2skin_renders_fast_slow_during_replay_when_available() {
         replay_playback: true,
         key_mode: bmz_core::lane::KeyMode::K7,
         recent_judgements: vec![bmz_render::snapshot::DisplayJudgement {
+            is_tick: false,
             lane: bmz_core::lane::Lane::Key1,
             judge: bmz_core::judge::Judge::PGreat,
             side: Some(bmz_core::judge::TimingSide::Fast),

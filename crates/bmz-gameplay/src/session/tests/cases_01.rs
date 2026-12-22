@@ -1017,3 +1017,88 @@ fn cool_plus_is_off_under_other_rules() {
     assert_eq!(session.score.cool_plus, 0);
     assert_eq!(session.last_cool_plus, [false, false]);
 }
+
+/// A Melodia session on a 1 s long note on Key1 with ticks every 200 ms, its head just hit.
+fn held_long_note_session() -> GameSession {
+    use crate::judge::window::judge_windows_for_keymode_and_rule_mode;
+    let mut chart = chart_with_hcn_long_note();
+    chart.metadata.melodia_long_ticks = Some(
+        [(NoteId(1), [200_000, 400_000, 600_000, 800_000].map(TimeUs).to_vec())]
+            .into_iter()
+            .collect(),
+    );
+    let chart = Arc::new(chart);
+    let mut session = session_with_autoplay_chart(Arc::clone(&chart));
+    session.autoplay = None;
+    session.rule_mode = RuleMode::Melodia;
+    session.score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    session.judge = JudgeEngine::new_with_window_set(
+        judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia),
+        RuleMode::Melodia,
+    )
+    .with_chart_index(chart);
+    let outcome = session.judge.process_input(&session.chart, human_press(TimeUs(0)));
+    let events = apply_judge_outcome(&mut session, outcome);
+    update_recent_judgements(&mut session, &events, TimeUs(0));
+    session
+}
+
+/// One frame at `now`, returning the judgements it reports.
+fn melodia_frame(session: &mut GameSession, now: i64) -> Vec<JudgementEvent> {
+    let events = input::process_misses(session, TimeUs(now));
+    update_recent_judgements(session, &events, TimeUs(now));
+    events
+}
+
+#[test]
+fn melodia_combo_rises_at_every_tick_while_the_long_note_is_held() {
+    let mut session = held_long_note_session();
+    let hit_errors = session.hit_error_ring.sequence;
+    assert_eq!(session.display_combo(), 1);
+    for (now, combo) in [(100_000, 1), (300_000, 2), (500_000, 3), (700_000, 4), (900_000, 5)] {
+        // A tick is no judgement of the frame, so nothing counts it a second time.
+        assert!(melodia_frame(&mut session, now).is_empty(), "at {now}");
+        assert_eq!((session.display_combo(), session.display_max_combo()), (combo, combo));
+        let shown = session.recent_display_judgements.last().unwrap();
+        assert_eq!((shown.combo, shown.judgement.judge), (combo, Judge::PGreat), "at {now}");
+        assert_eq!(shown.tick, combo > 1);
+        assert_eq!(shown.display_time.0, i64::from(combo - 1) * 200_000);
+    }
+    assert_eq!(session.hit_error_ring.sequence, hit_errors);
+    assert_eq!(session.score.past_notes, 5);
+}
+
+#[test]
+fn melodia_missed_tick_breaks_the_combo_and_shows_a_miss() {
+    let mut session = held_long_note_session();
+    melodia_frame(&mut session, 300_000);
+    session.judge.process_input(&session.chart, human_release(TimeUs(350_000)));
+    melodia_frame(&mut session, 500_000);
+    assert_eq!((session.display_combo(), session.display_max_combo()), (0, 2));
+    let shown = session.recent_display_judgements.last().unwrap();
+    assert_eq!((shown.combo, shown.judgement.judge, shown.tick), (0, Judge::Poor, true));
+}
+
+#[test]
+fn melodia_ticks_move_the_course_combo() {
+    let mut session = held_long_note_session();
+    session.course_combo_carry = 10;
+    session.course_combo_carry_active = true;
+    melodia_frame(&mut session, 300_000);
+    assert_eq!((session.display_combo(), session.display_max_combo()), (12, 12));
+    session.judge.process_input(&session.chart, human_release(TimeUs(350_000)));
+    melodia_frame(&mut session, 500_000);
+    assert_eq!((session.display_combo(), session.display_max_combo()), (0, 12));
+}
+
+#[test]
+fn melodia_max_combo_is_the_same_frame_by_frame_and_in_one_step() {
+    let mut live = held_long_note_session();
+    for now in (0..=1_500_000).step_by(1_000) {
+        melodia_frame(&mut live, now);
+    }
+    let mut jumped = held_long_note_session();
+    melodia_frame(&mut jumped, 1_500_000);
+    assert_eq!((live.score.combo, live.score.max_combo), (5, 5));
+    assert_eq!((jumped.score.combo, jumped.score.max_combo), (5, 5));
+}

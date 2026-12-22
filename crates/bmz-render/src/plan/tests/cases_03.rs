@@ -115,6 +115,7 @@ fn play_plan_keeps_bmz_split_scratch_judge_timer_after_recent_window_expires() {
         time: TimeUs(100_000),
         play_elapsed_time: TimeUs(100_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Scratch,
             judge: Judge::Great,
             side: Some(TimingSide::Fast),

@@ -642,6 +642,7 @@ fn prepare_installed_qwilight(
         title: "Qwilight play skin / BMZ preview".into(),
         artist: "Compatibility test".into(),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key4,
             judge: Judge::Great,
             side: None,

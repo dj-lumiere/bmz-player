@@ -84,7 +84,7 @@ pub(super) fn apply_judge_outcome_with_display_time(
                 }
                 Effect::Hold(event) if event.melodia.is_some() => {
                     if !session.display_only_lane_mask[event.lane.index()] {
-                        apply_melodia_hold(session, event);
+                        apply_melodia_hold(session, event, display_time);
                     }
                 }
                 Effect::Hold(event) => {
@@ -328,6 +328,7 @@ fn apply_untimed_judge_outcome(
                 judgement: event.clone(),
                 combo,
                 display_time: display_time.unwrap_or(event.time),
+                tick: false,
             });
         }
         if !session.comparison_only {
@@ -441,17 +442,35 @@ fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) 
 
 /// A Melodia long note tick. Held is a COOL worth 100 that recovers like a COOL, not held
 /// is a MISS worth 0 that costs half a BAD of gauge, as a mine does.
-fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::HoldGaugeEvent) {
+fn apply_melodia_hold(
+    session: &mut GameSession,
+    event: crate::judge::model::HoldGaugeEvent,
+    display_time: Option<TimeUs>,
+) {
     use crate::judge::model::MelodiaHold;
     let Some(hold) = event.melodia else {
         return;
     };
+    let MelodiaHold::Tick { held } = hold;
+    // A tick has no timing. It is shown like a judgement but never enters the hit errors.
+    let tick = JudgementEvent {
+        note_id: None,
+        lane: event.lane,
+        judge: if held { Judge::PGreat } else { Judge::Poor },
+        side: TimingSide::Fast,
+        delta: TimeUs(0),
+        time: event.time,
+        affects_score: true,
+        advances_score: true,
+    };
     if session.score.frozen {
+        show_melodia_tick(session, tick, display_time);
         return;
     }
-    let MelodiaHold::Tick { held } = hold;
     let previous = session.gauge.current().value;
     session.score.apply_part(held);
+    update_course_combo_state(session, &tick);
+    show_melodia_tick(session, tick, display_time);
     let at = Some(GaugeDeathPoint { time: event.time, past_notes: session.score.past_notes });
     if held {
         session.gauge.apply_judge_at(Judge::PGreat, 1.0, at);
@@ -471,6 +490,26 @@ fn apply_melodia_hold(session: &mut GameSession, event: crate::judge::model::Hol
     if session.state == PlayState::Failed {
         session.scoring_closed_at.get_or_insert(event.time);
     }
+}
+
+/// Puts a long note tick on screen: the judge image, its timer and the combo drawn with it.
+fn show_melodia_tick(
+    session: &mut GameSession,
+    tick: JudgementEvent,
+    display_time: Option<TimeUs>,
+) {
+    if session.comparison_only {
+        return;
+    }
+    session.last_judge = Some(tick.judge);
+    session.recent_judgements.push(tick.clone());
+    let combo = session.display_combo();
+    session.recent_display_judgements.push(DisplayJudgementEvent {
+        display_time: display_time.unwrap_or(tick.time),
+        judgement: tick,
+        combo,
+        tick: true,
+    });
 }
 
 /// Under Melodia, once the assisted gauge (the bottom of the chain) is empty the score stops

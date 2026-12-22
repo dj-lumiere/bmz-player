@@ -719,6 +719,7 @@ fn adfx02_bpm_preview_judge_detail_screenshots() {
             projected_best_ex_score: Some(1_100),
             target_ex_score: Some(1_300),
             recent_judgements: vec![DisplayJudgement {
+                is_tick: false,
                 lane: Lane::Key4,
                 judge: Judge::Great,
                 side: Some(TimingSide::Fast),
@@ -922,6 +923,7 @@ fn adfx02_bpm_preview_moves_with_lift_and_judge_offsets() {
             lift,
             skin_offsets,
             recent_judgements: vec![DisplayJudgement {
+                is_tick: false,
                 lane: Lane::Key1,
                 judge: Judge::Great,
                 side: Some(TimingSide::Fast),

@@ -101,7 +101,7 @@ pub(super) fn push_play_text(
         &format!("G{}", snapshot.gauge.round() as u32),
         BitmapTextStyle { x: 0.885, y: 0.08, cell: 0.007, color: Color::rgb(0.8, 0.92, 0.86) },
     );
-    if let Some(judgement) = latest_player_judgement(snapshot) {
+    if let Some(judgement) = latest_player_judgement(snapshot).filter(|j| !j.is_tick) {
         text.push_text(
             commands,
             &format_delta_ms(judgement.delta_us),

@@ -108,6 +108,7 @@ pub(super) fn display_judgement(
         time: display_time,
         is_miss: event.judge == Judge::Poor || (ghost && event.judge == Judge::EmptyPoor),
         timing_ms_suppressed: ghost,
+        is_tick: false,
     }
 }
 

@@ -341,7 +341,9 @@ pub(in crate::plan) fn build_play_skin_state(
             snapshot
                 .recent_judgements
                 .iter()
-                .filter(|j| !j.is_miss && !snapshot.battle_ghost_lanes[j.lane.index()])
+                .filter(|j| {
+                    !j.is_miss && !j.is_tick && !snapshot.battle_ghost_lanes[j.lane.index()]
+                })
                 .map(|j| {
                     let index = match j.judge {
                         bmz_core::judge::Judge::PGreat => 0,
@@ -379,7 +381,7 @@ fn recent_judgement_state(
 
     // 見逃し POOR はボムエフェクトを出さない。
     for judgement in &snapshot.recent_judgements {
-        if judgement.is_miss {
+        if judgement.is_miss || judgement.is_tick {
             continue;
         }
         let lane_index = judgement.lane.index();

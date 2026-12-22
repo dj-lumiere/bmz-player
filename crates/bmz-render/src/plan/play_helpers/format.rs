@@ -42,6 +42,7 @@ pub(super) fn judgement_lane_flash_color(snapshot: &RenderSnapshot, lane: Lane) 
     let judgement = snapshot.recent_judgements.iter().rev().find(|judgement| {
         judgement.lane == lane
             && !judgement.is_miss
+            && !judgement.is_tick
             && (0..=220_000).contains(&(snapshot.time.0 - judgement.time.0))
     })?;
     let age_us = (snapshot.time.0 - judgement.time.0).max(0) as f32;

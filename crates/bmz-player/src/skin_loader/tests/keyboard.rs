@@ -357,6 +357,7 @@ fn keyboard_render_default_and_reference_skins() {
         }
         let longs = render(&mut renderer, &frame, "long");
         frame.recent_judgements.push(DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key12,
             judge: Judge::PGreat,
             side: None,

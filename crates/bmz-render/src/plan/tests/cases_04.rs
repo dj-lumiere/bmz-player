@@ -595,6 +595,7 @@ fn play_plan_routes_recent_judge_text_through_default_skin() {
     let snapshot = RenderSnapshot {
         time: TimeUs(1_000_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key2,
             judge: Judge::PGreat,
             side: Some(TimingSide::Fast),
@@ -648,6 +649,7 @@ fn play_plan_flashes_recent_judgement_lane() {
     let snapshot = RenderSnapshot {
         time: TimeUs(1_000_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key2,
             judge: Judge::PGreat,
             side: Some(TimingSide::Fast),
@@ -674,6 +676,7 @@ fn play_plan_includes_recent_judgement_history_panel() {
     let snapshot = RenderSnapshot {
         time: TimeUs(1_000_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key2,
             judge: Judge::EmptyPoor,
             side: Some(TimingSide::Slow),
@@ -700,6 +703,7 @@ fn lane_flash_expires_old_judgements() {
     let snapshot = RenderSnapshot {
         time: TimeUs(1_000_000),
         recent_judgements: vec![DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key2,
             judge: Judge::Bad,
             side: Some(TimingSide::Slow),

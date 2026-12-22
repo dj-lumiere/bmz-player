@@ -929,6 +929,8 @@ pub struct DisplayJudgement {
     pub is_miss: bool,
     /// PGREAT の閾値以内、または入力時差のない判定列では ±ms 表示 (ref 525..527) を隠す。
     pub timing_ms_suppressed: bool,
+    /// A Melodia long note tick: no key was pressed and it has no timing.
+    pub is_tick: bool,
 }
 
 impl DisplayJudgement {

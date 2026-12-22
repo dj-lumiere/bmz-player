@@ -62,6 +62,7 @@ fn judge_skin(regions: usize) -> SkinContext {
 
 fn judgement(lane: Lane, judge: Judge, combo: u32, time: i64) -> DisplayJudgement {
     DisplayJudgement {
+        is_tick: false,
         lane,
         judge,
         side: Some(TimingSide::Fast),

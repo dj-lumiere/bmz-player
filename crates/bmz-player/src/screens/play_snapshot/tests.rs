@@ -248,3 +248,41 @@ fn melodia_scrolls_at_the_start_bpm_but_shows_the_charts_own_bpm() {
     let (scrolled, shown) = at(1_500_000);
     assert_eq!((scrolled, shown.now), (120.0, 180.0));
 }
+
+#[test]
+fn melodia_tick_reaches_the_combo_and_the_judge_image_without_a_timing() {
+    use bmz_gameplay::judge::model::{HoldGaugeEvent, JudgeOutcome, MelodiaHold};
+    let mut session = build_game_session(
+        Arc::new(chart()),
+        &ProfileConfig::new_default("default", "Player", 0),
+        PlaySessionOptions::default(),
+    );
+    session.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+    for count in 1..=3 {
+        let time = TimeUs(count * 200_000);
+        let tick = HoldGaugeEvent {
+            lane: bmz_core::lane::Lane::Key1,
+            time,
+            increase: true,
+            melodia: Some(MelodiaHold::Tick { held: true }),
+        };
+        bmz_gameplay::session::apply_judge_outcome(
+            &mut session,
+            JudgeOutcome { hold_ticks: vec![tick], ..Default::default() },
+        );
+        let now = TimeUs(time.0 + 50_000);
+        let snapshot = build_render_snapshot(&session, now, &session.recent_judgements, None);
+        let count = count as u32;
+        assert_eq!((snapshot.combo, snapshot.max_combo), (count, count));
+        let shown = snapshot.recent_judgements.last().unwrap();
+        assert_eq!((shown.combo, shown.is_tick, shown.side), (count, true, None));
+        assert!(shown.timing_ms_suppressed);
+        let region = bmz_render::skin::build_judge_region_state(
+            &snapshot.recent_judgements,
+            now.0,
+            snapshot.key_mode,
+            1,
+        );
+        assert_eq!((region.judge_combo[0], region.judge_ms[0]), (count, Some(50)));
+    }
+}

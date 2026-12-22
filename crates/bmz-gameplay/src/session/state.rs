@@ -609,6 +609,8 @@ pub struct DisplayJudgementEvent {
     /// 演出の開始時刻。実入力では入力オフセット補正前の譜面時刻を保持する。
     /// 採点・FAST/SLOW・リプレイ用の `judgement.time` とは独立する。
     pub display_time: TimeUs,
+    /// A Melodia long note tick. It has no timing.
+    pub tick: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -229,6 +229,7 @@ fn qwilight_lane_timing_follows_fast_slow_mode_and_threshold_in_play_and_replay(
                 key_mode: KeyMode::K6,
                 replay_playback,
                 recent_judgements: vec![DisplayJudgement {
+                    is_tick: false,
                     lane: Lane::Key1,
                     judge,
                     side: Some(side),

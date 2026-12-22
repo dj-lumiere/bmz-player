@@ -540,12 +540,20 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
                 .iter()
                 // 表示履歴は補正前の時刻で期限切れになるため、採点履歴とは件数が異なる。
                 .map(|event| {
-                    display_judgement(
+                    let mut shown = display_judgement(
                         &event.judgement,
                         event.combo,
                         event.display_time,
                         battle_ghost_lanes[event.judgement.lane.index()],
-                    )
+                    );
+                    if event.tick {
+                        // No timing: no FAST/SLOW, no ms value.
+                        shown.side = None;
+                        shown.text = judge_text(shown.judge).to_string();
+                        shown.timing_ms_suppressed = true;
+                        shown.is_tick = true;
+                    }
+                    shown
                 })
                 .collect()
         },

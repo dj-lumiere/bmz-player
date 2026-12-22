@@ -4,6 +4,7 @@ use super::*;
 fn build_judge_region_state_tracks_signed_timing_per_region() {
     use crate::snapshot::DisplayJudgement;
     let judgement = |lane, delta_us, suppressed| DisplayJudgement {
+        is_tick: false,
         lane,
         judge: bmz_core::judge::Judge::Great,
         side: Some(bmz_core::judge::TimingSide::Fast),
@@ -71,6 +72,7 @@ fn judge_runtime_lights_the_right_9k_region_timer() {
     let mut state = SkinDrawState::default();
     runtime.ingest_judge_lane_state(
         &[DisplayJudgement {
+            is_tick: false,
             lane: Lane::Key8,
             judge: bmz_core::judge::Judge::Great,
             side: None,
@@ -98,6 +100,7 @@ fn judge_runtime_keeps_each_dp_combo_after_recent_history_expires() {
     let document: SkinDocument =
         serde_json::from_str(r#"{ "type": 0, "w": 1, "h": 1, "destination": [] }"#).unwrap();
     let judgement = |lane, combo, time| DisplayJudgement {
+        is_tick: false,
         lane,
         judge: bmz_core::judge::Judge::PGreat,
         side: None,
@@ -552,6 +555,7 @@ fn fast_slow_detail_negation_draw_and_lr2_else_follow_the_same_hit() {
         for (i, (delta_us, visible)) in [-1, 0, 1].into_iter().zip(expected).enumerate() {
             let now = 1_000 + i as i64;
             let hit = crate::snapshot::DisplayJudgement {
+                is_tick: false,
                 lane: Lane::Key1,
                 judge: Judge::PGreat,
                 side: Some(if delta_us < 0 { TimingSide::Fast } else { TimingSide::Slow }),

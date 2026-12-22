@@ -721,6 +721,7 @@ fn check_preview_offsets(types: &[&str]) {
             lift,
             skin_offsets,
             recent_judgements: vec![DisplayJudgement {
+                is_tick: false,
                 lane: Lane::Key1,
                 judge: Judge::Great,
                 side: Some(TimingSide::Fast),

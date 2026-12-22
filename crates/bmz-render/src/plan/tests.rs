@@ -38,6 +38,7 @@ fn select_rows(count: u32) -> Vec<crate::scene::SelectRowSnapshot> {
 
 fn history_label(text: &str) -> String {
     judgement_history_label(&DisplayJudgement {
+        is_tick: false,
         lane: Lane::Key1,
         judge: Judge::PGreat,
         side: Some(TimingSide::Fast),

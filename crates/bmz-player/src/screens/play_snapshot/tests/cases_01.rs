@@ -438,11 +438,13 @@ fn build_render_snapshot_preserves_dp_combo_at_each_judgement() {
     ];
     session.recent_display_judgements = vec![
         bmz_gameplay::session::DisplayJudgementEvent {
+            tick: false,
             judgement: judgements[0].clone(),
             combo: 5,
             display_time: judgements[0].time,
         },
         bmz_gameplay::session::DisplayJudgementEvent {
+            tick: false,
             judgement: judgements[1].clone(),
             combo: 6,
             display_time: judgements[1].time,

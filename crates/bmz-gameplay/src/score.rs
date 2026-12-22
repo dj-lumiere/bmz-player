@@ -129,7 +129,7 @@ pub struct ScoreState {
     /// beatoraja 互換 ghost。各スコア対象ノーツの判定 bucket を 1 byte で保持する。
     pub ghost: Vec<u8>,
     pub empty_poor_breaks_combo: bool,
-    /// Melodia: a GOOD keeps the combo and the lamp counts BAD / MISS as a break.
+    /// Melodia: an EMPTY costs no BP and the lamp counts BAD / MISS as a break.
     pub melodia: bool,
     /// Melodia HCN ticks. They count only for the combo and the lamps.
     pub tick_cool: u32,
@@ -225,7 +225,6 @@ impl ScoreState {
         self.increment_judge(event.judge, side);
 
         match event.judge {
-            Judge::Good if self.melodia => {}
             Judge::PGreat | Judge::Great | Judge::Good => {
                 self.combo += 1;
                 self.max_combo = self.max_combo.max(self.combo);
@@ -401,7 +400,7 @@ pub fn compute_clear_type(failed_state: bool, score: &ScoreState, gauge: &GaugeS
         return ClearType::Failed;
     }
 
-    // Melodia: a GOOD does not add to the combo, so no BAD / MISS decides the lamps.
+    // Melodia: no BAD / MISS decides the lamps.
     if if score.melodia { score.cb() == 0 && score.tick_bad == 0 } else { score.past_notes == score.combo } {
         return full_combo_clear_type(score);
     }
@@ -559,20 +558,31 @@ mod tests {
     }
 
     #[test]
-    fn melodia_combo_adds_on_cool_and_great_keeps_on_good_and_empty_breaks_on_bad() {
+    fn melodia_combo_adds_on_cool_great_and_good_keeps_on_empty_breaks_on_bad() {
         let mut score = ScoreState::for_rule_mode(KeyMode::K7, RuleMode::Melodia);
 
         score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(1))));
         score.apply(&event(Judge::Great, TimingSide::Slow, Some(NoteId(2))));
         score.apply(&event(Judge::Good, TimingSide::Slow, Some(NoteId(3))));
         score.apply(&event(Judge::EmptyPoor, TimingSide::Slow, None));
-        assert_eq!(score.combo, 2);
+        assert_eq!(score.combo, 3);
         score.apply(&event(Judge::Bad, TimingSide::Slow, Some(NoteId(4))));
         assert_eq!(score.combo, 0);
-        assert_eq!(score.max_combo, 2);
+        assert_eq!(score.max_combo, 3);
         score.apply(&event(Judge::PGreat, TimingSide::Slow, Some(NoteId(5))));
         score.apply(&event(Judge::Poor, TimingSide::Slow, Some(NoteId(6))));
         assert_eq!(score.combo, 0);
+    }
+
+    #[test]
+    fn a_full_combo_with_goods_has_a_max_combo_of_the_note_count() {
+        for rule in [RuleMode::Melodia, RuleMode::Beatoraja, RuleMode::Lr2] {
+            let mut score = ScoreState::for_rule_mode(KeyMode::K7, rule);
+            for (i, judge) in [Judge::Good, Judge::PGreat, Judge::Good].into_iter().enumerate() {
+                score.apply(&event(judge, TimingSide::Slow, Some(NoteId(i as u32))));
+            }
+            assert_eq!((score.combo, score.max_combo), (3, 3), "{rule:?}");
+        }
     }
 
     #[test]

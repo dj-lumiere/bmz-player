@@ -193,6 +193,38 @@ fn a_replay_scores_under_the_melodia_windows_and_gauges() {
 }
 
 #[test]
+fn a_rescored_good_adds_to_the_combo_as_in_live_play() {
+    use bmz_core::judge::{Judge, TimingSide};
+    assert_eq!(MELODIA_RULE_VERSION, 4);
+    let mut fixture = Fixture::new(CHART);
+    // COOL, GOOD, GOOD, COOL.
+    let slot = fixture.replay("goods", &[Some(0), Some(-100), Some(100), Some(0)]);
+    fixture.add_slot(&slot);
+    assert_eq!(fixture.rescore().rescored, 1);
+    let mut live = bmz_gameplay::score::ScoreState::for_rule_mode(
+        bmz_core::lane::KeyMode::K7,
+        RuleMode::Melodia,
+    );
+    for (i, judge) in [Judge::PGreat, Judge::Good, Judge::Good, Judge::PGreat].into_iter().enumerate()
+    {
+        live.apply(&bmz_gameplay::judge::model::JudgementEvent {
+            note_id: Some(bmz_core::ids::NoteId(i as u32)),
+            lane: bmz_core::lane::Lane::Key1,
+            judge,
+            side: TimingSide::Slow,
+            delta: TimeUs(0),
+            time: fixture.note_times[i],
+            affects_score: true,
+            advances_score: true,
+        });
+    }
+    let best = melodia_best(&fixture);
+    assert_eq!(best.ex_score, live.ex_score());
+    assert_eq!((live.max_combo, best.max_combo), (4, 4));
+    assert_eq!(best.clear_type, "FullCombo");
+}
+
+#[test]
 fn a_perfect_replay_is_excellent() {
     let mut fixture = Fixture::new(CHART);
     let slot = fixture.replay("perfect", &[Some(0), Some(10), Some(-20), Some(0)]);

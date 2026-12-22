@@ -231,7 +231,7 @@ macro_rules! skin_document_render_select_graph_methods {
             let labels = graph.labels.as_ref().filter(|_| standalone);
             let mut items = Vec::new();
             let mut filled = 0u64;
-            // HAZARD CLEAR has its own cell (11) in an image of twelve lamps, drawn between NO BREAK
+            // HAZARD CLEAR has its own cell (11) in an image of twelve lamps, drawn between FULL COMBO
             // and EXHARD. An image of eleven keeps it inside EXHARD.
             let hazard = if graph.lr2_distribution || columns < 12 || counts.len() != 11 {
                 0

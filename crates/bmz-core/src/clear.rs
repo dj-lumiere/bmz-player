@@ -11,7 +11,7 @@ pub enum ClearType {
     Normal = 5,
     Hard = 6,
     ExHard = 7,
-    /// Melodia only: a cleared HAZARD play that is not a NO BREAK. Skins draw it as EXHARD.
+    /// Melodia only: a cleared HAZARD play that is not a FULL COMBO. Skins draw it as EXHARD.
     HazardClear = 8,
     FullCombo = 9,
     Perfect = 10,
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn hazard_clear_ranks_between_exhard_and_no_break_but_skins_see_the_exhard_slot() {
+    fn hazard_clear_ranks_between_exhard_and_full_combo_but_skins_see_the_exhard_slot() {
         assert!(ClearType::HazardClear as u8 > ClearType::ExHard as u8);
         assert!((ClearType::HazardClear as u8) < ClearType::FullCombo as u8);
         assert_eq!(ClearType::rank_from_label("HazardClear"), ClearType::HazardClear as u8);

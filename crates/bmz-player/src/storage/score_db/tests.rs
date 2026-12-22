@@ -190,7 +190,7 @@ fn bokutachi_pms_device_best_aggregates_independent_metrics_before_current_histo
 }
 
 #[test]
-fn the_best_lamp_ranks_hazard_clear_between_exhard_and_no_break() {
+fn the_best_lamp_ranks_hazard_clear_between_exhard_and_full_combo() {
     let mut conn = Connection::open_in_memory().unwrap();
     configure_connection(&conn).unwrap();
     run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
@@ -202,7 +202,7 @@ fn the_best_lamp_ranks_hazard_clear_between_exhard_and_no_break() {
     assert_eq!(lamp(&db), "ExHard");
     db.insert_score(&record(10, ClearType::HazardClear)).unwrap();
     assert_eq!(lamp(&db), "HazardClear");
-    // A lower lamp does not take it back, and NO BREAK does.
+    // A lower lamp does not take it back, and FULL COMBO does.
     db.insert_score(&record(10, ClearType::ExHard)).unwrap();
     assert_eq!(lamp(&db), "HazardClear");
     db.insert_score(&record(10, ClearType::FullCombo)).unwrap();

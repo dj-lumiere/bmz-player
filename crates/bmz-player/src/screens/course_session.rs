@@ -242,7 +242,7 @@ impl ActiveCourseSession {
                             == total_notes
                         && self.entry_results.iter().all(|entry| {
                             let score = &entry.finished.result.score;
-                            // A Melodia GOOD keeps the combo without adding to it.
+                            // Melodia counts only BAD / MISS as a break.
                             if score.melodia {
                                 score.cb() == 0 && score.tick_bad == 0
                             } else {
@@ -418,11 +418,11 @@ mod tests {
             score.judges.fast_pgreat = cool;
             score.judges.fast_good = good;
             score.past_notes = cool + good;
-            score.combo = cool;
-            score.max_combo = cool;
+            score.combo = cool + good;
+            score.max_combo = cool + good;
             score
         };
-        // A GOOD does not add to the combo, but it is no break: the lamp is NO BREAK.
+        // A GOOD is no break: the lamp is FULL COMBO.
         let mut session = make_session(1, vec![(melodia_score(9, 1), 10), (melodia_score(10, 0), 10)]);
         session.rule_mode = RuleMode::Melodia;
         let result = session.into_result();

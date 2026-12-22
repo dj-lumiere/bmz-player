@@ -120,11 +120,13 @@ fn clear_label_for(clear: ClearType, melodia: bool) -> &'static str {
 }
 
 /// A stored lamp name (`ClearType::as_str`) as BMZ's own panels show it. Under Melodia the A-EZ
-/// slot holds the assisted clear and the next slot the GRACE clear.
+/// slot holds the assisted clear and the next slot the GRACE clear, and a full combo reads
+/// FULL COMBO.
 pub(crate) fn shown_clear_name(clear: &str, melodia: bool) -> &str {
     let slot = match clear {
         "AssistEasy" if melodia => ClearType::AssistEasy,
         "LightAssistEasy" if melodia => ClearType::LightAssistEasy,
+        "FullCombo" if melodia => ClearType::FullCombo,
         _ => return clear,
     };
     clear_label_for(slot, true)
@@ -417,6 +419,8 @@ mod tests {
         assert_eq!(super::shown_clear_name("AssistEasy", true), "ASSIST CLEAR");
         assert_eq!(super::shown_clear_name("LightAssistEasy", true), "GRACE CLEAR");
         assert_eq!(super::shown_clear_name("Hard", true), "Hard");
+        assert_eq!(super::shown_clear_name("FullCombo", true), "FULL COMBO");
+        assert_eq!(super::shown_clear_name("FullCombo", false), "FullCombo");
         assert_eq!(super::shown_clear_name("AssistEasy", false), "AssistEasy");
         assert_eq!(super::shown_gauge_name("AssistEasy", true), "GRACE");
         assert_eq!(super::shown_gauge_name("AssistEasy", false), "AssistEasy");

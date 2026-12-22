@@ -252,7 +252,7 @@ pub(super) fn melodia_lamp_flashes(clear: bmz_core::clear::ClearType) -> bool {
 }
 
 /// The colour of a Melodia lamp. A clear takes its gauge colour (GRACE purple, EASY sky blue,
-/// CLEAR green, HARD red, EXHARD yellow, HAZARD CLEAR white). NO BREAK flashes white and lavender,
+/// CLEAR green, HARD red, EXHARD yellow, HAZARD CLEAR white). FULL COMBO flashes white and lavender,
 /// PERFECT white and yellow, EXCELLENT yellow, cyan and magenta.
 pub(super) fn melodia_lamp_color(clear: bmz_core::clear::ClearType, seconds: f64) -> egui::Color32 {
     use bmz_core::clear::ClearType;

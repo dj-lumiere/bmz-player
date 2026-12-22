@@ -342,7 +342,7 @@ Melodia は Melodia プレイヤーの判定とゲージに合わせたルール
 - 判定幅は COOL / GREAT / GOOD / BAD = ±30 / 80 / 130 / 180 ms (境界を含む)。キーとスクラッチは同じです。
   判定は単一です。`#RANK`, `#DEFEXRANK`, `#EXRANK`, bmsonの`judge_rank`, PMSの既定値、Practiceの判定ランク上書きはすべて無視し、どの譜面でも同じ窓を使います。スキンの判定ランク表示(選択肢180-184など)は譜面の宣言値のままで、表示だけです。再生速度による窓の換算は他のルールと同じです。
 - 押した時に ±180 ms 以内に未判定のノーツがなければ EMPTY (空POOR) です。ノーツは残り、+180 ms を過ぎると MISS になります。押した時は一番早い未判定ノーツを判定します。
-- コンボは COOL / GREAT で増え、GOOD は変わらず、BAD / MISS で切れます。EMPTY は変えません。
+- コンボは COOL / GREAT / GOOD で増え、BAD / MISS で切れます。EMPTY は変えません。
 - ゲージはすべてサバイバルで 100% から始まり、0% で失敗します。最下位のゲージは GRACE (略称 GRC。内部では A-EZ / ASSIST EASY ゲージ) です。GRACE が 0% になると、その後の判定はスコア・判定数・コンボ・最大コンボ・FAST/SLOW・tick を一切加算せず (0% にした判定自体は数えます)、ランプは FAILED になります。プレイは最後まで続き、判定の表示も続きます。残りのノーツは、失敗したプレイと同じく BP / CB に数えます。通常のプレイは HAZARD から始まり、自動で EX-HARD、HARD、NORMAL、EASY、GRACE の順に下がります (全ゲージを最初から並行して計算し、今のゲージが尽きたら生きている一番上のゲージを表示します)。ゲージ、GAS、GAS の下限の設定は Melodia では固定です。練習は選んだ1つのゲージのままで、下がりません。コース (段位) は遊べます。6つの Melodia ゲージを GAS で並行して計算し (HAZARD から GRACE)、ゲージの値は曲の間で引き継ぎます (回復も補充もしません)。CLASS / EX-CLASS / EX-HARD CLASS は使いません。コースのランプは 9 つのクリアランプ (GRACE CLEAR から EXCELLENT) か FAILED で、スコアは 300 × ノーツ数、保存は rule_mode が Melodia で IR には送りません。
   回復は全ゲージ共通で COOL +0.16、GREAT +0.16、GOOD +0.04 (%ポイント) です。TOTAL は使いません。EMPTY は HAZARD だけ -10 で、他のゲージは動きません。
   BAD / MISS のダメージは GRACE 0.75 / 1.25、EZ 1.5 / 2.5、NM 3 / 5、HD 5 / 9、EXH 10 / 18 で、HAZARD は EX-HARD から回復をなくしたゲージで、BAD 10 / MISS 18 を引き、COOL / GREAT / GOOD でも tick と終端の COOL でも回復せず、EMPTY は 0、0% で失敗します (半減もしません)。GRACE、EZ、NM、HD は、その判定の前のゲージが 30% 未満のとき、すべてのダメージ (BAD、MISS、地雷、tick と終端の MISS) が半分になります。EXH と HAZARD は半分になりません。
@@ -353,7 +353,7 @@ Melodia は Melodia プレイヤーの判定とゲージに合わせたルール
   押している tick は COOL (300点、コンボ+1、ゲージは COOL と同じ回復、HAZARD は回復なし)、離している tick は MISS (0点、コンボ切れ、MISS と BP に入る、ゲージは BAD の半分 = 地雷と同じ。半減するゲージは 30% 未満でさらに半分) です。離して掴み直すのは自由で、離している間の tick が MISS、掴み直した後は COOL に戻ります。時間で積分する胴体ゲージはありません。
   長いノートに終端はありません。終端は判定せず、スコア、ゲージ、コンボ、BP、ノート数のどれにも入りません (内部では終了済みの印だけ付け、譜面の消化とレーンの解放に使います)。終端の時刻以降に離しても tick は押した扱いです。
   ターンテーブルの長いノートも同じ規則です。押している間は回転方向を自由に変えてよく、方向の切り替えは離しでも掴み直しでもありません (回っていれば押している扱い、回っていない間の tick は MISS)。
-- ランプは EXCELLENT (MAX) > PERFECT > NO BREAK (FULL COMBO、tick の BAD も破ります) > ゲージ別 (HAZARD CLEAR > EXHARD / HARD / CLEAR / EASY / GRACE CLEAR) > FAILED。HAZARD CLEAR は HAZARD が最後まで残り、NO BREAK ではないときのランプです (内部は `ClearType::HazardClear`。スキンには EXHARD の枠 (7) で出し、オプション 40210 でも取れます) です。
+- ランプは EXCELLENT (MAX) > PERFECT > FULL COMBO (tick の BAD も破ります) > ゲージ別 (HAZARD CLEAR > EXHARD / HARD / CLEAR / EASY / GRACE CLEAR) > FAILED。HAZARD CLEAR は HAZARD が最後まで残り、FULL COMBO ではないときのランプです (内部は `ClearType::HazardClear`。スキンには EXHARD の枠 (7) で出し、オプション 40210 でも取れます) です。
 - スコアは COOL 300 / GREAT 150 / GOOD 41 で、保持している tick も COOL と同じ 300 点です。ノート数は 通常ノート + 始端 + tick の1つの数で、選曲、決定、プレイ、結果、コースのどこでも (スキンのノート数、フォルダ、スクリーンショット名も) この数を使います。最大は 300 × ノート数、精度は スコア / 最大、プレイ中の精度は判定した分の最大に対する割合です。判定数 (COOL / MISS) と BP には tick も入ります。12 等級、ターゲット、ペースメーカーはこの最大を使います。チャートごとの tick 数は `melodia_chart_max` に保存し (プレイ・再採点の結果保存時と、起動時のバックフィルで記録します)、選曲画面のノート数に使います。コースの最大は各ステージの最大の合計です。保存する値もスキンの SCORE / RATE も、Melodia ではこのスコアと精度です (`ScoreState::ex_score()` が Melodia スコアを返します)。
 - ターゲットは等級の境界を使います。RANK_A 70%、RANK_AA- 75%、RANK_AA 80%、RANK_AAA- 85%、RANK_AAA 90%、RANK_MAX- 95%、MAX 100% で、スコアは 境界 × 300N を切り上げた整数です。RANK_NEXT は自己ベストの上にある次の等級 (E 30% からの全等級、+ 等級を含む) を狙い、IR / ライバルのターゲットも同じく次の等級を狙います。SCORE の目標値 (151、153) とペースメーカー 40320-40324 / 40330 もこのターゲットに従います。
 - 等級は精度で決めます。S は全ノート COOL、AAA+ 95%、AAA 90%、AA+ 85%、AA 80%、A+ 75%、A 70%、B 60%、C 50%、D 40%、E 30%、それ未満は F です。beatoraja スキンの等級枠 (AAA から F の8枠) には S / AAA+ / AAA を AAA、AA+ / AA を AA、A+ / A を A として出します。
@@ -594,7 +594,7 @@ replay再生結果はローカルスコアを更新せず、IRにも送信しま
 - score DB / replay persistence: `crates/bmz-player/src/storage/score_db.rs`,
   `crates/bmz-player/src/storage/replay.rs`
 
-Melodia の ランプの色 (bmz の egui パネル): GRACE 紫、EASY 水色、CLEAR 緑、HARD 赤、EXHARD 黄、HAZARD CLEAR 白、NO BREAK は白と薄紫、PERFECT は白と黄、EXCELLENT は黄・シアン・マゼンタの点滅。スキンは自分の画像を使います。
+Melodia の ランプの色 (bmz の egui パネル): GRACE 紫、EASY 水色、CLEAR 緑、HARD 赤、EXHARD 黄、HAZARD CLEAR 白、FULL COMBO は白と薄紫、PERFECT は白と黄、EXCELLENT は黄・シアン・マゼンタの点滅。スキンは自分の画像を使います。
 
 再採点は、Melodia のルール版 (`MELODIA_RULE_VERSION`) より古い版で再採点した行を最初に捨て、ベストをその時点で残る行から作り直し、リプレイから判定し直します。1つのリプレイの再採点結果は、そのリプレイが前に出した再採点行を置き換えます (ベストは max(古い, 新しい) ではなく、残った行からの再計算)。実際に遊んだ行には触りません。途中で取り消しても、書き込み済みの行は完全で、まだ判定していないリプレイが残るだけです。
 

@@ -375,21 +375,40 @@ pub(super) fn rebuild_best_for_keys(conn: &Connection, keys: &[ScoreKey]) -> Res
     if keys.is_empty() {
         return Ok(());
     }
-    let affected = keys
-        .iter()
-        .map(|key| {
-            format!(
-                "(score_best.chart_sha256 = '{}' AND score_best.ln_policy = '{}'
-                  AND score_best.double_option = '{}' AND score_best.rule_mode = '{}')",
+    // The keys go through a table. One OR per key passes SQLite's expression depth limit of 1000.
+    conn.execute_batch(
+        "DROP TABLE IF EXISTS temp.rebuild_best_keys;
+         CREATE TEMP TABLE rebuild_best_keys (
+             chart_sha256 TEXT NOT NULL,
+             ln_policy TEXT NOT NULL,
+             double_option TEXT NOT NULL,
+             rule_mode TEXT NOT NULL,
+             PRIMARY KEY (chart_sha256, ln_policy, double_option, rule_mode)
+         );",
+    )?;
+    {
+        let mut insert = conn.prepare(
+            "INSERT OR IGNORE INTO temp.rebuild_best_keys VALUES (?1, ?2, ?3, ?4)",
+        )?;
+        for key in keys {
+            insert.execute(params![
                 hash_to_hex(&key.chart_sha256),
                 key.ln_policy.as_str(),
                 key.double_option.as_str(),
                 key.rule_mode.as_str()
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(" OR ");
-    rebuild_chart_score_aggregates(conn, &format!("({affected})"))
+            ])?;
+        }
+    }
+    rebuild_chart_score_aggregates(
+        conn,
+        "EXISTS (SELECT 1 FROM temp.rebuild_best_keys AS k
+                 WHERE k.chart_sha256 = score_best.chart_sha256
+                   AND k.ln_policy = score_best.ln_policy
+                   AND k.double_option = score_best.double_option
+                   AND k.rule_mode = score_best.rule_mode)",
+    )?;
+    conn.execute_batch("DROP TABLE temp.rebuild_best_keys;")?;
+    Ok(())
 }
 
 pub(super) fn rebuild_score_aggregates(conn: &Connection) -> Result<()> {

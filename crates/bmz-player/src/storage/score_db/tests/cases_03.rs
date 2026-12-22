@@ -488,3 +488,45 @@ fn chart_sha256_columns_are_lowercase_hex_text() {
     assert_eq!(best_hex.len(), 64);
     assert!(best_hex.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
 }
+
+#[test]
+fn dropping_rescored_rows_of_more_keys_than_the_expression_depth_limit_works() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut db = ScoreDatabase { conn };
+    let sha = |index: u32| {
+        let mut sha = [0_u8; 32];
+        sha[..4].copy_from_slice(&index.to_be_bytes());
+        sha
+    };
+    let count = 1_200;
+    for index in 0..count {
+        let mut score = record(20, ClearType::Normal);
+        score.chart_sha256 = sha(index);
+        score.rule_mode = "Melodia".into();
+        db.insert_score(&score).unwrap();
+    }
+    db.conn.execute("UPDATE score_history SET source_kind = 'Rescored'", []).unwrap();
+    // One chart keeps a real play, so its best is built again from that play.
+    let mut real = record(10, ClearType::Easy);
+    real.chart_sha256 = sha(0);
+    real.rule_mode = "Melodia".into();
+    let real_id = db.insert_score(&real).unwrap();
+
+    let stale = db.stale_rescored_row_ids(1).unwrap();
+    assert_eq!(stale.len(), count as usize);
+    db.drop_rescored_rows(&stale).unwrap();
+
+    let left: Vec<(String, i64)> = db
+        .conn
+        .prepare("SELECT chart_sha256, best_score_history_id FROM score_best")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap();
+    assert_eq!(left, vec![(hash_to_hex(&sha(0)), real_id)]);
+    // The key table is gone, so a second call in the same connection works too.
+    db.drop_rescored_rows(&[real_id]).unwrap();
+}

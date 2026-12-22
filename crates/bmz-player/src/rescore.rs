@@ -113,7 +113,6 @@ impl RescoreSummary {
 /// the select screen can rate their scores. A chart that cannot be loaded is left out. Returns
 /// how many charts were recorded.
 pub fn backfill_melodia_chart_max(ctx: &mut RescoreContext<'_>) -> Result<u32> {
-    let mut done = 0;
     // The charts that were played, then the charts with long notes, whose ticks the note count needs.
     let mut todo = ctx.score_db.melodia_charts_without_max()?;
     for sha in ctx.library.long_note_chart_hashes()? {
@@ -121,6 +120,11 @@ pub fn backfill_melodia_chart_max(ctx: &mut RescoreContext<'_>) -> Result<u32> {
             todo.push(sha);
         }
     }
+    record_chart_max(ctx, todo)
+}
+
+fn record_chart_max(ctx: &mut RescoreContext<'_>, todo: Vec<[u8; 32]>) -> Result<u32> {
+    let mut done = 0;
     for sha in todo {
         let Some(chart) = ctx.library.preferred_chart_metadata(sha)?.into_iter().next() else {
             continue;
@@ -230,7 +234,13 @@ pub fn rescore_all(
     mut progress: impl FnMut(u32, u32),
 ) -> Result<RescoreSummary> {
     // Scores of earlier Melodia plays need the chart's maximum on the select screen.
-    if let Err(error) = backfill_melodia_chart_max(ctx) {
+    // Only the played charts are done here. The background thread records the rest of the library,
+    // which can take an hour, and a rescore does not wait for it.
+    let recorded = ctx
+        .score_db
+        .melodia_charts_without_max()
+        .and_then(|played| record_chart_max(ctx, played));
+    if let Err(error) = recorded {
         tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
     }
     // Rows an earlier rescore wrote under older rules are dropped first. The bests are built

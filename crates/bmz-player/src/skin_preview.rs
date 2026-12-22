@@ -27,8 +27,6 @@ use crate::paths::AppPaths;
 use crate::select_options::SessionMode;
 use crate::skin_loader::{self, SkinKind};
 
-/// Size of the rendered preview.
-pub(crate) const PREVIEW_SIZE: [u32; 2] = [640, 360];
 /// Animation rate of the preview, about 15 frames a second.
 pub(crate) const FRAME_INTERVAL: Duration = Duration::from_millis(66);
 /// Edits closer together than this decode the skin once.
@@ -154,7 +152,7 @@ impl PreviewScheduler {
 }
 
 enum Command {
-    Load(u64, Box<SkinPreviewRequest>),
+    Load(u64, Box<SkinPreviewRequest>, [u32; 2]),
     Frame,
 }
 
@@ -190,8 +188,9 @@ impl SkinPreviewWorker {
         }
     }
 
-    pub(crate) fn load(&self, key: u64, request: SkinPreviewRequest) {
-        let _ = self.commands.send(Command::Load(key, Box::new(request)));
+    /// Loads the skin and renders it at `size` pixels from now on.
+    pub(crate) fn load(&self, key: u64, request: SkinPreviewRequest, size: [u32; 2]) {
+        let _ = self.commands.send(Command::Load(key, Box::new(request), size));
     }
 
     pub(crate) fn frame(&self) {
@@ -205,6 +204,7 @@ impl SkinPreviewWorker {
 
 struct PreviewRenderer {
     renderer: Renderer,
+    size: [u32; 2],
     manifest: SkinManifest,
     source_cache: skin_loader::SharedSkinSourceAssetCache,
     font_cache: skin_loader::SharedSkinFontCache,
@@ -215,6 +215,7 @@ struct ShownSkin {
     kind: SkinKind,
     key_mode: KeyMode,
     offsets: SkinOffsetValues,
+    size: [u32; 2],
     started: Instant,
 }
 
@@ -233,15 +234,18 @@ fn run_worker(
         let mut frame = false;
         for command in std::iter::once(first).chain(commands.try_iter()) {
             match command {
-                Command::Load(key, request) => load = Some((key, request)),
+                Command::Load(key, request, size) => load = Some((key, request, size)),
                 Command::Frame => frame = true,
             }
         }
         let mut event = None;
-        if let Some((key, request)) = load {
+        if let Some((key, request, size)) = load {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if renderer.is_none() {
-                    renderer = Some(create_renderer(paths, font_coverage)?);
+                // A new size needs a new render target, so the renderer starts over.
+                if renderer.as_ref().is_none_or(|target| target.size != size) {
+                    renderer = None;
+                    shown = None;
+                    renderer = Some(create_renderer(paths, font_coverage, size)?);
                 }
                 let target = renderer.as_mut().expect("renderer was just created");
                 load_skin(target, paths, &request)
@@ -254,6 +258,7 @@ fn run_worker(
                         kind: request.kind,
                         key_mode: request.key_mode,
                         offsets: crate::app::preview_skin_offsets(&request.offsets),
+                        size,
                         started: Instant::now(),
                     });
                     frame = true;
@@ -271,9 +276,7 @@ fn run_worker(
             }))
             .unwrap_or_else(|_| Err(anyhow::anyhow!("the skin stopped with an internal error")));
             event = Some(match result {
-                Ok(rgba) => {
-                    SkinPreviewEvent::Frame { size: PREVIEW_SIZE.map(|n| n as usize), rgba }
-                }
+                Ok(rgba) => SkinPreviewEvent::Frame { size: skin.size.map(|n| n as usize), rgba },
                 Err(error) => {
                     let message = format!("{error:#}");
                     // A panic or device error can leave the renderer unusable.
@@ -296,14 +299,16 @@ fn run_worker(
 fn create_renderer(
     paths: &AppPaths,
     font_coverage: bmz_render::FontCoverage,
+    size: [u32; 2],
 ) -> anyhow::Result<PreviewRenderer> {
     let mut renderer = Renderer::default();
     renderer.set_default_font_search_paths(vec![paths.bundled_noto_cjk_font_root()]);
     renderer.set_default_font_coverage(font_coverage);
-    renderer.attach_offscreen(SurfaceSize { width: PREVIEW_SIZE[0], height: PREVIEW_SIZE[1] })?;
+    renderer.attach_offscreen(SurfaceSize { width: size[0], height: size[1] })?;
     let manifest = skin_loader::load_default_skin_into_renderer_from_paths(&mut renderer, paths)?;
     Ok(PreviewRenderer {
         renderer,
+        size,
         manifest,
         source_cache: Default::default(),
         font_cache: Default::default(),
@@ -359,7 +364,8 @@ fn load_skin(
 }
 
 fn render_frame(renderer: &mut Renderer, skin: &ShownSkin) -> anyhow::Result<Vec<u8>> {
-    let scene = preview_scene(skin.kind, skin.key_mode, skin.started.elapsed(), &skin.offsets);
+    let scene =
+        preview_scene(skin.kind, skin.key_mode, skin.started.elapsed(), &skin.offsets, skin.size);
     renderer.render_scene(scene)?;
     renderer.read_offscreen_rgba()
 }
@@ -370,11 +376,12 @@ pub(crate) fn preview_scene(
     key_mode: KeyMode,
     elapsed: Duration,
     offsets: &SkinOffsetValues,
+    screen_size: [u32; 2],
 ) -> AppSceneSnapshot {
     let shown_us = i64::try_from(elapsed.as_micros()).unwrap_or(i64::MAX / 4);
     // Screens other than Play start past their opening animation.
     let elapsed_us = if kind == SkinKind::Play { shown_us } else { SCENE_LEAD_US + shown_us };
-    let screen_size = PREVIEW_SIZE;
+
     match kind {
         SkinKind::Select => {
             let AppSceneSnapshot::Select(mut select) = bmz_render::sample::sample_select_scene()
@@ -411,7 +418,9 @@ pub(crate) fn preview_scene(
             ..Default::default()
         }),
         SkinKind::Play => {
-            AppSceneSnapshot::Play(preview_play_snapshot(key_mode, elapsed_us, offsets))
+            let mut play = preview_play_snapshot(key_mode, elapsed_us, offsets);
+            play.screen_size = screen_size;
+            AppSceneSnapshot::Play(play)
         }
         SkinKind::Result => {
             let AppSceneSnapshot::Result(mut result) = bmz_render::sample::sample_result_scene()
@@ -447,7 +456,6 @@ pub(crate) fn preview_play_snapshot(
         unreachable!("the sample play scene is a play scene")
     };
     let now = PLAY_LEAD_US + elapsed_us;
-    snapshot.screen_size = PREVIEW_SIZE;
     snapshot.key_mode = key_mode;
     snapshot.time = TimeUs(now);
     snapshot.play_elapsed_time = TimeUs(now);
@@ -677,19 +685,19 @@ mod tests {
         let offsets = SkinOffsetValues::default();
         let elapsed = Duration::from_millis(500);
         assert!(matches!(
-            preview_scene(SkinKind::Select, KeyMode::K7, elapsed, &offsets),
+            preview_scene(SkinKind::Select, KeyMode::K7, elapsed, &offsets, [1280, 720]),
             AppSceneSnapshot::Select(_)
         ));
         assert!(matches!(
-            preview_scene(SkinKind::Decide, KeyMode::K7, elapsed, &offsets),
+            preview_scene(SkinKind::Decide, KeyMode::K7, elapsed, &offsets, [1280, 720]),
             AppSceneSnapshot::Decide(_)
         ));
         assert!(matches!(
-            preview_scene(SkinKind::Play, KeyMode::K10, elapsed, &offsets),
+            preview_scene(SkinKind::Play, KeyMode::K10, elapsed, &offsets, [1280, 720]),
             AppSceneSnapshot::Play(_)
         ));
         assert!(matches!(
-            preview_scene(SkinKind::Result, KeyMode::K7, elapsed, &offsets),
+            preview_scene(SkinKind::Result, KeyMode::K7, elapsed, &offsets, [1280, 720]),
             AppSceneSnapshot::Result(_)
         ));
     }

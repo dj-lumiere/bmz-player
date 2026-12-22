@@ -154,7 +154,7 @@ mod tests {
     fn the_theme_is_dark_with_the_violet_accent_on_selection() {
         let ctx = egui::Context::default();
         apply_social_theme(&ctx);
-        let style = ctx.style();
+        let style = ctx.global_style();
         assert!(style.visuals.dark_mode);
         assert_eq!(style.visuals.selection.bg_fill, ACCENT.gamma_multiply(0.85));
         assert_eq!(style.visuals.hyperlink_color, ACCENT_CYAN);

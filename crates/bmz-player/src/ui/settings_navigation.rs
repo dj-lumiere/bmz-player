@@ -458,17 +458,47 @@ pub(super) fn build_menu_window(
     course_stage_result: bool,
     contents: impl FnOnce(&mut egui::Ui, SettingsPage),
 ) -> bool {
-    let window = localized_sized_panel_window(
+    let skin_page = SettingsNavigation::load(ctx).page == SettingsPage::Skin;
+    if skin_page && skin_panel_hidden(ctx) {
+        // The previewed skin screen shows alone. One button brings the panel back.
+        egui::Area::new(egui::Id::new("skin_panel_show"))
+            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-16.0, 16.0))
+            .show(ctx, |ui| {
+                if ui.button(tr!(text, "skin-preview-show-panel")).clicked() {
+                    set_skin_panel_hidden(ui.ctx(), false);
+                }
+            });
+        return false;
+    }
+    let mut window = localized_sized_panel_window(
         MENU_WINDOW_ID,
         tr!(text, "menu-title"),
         ctx,
         open,
-        // Wide enough for the skin settings with their live preview beside them.
-        1240.0,
-        700.0,
-        egui::pos2(100.0, 32.0),
+        900.0,
+        650.0,
+        egui::pos2(220.0, 32.0),
     )
     .collapsible(true);
+    let docked_id = egui::Id::new("skin_panel_docked");
+    if skin_page {
+        // Over the full screen preview the panel is see-through, docked right on entry.
+        let style = ctx.global_style();
+        window = window.frame(
+            egui::Frame::window(&style).fill(style.visuals.window_fill.gamma_multiply(0.82)),
+        );
+        if !ctx.data(|data| data.get_temp::<bool>(docked_id)).unwrap_or(false) {
+            ctx.data_mut(|data| data.insert_temp(docked_id, true));
+            let width = ctx
+                .memory(|memory| memory.area_rect(egui::Id::new(MENU_WINDOW_ID)))
+                .map_or(900.0, |rect| rect.width());
+            let screen = ctx.content_rect();
+            let x = (screen.right() - width - 16.0).max(screen.left() + 16.0);
+            window = window.current_pos(egui::pos2(x, screen.top() + 16.0));
+        }
+    } else {
+        ctx.data_mut(|data| data.insert_temp(docked_id, false));
+    }
     window.show(ctx, |ui| {
         ui.label(format!("{}: {profile_name}", tr!(text, "settings-nav-profile")));
         ui.separator();

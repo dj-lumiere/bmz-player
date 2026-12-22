@@ -792,10 +792,6 @@ impl EguiLayer {
                                 app_paths,
                                 &mut self.skin_ui_path_cache,
                                 &mut self.skin_preview,
-                                SkinPreviewContext {
-                                    player_name: &profile_config.display_name,
-                                    font_coverage,
-                                },
                                 text,
                             );
                             settings.record_skin(skin_actions);
@@ -814,6 +810,25 @@ impl EguiLayer {
                     result.course_stage,
                     build_contents,
                 );
+                let on_skin_page = *visible_flag
+                    && SettingsNavigation::load(ctx).page == SettingsPage::Skin
+                    && !result.course_stage;
+                if on_skin_page {
+                    // F2 puts the menu panel away and brings it back.
+                    if ctx.input(|input| input.key_pressed(egui::Key::F2)) {
+                        set_skin_panel_hidden(ctx, !skin_panel_hidden(ctx));
+                    }
+                    self.skin_preview.paint_fullscreen(
+                        ctx,
+                        &profile_config.skin,
+                        app_paths,
+                        &SkinPreviewContext {
+                            player_name: &profile_config.display_name,
+                            font_coverage,
+                        },
+                        text,
+                    );
+                }
                 self.skin_preview.shut_down_if_idle(*visible_flag, std::time::Instant::now());
                 if !*visible_flag {
                     self.last_menu_page = None;

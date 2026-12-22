@@ -72,6 +72,11 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut resources = winres::WindowsResource::new();
         resources.set_icon("../../assets/app-icon/bmz-player.ico");
+        // A cross build on Linux points this at a directory holding its rc.exe
+        println!("cargo:rerun-if-env-changed=BMZ_RC_TOOLKIT_DIR");
+        if let Ok(directory) = std::env::var("BMZ_RC_TOOLKIT_DIR") {
+            resources.set_toolkit_path(&directory);
+        }
         resources.compile().expect("failed to embed the Windows executable icon");
         println!("cargo:rerun-if-changed=native/nvenc");
         cc::Build::new().cpp(true).file("native/nvenc/dx12.cpp").compile("bmz_dx12_nvenc");

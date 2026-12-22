@@ -1,6 +1,15 @@
 use super::*;
 use crate::storage::course_score_db;
 
+/// A stored replay of one course stage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CourseStageReplaySource {
+    pub chart_sha256: [u8; 32],
+    /// The policy of the course record or history row, for a replay file that names none.
+    pub ln_policy: LnScorePolicy,
+    pub replay_path: String,
+}
+
 pub(in crate::storage) struct CourseStageReplay {
     pub history_id: i64,
     pub played_at: i64,

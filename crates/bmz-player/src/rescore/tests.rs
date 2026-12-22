@@ -1,7 +1,9 @@
 use super::*;
 use crate::storage::migration::{LIBRARY_MIGRATIONS, SCORE_MIGRATIONS, run_migrations};
 use crate::storage::replay::{ReplayInputs, save_replay};
-use crate::storage::score_db::{ReplaySlotRecord, ScoreDatabase};
+use crate::storage::score_db::{
+    CourseReplayRecord, CourseScoreChartRecord, CourseScoreInsert, ReplaySlotRecord, ScoreDatabase,
+};
 use bmz_core::input::InputKind;
 use bmz_core::replay::ReplayEvent;
 use bmz_core::time::TimeUs;
@@ -466,4 +468,143 @@ fn a_rescore_judges_an_older_melodia_play_again_and_keeps_its_row() {
         vec![("Local".to_string(), 0), ("Rescored".to_string(), MELODIA_RULE_VERSION)]
     );
     assert_eq!(melodia_best(&fixture).ex_score, 1200);
+}
+
+/// A course record of one stage over the fixture chart, with that stage's replay.
+fn add_course(fixture: &mut Fixture, replay_path: &str) -> i64 {
+    let record = CourseScoreInsert {
+        folder_ir_disabled: false,
+        freq_semitones: None,
+        course_hash: "course".to_string(),
+        ln_policy: LnScorePolicy::AutoLn,
+        rule_mode: RuleMode::Beatoraja,
+        source: "test".to_string(),
+        course_key: "key".to_string(),
+        title: "Course".to_string(),
+        kind: "Dan".to_string(),
+        constraints_json: "[]".to_string(),
+        chart_sha256s_json: "[]".to_string(),
+        ex_score: 5,
+        max_ex_score: 8,
+        clear_type: "Normal".to_string(),
+        gauge_type: "Class".to_string(),
+        gauge_value: 12.0,
+        max_combo: 2,
+        bp: 1,
+        course_failed: false,
+        course_clear: true,
+        arrange: "Normal".to_string(),
+        trophies_json: "[]".to_string(),
+        played_at: 1_700_000_100,
+        charts: vec![CourseScoreChartRecord {
+            position: 0,
+            chart_sha256: fixture.sha,
+            ex_score: 5,
+            max_combo: 2,
+            clear_type: "Normal".to_string(),
+            gauge_value: 12.0,
+        }],
+        replays: vec![CourseReplayRecord {
+            position: 0,
+            chart_sha256: fixture.sha,
+            replay_path: replay_path.to_string(),
+        }],
+        achieved_trophies: Vec::new(),
+    };
+    fixture.score_db.insert_course_score(&record).unwrap()
+}
+
+/// Every column of the course tables, as text.
+fn course_rows(fixture: &Fixture) -> Vec<String> {
+    let mut rows = Vec::new();
+    for table in ["course_scores", "course_score_charts", "course_replays"] {
+        let mut stmt = fixture.score_db.conn().prepare(&format!("SELECT * FROM {table}")).unwrap();
+        let columns = stmt.column_count();
+        let mut query = stmt.query([]).unwrap();
+        while let Some(row) = query.next().unwrap() {
+            let values: Vec<String> = (0..columns)
+                .map(|i| format!("{:?}", row.get::<_, rusqlite::types::Value>(i).unwrap()))
+                .collect();
+            rows.push(values.join("|"));
+        }
+    }
+    rows
+}
+
+#[test]
+fn a_course_stage_replay_is_rescored_as_a_single_chart_play() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("stage", &[Some(0), Some(50), Some(-100), None]);
+    // The course took GOOD away. The single-chart play gives it back.
+    let path = fixture.root.join(&slot.replay_path);
+    let mut file = crate::storage::replay::load_replay(&path).unwrap();
+    let mut rates = bmz_gameplay::judge::window::JudgeWindowRates::default();
+    rates.keys[2] = 0;
+    file.judge_window_rates = Some(rates);
+    save_replay(&path, &file).unwrap();
+    add_course(&mut fixture, &slot.replay_path);
+    let before = course_rows(&fixture);
+
+    let summary = fixture.rescore();
+    assert_eq!((summary.total, summary.rescored, summary.failed.len()), (1, 1, 0), "{summary:?}");
+    assert_eq!(fixture.rescored_rows(), 1);
+    // The same result as the single-chart replay of the same keys, which starts at 100%.
+    let best = melodia_best(&fixture);
+    assert_eq!((best.ex_score, best.bp), (491, 1));
+    assert_eq!(best.clear_type, "HazardClear");
+    let (replay_path, course_id): (String, Option<i64>) = fixture
+        .score_db
+        .conn()
+        .query_row(
+            "SELECT replay_path, course_score_id FROM score_history
+             WHERE source_kind = 'Rescored'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert!(fixture.root.join(replay_path).is_file());
+    assert_eq!(course_id, None);
+
+    let again = fixture.rescore();
+    assert_eq!((again.total, again.rescored, again.unchanged), (1, 0, 1), "{again:?}");
+    assert_eq!(fixture.rescored_rows(), 1);
+    assert_eq!(course_rows(&fixture), before);
+    assert!(fixture.root.join(&slot.replay_path).is_file());
+}
+
+/// A history row of a course stage that no course record holds.
+fn add_stage_history(fixture: &mut Fixture, slot: &ReplaySlotRecord, assist_mask: u32) {
+    let mut record =
+        crate::storage::score_db::fixture_score_record(2, bmz_core::clear::ClearType::NoPlay);
+    record.chart_sha256 = fixture.sha;
+    record.ln_policy = slot.ln_policy;
+    record.played_at = slot.played_at;
+    record.replay_path = slot.replay_path.clone();
+    record.assist_mask = assist_mask;
+    fixture
+        .score_db
+        .insert_score_with_mode(&record, crate::storage::score_db::ScoreInsertMode::CourseStage)
+        .unwrap();
+}
+
+#[test]
+fn a_stage_of_an_unfinished_course_is_rescored_from_the_history() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("unfinished", &[Some(0), Some(0), Some(0), Some(0)]);
+    add_stage_history(&mut fixture, &slot, 0);
+    let summary = fixture.rescore();
+    assert_eq!((summary.total, summary.rescored), (1, 1), "{summary:?}");
+    assert_eq!(melodia_best(&fixture).ex_score, 1200);
+}
+
+#[test]
+fn a_course_stage_with_assist_is_skipped() {
+    let mut fixture = Fixture::new(CHART);
+    let slot = fixture.replay("assisted-stage", &[Some(0), Some(0), Some(0), Some(0)]);
+    add_stage_history(&mut fixture, &slot, 1);
+    add_course(&mut fixture, &slot.replay_path);
+    let summary = fixture.rescore();
+    assert_eq!((summary.total, summary.rescored), (1, 0), "{summary:?}");
+    assert_eq!(summary.skipped.get(&SkipReason::Assist), Some(&1), "{summary:?}");
+    assert_eq!(fixture.rescored_rows(), 0);
 }

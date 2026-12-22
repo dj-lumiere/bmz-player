@@ -69,8 +69,8 @@ pub(crate) fn sync_melodia_bests(conn: &mut Connection, version: i32) -> Result<
 
 impl ScoreDatabase {
     /// The replays of real Melodia plays judged under an older rule version. A rescore judges
-    /// them again and keeps the old rows. Course stages are left out: a replay alone does not
-    /// carry the gauge the stage started with.
+    /// them again and keeps the old rows. Course stages are left out here, they come from
+    /// [`Self::course_stage_replays_to_rescore`].
     pub fn old_version_melodia_replays(&self, version: i32) -> Result<Vec<ReplaySlotRecord>> {
         let mut stmt = self.conn.prepare(
             "SELECT h.chart_sha256, h.ln_policy, h.double_option, h.replay_path, h.played_at
@@ -100,6 +100,34 @@ impl ScoreDatabase {
                 source_kind: ScoreSourceKind::Local,
                 source_path: String::new(),
                 source_fingerprint: String::new(),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// The replays of course stages, of every rule: those of saved course records, then those
+    /// only the play history holds, such as the stages of a course that was not finished.
+    pub fn course_stage_replays_to_rescore(&self) -> Result<Vec<CourseStageReplaySource>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT chart_sha256, ln_policy, replay_path FROM (
+                 SELECT r.chart_sha256, c.ln_policy, r.replay_path, 0 AS in_history,
+                        c.played_at, c.id AS id, r.position
+                 FROM course_replays r JOIN course_scores c ON c.id = r.course_score_id
+                 WHERE r.replay_path <> ''
+                 UNION ALL
+                 SELECT h.chart_sha256, h.ln_policy, h.replay_path, 1, h.played_at, h.id, 0
+                 FROM score_history h
+                 WHERE h.source_kind = 'Local' AND h.replay_path <> ''
+                   AND (h.course_score_id IS NOT NULL
+                        OR EXISTS (SELECT 1 FROM score_history_course_stages s
+                                   WHERE s.score_history_id = h.id))
+             ) ORDER BY in_history, played_at, id, position",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(CourseStageReplaySource {
+                chart_sha256: hex_to_hash::<32>(&row.get::<_, String>(0)?)?,
+                ln_policy: ln_policy_from_row(row, 1)?,
+                replay_path: row.get(2)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

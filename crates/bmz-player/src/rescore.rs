@@ -1,9 +1,12 @@
 //! Rescore stored replays under the Melodia rule.
 //!
-//! A replay keeps only the keys the player pressed. This reads each stored single-chart replay,
-//! plays its input through the same gameplay session a live play uses (no audio, no window), and
+//! A replay keeps only the keys the player pressed. This reads each stored single-chart replay
+//! and course stage replay, plays its input through the same gameplay session a live play uses (no audio, no window), and
 //! stores the result as a Melodia score with the source kind `Rescored`. The Melodia best, clear
 //! counts and replay slots then follow the usual merging of a finished play.
+//!
+//! A course stage is judged as a single-chart play of its chart, so every gauge starts at 100%.
+//! Course records stay as they are.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -18,7 +21,7 @@ use bmz_gameplay::input::backend::NullInputBackend;
 use bmz_gameplay::rule::RuleMode;
 use bmz_gameplay::session::{PlayState, advance_offline_session_frame};
 
-use crate::config::profile_config::ProfileConfig;
+use crate::config::profile_config::{ProfileConfig, ReplaySlotRule};
 use crate::ln_policy::{LnPolicySetting, LnScorePolicy};
 use crate::paths::ProfilePaths;
 use crate::screens::play_session::{
@@ -29,8 +32,12 @@ use crate::storage::library_db::LibraryDatabase;
 use crate::storage::play_result::{
     StorePlayResultMode, StorePlayResultRequest, store_play_result_as,
 };
-use crate::storage::replay::{ReplayFile, load_replay_for_chart_policy_and_double_option};
-use crate::storage::score_db::{ReplaySlotRecord, ScoreDatabase, ScoreKey, ScoreSourceKind};
+use crate::storage::replay::{
+    ReplayFile, load_replay_for_chart, load_replay_for_chart_policy_and_double_option,
+};
+use crate::storage::score_db::{
+    CourseStageReplaySource, ReplaySlotRecord, ScoreDatabase, ScoreKey, ScoreSourceKind,
+};
 
 /// The countdown the headless clock starts with, before chart time 0.
 const COUNTDOWN_US: i64 = 3_000_000;
@@ -226,8 +233,8 @@ pub struct RescoreContext<'a> {
     pub profile: &'a ProfileConfig,
 }
 
-/// Rescores every stored single-chart replay of another rule, and Melodia plays of an older
-/// rule version. `progress` gets (done, total) and
+/// Rescores every stored single-chart replay of another rule, Melodia plays of an older
+/// rule version, and every course stage replay. `progress` gets (done, total) and
 /// `cancel` is read between replays.
 pub fn rescore_all(
     ctx: &mut RescoreContext<'_>,
@@ -257,29 +264,88 @@ pub fn rescore_all(
     slots.extend(
         old_plays.into_iter().filter(|play| ctx.paths.root_dir.join(&play.replay_path).is_file()),
     );
-    // One replay file can sit in several slots.
+    // Course stages go first, so a file that is also in a chart slot is judged as a stage.
+    let mut replays: Vec<StoredReplay> = ctx
+        .score_db
+        .course_stage_replays_to_rescore()?
+        .into_iter()
+        .map(StoredReplay::CourseStage)
+        .collect();
+    replays.extend(slots.into_iter().map(StoredReplay::Slot));
+    // One replay file can sit in several slots and course records.
     let mut seen = std::collections::HashSet::new();
-    let slots: Vec<ReplaySlotRecord> =
-        slots.into_iter().filter(|slot| seen.insert(slot.replay_path.clone())).collect();
-    let mut summary = RescoreSummary { total: slots.len() as u32, ..Default::default() };
+    replays.retain(|replay| seen.insert(replay.replay_path().to_string()));
+    let mut summary = RescoreSummary { total: replays.len() as u32, ..Default::default() };
     progress(0, summary.total);
-    for (index, slot) in slots.iter().enumerate() {
+    for (index, replay) in replays.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             summary.cancelled = true;
             break;
         }
-        match rescore_slot(ctx, slot) {
+        let outcome = match replay {
+            StoredReplay::Slot(slot) => rescore_slot(ctx, slot),
+            StoredReplay::CourseStage(stage) => rescore_course_stage(ctx, stage),
+        };
+        match outcome {
             Ok(RescoreOutcome::Rescored) => summary.rescored += 1,
             Ok(RescoreOutcome::Unchanged) => summary.unchanged += 1,
             Ok(RescoreOutcome::Skipped(reason)) => *summary.skipped.entry(reason).or_default() += 1,
             Err(error) => {
-                tracing::warn!(path = %slot.replay_path, error = %format!("{error:#}"), "replay rescore failed");
-                summary.failed.push((PathBuf::from(&slot.replay_path), format!("{error:#}")));
+                let path = replay.replay_path();
+                tracing::warn!(path, error = %format!("{error:#}"), "replay rescore failed");
+                summary.failed.push((PathBuf::from(path), format!("{error:#}")));
             }
         }
         progress(index as u32 + 1, summary.total);
     }
     Ok(summary)
+}
+
+/// One replay a rescore reads.
+enum StoredReplay {
+    Slot(ReplaySlotRecord),
+    CourseStage(CourseStageReplaySource),
+}
+
+impl StoredReplay {
+    fn replay_path(&self) -> &str {
+        match self {
+            Self::Slot(slot) => &slot.replay_path,
+            Self::CourseStage(stage) => &stage.replay_path,
+        }
+    }
+}
+
+/// Rescores the replay of one course stage as a single-chart play.
+fn rescore_course_stage(
+    ctx: &mut RescoreContext<'_>,
+    stage: &CourseStageReplaySource,
+) -> Result<RescoreOutcome> {
+    let path = ctx.paths.root_dir.join(&stage.replay_path);
+    let Ok(mut file) = load_replay_for_chart(&path, stage.chart_sha256) else {
+        return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
+    };
+    // A course can narrow the judge windows (no GOOD, no GREAT). A single-chart play does not.
+    file.judge_window_rates = Some(Default::default());
+    let slot = ReplaySlotRecord {
+        chart_sha256: stage.chart_sha256,
+        ln_policy: LnScorePolicy::from_str_opt(&file.ln_policy).unwrap_or(stage.ln_policy),
+        double_option: file.double_option_bucket(),
+        rule_mode: RuleMode::Melodia,
+        slot: 0,
+        rule: ReplaySlotRule::Always,
+        replay_path: stage.replay_path.clone(),
+        played_at: file.played_at,
+        ex_score: None,
+        bp: None,
+        cb: None,
+        max_combo: None,
+        clear_rank: None,
+        source_kind: ScoreSourceKind::Local,
+        source_path: String::new(),
+        source_fingerprint: String::new(),
+    };
+    rescore_loaded(ctx, &file, &slot)
 }
 
 /// Rescores the replay of one slot.
@@ -293,6 +359,14 @@ pub fn rescore_slot(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Re
     ) else {
         return Ok(RescoreOutcome::Skipped(SkipReason::ReplayUnreadable));
     };
+    rescore_loaded(ctx, &file, slot)
+}
+
+fn rescore_loaded(
+    ctx: &mut RescoreContext<'_>,
+    file: &ReplayFile,
+    slot: &ReplaySlotRecord,
+) -> Result<RescoreOutcome> {
     if let Some(reason) = history_skip_reason(ctx.score_db, &slot.replay_path)? {
         return Ok(RescoreOutcome::Skipped(reason));
     }
@@ -308,7 +382,7 @@ pub fn rescore_slot(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Re
     else {
         return Ok(RescoreOutcome::Skipped(SkipReason::UnsupportedMode));
     };
-    rescore_replay(ctx, &file, chart.chart_id, key_mode, ln_setting, slot)
+    rescore_replay(ctx, file, chart.chart_id, key_mode, ln_setting, slot)
 }
 
 /// A replay that came from a play with assist or autoplay is not rescored. A replay with no

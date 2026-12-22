@@ -583,6 +583,14 @@ pub(super) fn load_select_items_in_table_filtered(
         .filter_map(|entry| entry.chart.as_ref().map(|chart| chart.chart_id))
         .collect();
     let mut analysis_map = library_db.chart_analysis_summaries_by_chart_ids(&chart_ids)?;
+    // Under Melodia the long note ticks count as notes.
+    let melodia_ticks = if rule_mode == RuleMode::Melodia {
+        let shas: Vec<[u8; 32]> =
+            entries.iter().filter_map(|entry| entry.chart.as_ref().map(|chart| chart.sha256)).collect();
+        score_db.melodia_ticks_for_charts(&shas)?
+    } else {
+        HashMap::new()
+    };
 
     Ok(entries
         .into_iter()
@@ -605,6 +613,11 @@ pub(super) fn load_select_items_in_table_filtered(
                 table_text,
             );
             row.last_played_at = score_key.and_then(|key| last_played.get(&key).copied());
+            row.melodia_ticks = row
+                .chart
+                .as_ref()
+                .and_then(|chart| melodia_ticks.get(&chart.sha256).copied())
+                .unwrap_or(0);
             SelectItem::Chart(row)
         })
         .collect())

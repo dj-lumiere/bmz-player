@@ -876,3 +876,39 @@ fn select_snapshot_rows_expose_course_stage_levels() {
     // Unresolved stages have no level.
     assert_eq!(&snapshot[0].course_levels[..4], &[Some(10), Some(12), None, None]);
 }
+
+#[test]
+fn melodia_select_rows_count_notes_heads_and_ticks_and_score_300_each() {
+    let mut profile = ProfileConfig::new_default("default", "Default", 0);
+    let base = select_chart_row(3);
+    let base_notes = base.chart.as_ref().unwrap().total_notes;
+    let mut row = base.clone();
+    row.melodia_ticks = 6;
+    // The other rules ignore the ticks.
+    let plain = select_snapshot_rows(
+        &[SelectItem::Chart(row.clone())],
+        0,
+        1,
+        &profile,
+        None,
+        &HashMap::new(),
+    );
+    assert_eq!(plain[0].melodia_max_score, 0);
+    profile.play.rule_mode = bmz_gameplay::rule::RuleMode::Melodia;
+    let rows =
+        select_snapshot_rows(&[SelectItem::Chart(row)], 0, 1, &profile, None, &HashMap::new());
+    // One note count, with ticks, and the most a play scores is 300 for each.
+    assert_eq!(rows[0].total_notes, base_notes + 6);
+    assert_eq!(rows[0].melodia_ticks, 6);
+    assert_eq!(rows[0].melodia_max_score, (base_notes + 6) * 300);
+    // A chart with no recorded ticks shows its notes and heads.
+    let rows = select_snapshot_rows(
+        &[SelectItem::Chart(base)],
+        0,
+        1,
+        &profile,
+        None,
+        &HashMap::new(),
+    );
+    assert_eq!(rows[0].total_notes, base_notes);
+}

@@ -866,3 +866,75 @@ fn course_constraint_flags_match_beatoraja_gradebar_ops() {
     assert!(flags.cn);
     assert!(!flags.hcn);
 }
+
+#[test]
+fn a_melodia_result_shows_one_note_count_and_its_rate_over_300_each() {
+    use crate::screens::result_model::ResultSummary;
+    let mut summary = ResultSummary::from_play_result(
+        &bmz_gameplay::result::PlayResult {
+            chart_sha256: [1; 32],
+            clear_type: ClearType::Normal,
+            gauge_type: GaugeType::Normal,
+            gauge_value: 80.0,
+            // Notes, heads and ticks: nine, each worth 300.
+            total_notes: 9,
+            score: {
+                let mut score = bmz_gameplay::score::ScoreState::for_rule_mode(
+                    KeyMode::K7,
+                    bmz_gameplay::rule::RuleMode::Melodia,
+                );
+                score.melodia_max = 2_700;
+                score.judges.fast_pgreat = 9;
+                score.past_notes = 9;
+                score
+            },
+            autoplay: false,
+        },
+        &crate::storage::play_result::StoredPlayResult {
+            score_history_id: 0,
+            played_at: 0,
+            replay_path: String::new(),
+            replay_sha256: None,
+            replay_sizes: Default::default(),
+            replay_save_failed: false,
+            pending_replay: None,
+            slot_paths: [None, None, None, None],
+            device_type: bmz_core::input::InputDeviceKind::Keyboard,
+        },
+        &bmz_chart::model::PlayableChart {
+            identity: bmz_core::chart::ChartIdentity { file_md5: [0; 16], file_sha256: [1; 32] },
+            metadata: bmz_chart::model::ChartMetadata::default(),
+            lane_notes: std::array::from_fn(|_| Vec::new()),
+            long_notes: Vec::new(),
+            bgm_events: Vec::new(),
+            bga_events: Vec::new(),
+            timing_events: Vec::new(),
+            scroll_events: Vec::new(),
+            speed_events: Vec::new(),
+            judge_rank_events: Vec::new(),
+            bgm_volume_events: Vec::new(),
+            key_volume_events: Vec::new(),
+            text_events: Vec::new(),
+            bga_opacity_events: Vec::new(),
+            bga_argb_events: Vec::new(),
+            swbga_definitions: Vec::new(),
+            bga_keybound_events: Vec::new(),
+            bga_asset_by_bmp_key: std::collections::HashMap::new(),
+            bar_lines: Vec::new(),
+            sounds: Vec::new(),
+            bga_assets: Vec::new(),
+            total_notes: 9,
+            end_time: bmz_core::time::TimeUs(1_000_000),
+        },
+        75,
+    );
+    summary.melodia = true;
+    let snapshot = crate::app::scene_state::result_snapshot(
+        &summary,
+        &crate::config::profile_config::ProfileConfig::new_default("t", "T", 1),
+    );
+    assert_eq!(snapshot.total_notes, 9);
+    assert_eq!(snapshot.melodia_max_score, 2_700);
+    assert_eq!(snapshot.ex_score, 2_700);
+    assert!((snapshot.ex_score_rate - 1.0).abs() < 1e-6);
+}

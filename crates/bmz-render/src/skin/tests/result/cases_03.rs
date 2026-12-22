@@ -478,7 +478,7 @@ fn skin_state_text_course_table_requires_value_expr() {
     assert_eq!(skin_state_text(&by_ref(1003), &state), "★12Insane");
     assert_eq!(
         skin_state_text(&by_ref(1010), &state),
-        format!("Melodia (bmz-player {})", env!("CARGO_PKG_VERSION"))
+        format!("Melodia Rule BMZ {}", env!("CARGO_PKG_VERSION"))
     );
 
     let concatenated =

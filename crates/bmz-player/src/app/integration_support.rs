@@ -11,7 +11,7 @@ pub(super) fn scene_kind(scene: &AppSceneSnapshot) -> AppSceneKind {
 
 /// The client name the fork shows to the player. The package name and version stay bmz-player's.
 pub(crate) fn client_display_name() -> String {
-    format!("Melodia (bmz-player {})", env!("CARGO_PKG_VERSION"))
+    format!("Melodia Rule BMZ {}", env!("CARGO_PKG_VERSION"))
 }
 
 pub(super) fn window_title_for_scene(scene_kind: AppSceneKind) -> String {

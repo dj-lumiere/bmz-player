@@ -714,7 +714,7 @@ impl MainStateProbe {
 
     pub(super) fn text(&mut self, ref_id: i32) -> String {
         if ref_id == 1010 {
-            return format!("Melodia (bmz-player {})", env!("CARGO_PKG_VERSION"));
+            return format!("Melodia Rule BMZ {}", env!("CARGO_PKG_VERSION"));
         }
         if matches!(self.mode, MainStateProbeMode::RuntimeStub) {
             if (1001..=1003).contains(&ref_id) {

@@ -68,6 +68,7 @@ impl EguiLayer {
             storage_description: None,
             cache_cleanup: None,
             textures_lost: false,
+            skin_preview: SkinPreviewPane::default(),
         }
     }
 
@@ -75,6 +76,12 @@ impl EguiLayer {
     /// deltas, so the next frame carries the whole font atlas again.
     pub fn restore_textures_after_renderer_recreation(&mut self) {
         self.textures_lost = true;
+        self.skin_preview.forget_texture();
+    }
+
+    /// Skin files changed on disk: the menu preview decodes them again.
+    pub(crate) fn skin_files_changed(&mut self) {
+        self.skin_preview.skin_files_changed();
     }
 
     /// Fonts exist only after `run_ui`, so this runs on that frame's output.
@@ -102,6 +109,7 @@ impl EguiLayer {
             self.visible = false;
             self.cancel_key_config_listening();
             self.reset_menu_session_caches();
+            self.skin_preview.shut_down_if_idle(false, std::time::Instant::now());
         } else {
             self.open_bmz_menu();
             self.result_panel.request_raise();
@@ -775,13 +783,18 @@ impl EguiLayer {
                                     );
                                 });
                             build_third_party_notice_page(ui, app_paths, license_notice_text);
-                            let skin_actions = build_skin_panel(
+                            let skin_actions = build_skin_page(
                                 ui,
                                 &mut profile_config.skin,
                                 skin_meta,
                                 skin_catalog,
                                 app_paths,
                                 &mut self.skin_ui_path_cache,
+                                &mut self.skin_preview,
+                                SkinPreviewContext {
+                                    player_name: &profile_config.display_name,
+                                    font_coverage,
+                                },
                                 text,
                             );
                             settings.record_skin(skin_actions);
@@ -800,6 +813,7 @@ impl EguiLayer {
                     result.course_stage,
                     build_contents,
                 );
+                self.skin_preview.shut_down_if_idle(*visible_flag, std::time::Instant::now());
                 if !*visible_flag {
                     self.last_menu_page = None;
                     self.profile_manager.summaries.invalidate();

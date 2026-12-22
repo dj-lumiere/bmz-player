@@ -539,6 +539,8 @@ pub struct EguiLayer {
     pub(super) cache_cleanup: Option<Box<CacheCleanupUi>>,
     /// renderer を作り直したため、次のフレームで managed texture を全体送信する。
     pub(super) textures_lost: bool,
+    /// Live preview beside the skin settings.
+    pub(super) skin_preview: SkinPreviewPane,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

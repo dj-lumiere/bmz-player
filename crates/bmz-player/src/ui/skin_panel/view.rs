@@ -14,7 +14,7 @@ impl SkinEditorState {
     pub(in crate::ui) fn load(ctx: &egui::Context) -> Self {
         ctx.data_mut(|data| data.get_temp(egui::Id::new("skin_editor")).unwrap_or_default())
     }
-    fn store(&self, ctx: &egui::Context) {
+    pub(in crate::ui) fn store(&self, ctx: &egui::Context) {
         ctx.data_mut(|data| data.insert_temp(egui::Id::new("skin_editor"), self.clone()));
         ctx.data_mut(|data| {
             data.insert_temp(egui::Id::new(("skin_preferences", self.slot)), self.search.clone())

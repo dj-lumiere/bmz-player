@@ -45,9 +45,12 @@ impl WinitApp {
         if let Some(changed) = changes {
             let request = reload_request_for_changes(&self.skin.hot_reload.skins, &changed);
             tracing::info!(?changed, ?request, "skin files changed on disk");
-            // The menu shows the definitions of the edited files.
+            // The menu shows the definitions of the edited files and its preview reloads.
             self.skin.skin_defs_cache.clear();
             self.skin.skin_header_checks.clear();
+            if let Some(egui) = self.ui.egui.as_mut() {
+                egui.skin_files_changed();
+            }
             self.skin.hot_reload.deferred.union(request);
         }
         if !self.skin.hot_reload.deferred.any_reload() || self.renderer_recovery.pending() {

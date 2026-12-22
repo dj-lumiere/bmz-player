@@ -459,9 +459,10 @@ pub(super) fn build_menu_window(
         tr!(text, "menu-title"),
         ctx,
         open,
-        900.0,
-        650.0,
-        egui::pos2(220.0, 32.0),
+        // Wide enough for the skin settings with their live preview beside them.
+        1240.0,
+        700.0,
+        egui::pos2(100.0, 32.0),
     )
     .collapsible(true);
     window.show(ctx, |ui| {

@@ -1093,6 +1093,54 @@ pub(crate) fn offline_skin_load_state(
     lua_runtime_state_with_skin_offsets(runtime, selection.offsets)
 }
 
+/// Lua load state of the BMZ menu skin preview: sample values, no chart.
+pub(crate) fn preview_skin_load_state(
+    kind: SkinKind,
+    key_mode: KeyMode,
+    player_name: &str,
+    offsets: &[SkinOffsetConfig],
+) -> bmz_skin::LuaLoadRuntimeState {
+    let state = match kind {
+        SkinKind::Play => lua_runtime_state_for_play(
+            &PlayStartOptions::default(),
+            false,
+            key_mode,
+            Some(1700),
+            player_name,
+            Default::default(),
+        ),
+        SkinKind::Result => lua_runtime_state_for_result(
+            false,
+            None,
+            true,
+            false,
+            key_mode,
+            BTreeMap::new(),
+            [None; LANE_COUNT],
+            player_name,
+        ),
+        SkinKind::Select | SkinKind::Decide => {
+            lua_runtime_state_for_frontend_last_play(player_name, None, None)
+        }
+    };
+    lua_runtime_state_with_skin_offsets(state, offsets)
+}
+
+/// Skin options as the app passes them to a decode of this screen.
+pub(crate) fn preview_skin_options(
+    kind: SkinKind,
+    options: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    match kind {
+        SkinKind::Select => select_skin_options(options, false),
+        _ => options.clone(),
+    }
+}
+
+pub(crate) fn preview_skin_offsets(offsets: &[SkinOffsetConfig]) -> SkinOffsetValues {
+    skin_offset_values_from_config(offsets)
+}
+
 pub(crate) fn offline_result_sounds(
     view: &ResultSnapshot,
     has: impl Fn(crate::system_sound::SoundType) -> bool,

@@ -24,6 +24,44 @@ pub(super) fn select_target_name_by_offset(target: &str, offset: i32) -> String 
     SELECT_TARGET_NAMES[shifted].to_string()
 }
 
+/// The target names under the Melodia rule: the named targets are the Melodia grade borders
+/// (RANK AA- is A+ at 75%, RANK MAX- is AAA+ at 95%, MAX is S).
+const MELODIA_TARGET_NAMES: [&str; 13] = [
+    "NO TARGET",
+    "GRADE A",
+    "GRADE A+",
+    "GRADE AA",
+    "GRADE AA+",
+    "GRADE AAA",
+    "GRADE AAA+",
+    "GRADE S",
+    "NEXT GRADE",
+    "IR TOP",
+    "IR NEXT",
+    "RIVAL TOP",
+    "RIVAL NEXT",
+];
+
+/// `select_target_name`, with the Melodia grade names when `melodia`.
+pub(super) fn select_target_name_for_rule(target: &str, melodia: bool) -> String {
+    match select_target_index_for_name(target) {
+        Some(index) if melodia && select_rival_index(target).is_none() => MELODIA_TARGET_NAMES[index].to_string(),
+        _ => select_target_name(target),
+    }
+}
+
+/// `select_target_name_by_offset`, with the Melodia grade names when `melodia`.
+pub(super) fn select_target_name_by_offset_for_rule(target: &str, offset: i32, melodia: bool) -> String {
+    let Some(index) = select_target_index_for_name(target) else {
+        return String::new();
+    };
+    if !melodia {
+        return select_target_name_by_offset(target, offset);
+    }
+    let len = MELODIA_TARGET_NAMES.len() as i32;
+    MELODIA_TARGET_NAMES[(index as i32 + offset).rem_euclid(len) as usize].to_string()
+}
+
 pub(super) fn select_target_index_for_name(target: &str) -> Option<usize> {
     SELECT_TARGET_IDS.iter().position(|id| *id == target).or(match target {
         "RIVAL" => Some(11),

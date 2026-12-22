@@ -155,7 +155,7 @@ pub(super) fn skin_state_text_with_draw_state(
     match text.id.as_str() {
         "bmz_select_arrange" => return state.select_arrange.to_string(),
         "bmz_select_arrange_2p" => return state.select_arrange_2p.to_string(),
-        "bmz_select_target" => return select_target_name(state.target),
+        "bmz_select_target" => return select_target_name_for_rule(state.target, melodia_rule(draw_state)),
         "bmz_select_gauge" => return state.select_gauge.to_string(),
         "bmz_select_gauge_auto_shift" => return state.select_gauge_auto_shift.to_string(),
         "bmz_select_bottom_shiftable_gauge" => {
@@ -250,7 +250,7 @@ fn skin_text_with_window(
             .unwrap_or_default(),
         1 => state.rival_or_target_name.unwrap_or_default().to_string(),
         2 => state.player_name.to_string(),
-        3 => target_setting_name(state.target),
+        3 => select_target_name_for_rule(state.target, melodia_rule(draw_state)),
         60 if draw_state.is_some_and(|s| s.select_owned_keys) => state.select_mode.to_string(),
         10 | 12 => {
             let title = if ref_id == 10 {
@@ -384,8 +384,8 @@ fn skin_text_with_window(
         1021 => state.ir_ranking.user_name.as_str().to_string(),
         1030 => skin_chart_hash_text(state.chart_md5),
         1031 => skin_chart_hash_text(state.chart_sha256),
-        200..=209 => select_target_name_by_offset(state.target, ref_id - 210),
-        210..=219 => select_target_name_by_offset(state.target, ref_id - 209),
+        200..=209 => select_target_name_by_offset_for_rule(state.target, ref_id - 210, melodia_rule(draw_state)),
+        210..=219 => select_target_name_by_offset_for_rule(state.target, ref_id - 209, melodia_rule(draw_state)),
         1000 => state.directory.to_string(),
         _ => String::new(),
     }
@@ -720,3 +720,8 @@ pub(super) const SELECT_TARGET_NAMES: [&str; 13] = [
     "RIVAL TOP",
     "RIVAL NEXT",
 ];
+
+/// The Melodia rule is active, on every screen (its score is 300 a note).
+fn melodia_rule(state: Option<&SkinDrawState>) -> bool {
+    state.is_some_and(|state| state.score_per_note == crate::skin::melodia_skin::MELODIA_SCORE_PER_NOTE)
+}

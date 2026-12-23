@@ -44,6 +44,7 @@ impl EguiLayer {
             font_coverage,
             font_search_paths,
             visible: false,
+            menu_keys: Vec::new(),
             last_menu_page: None,
             settings_diff: SettingsDiffTracker::default(),
             result_panel: ResultPanelState::default(),
@@ -333,6 +334,17 @@ impl EguiLayer {
         self.key_config.status = Some(EguiKeyConfigStatus { message, error });
     }
 
+    /// Whether the BMZ menu window is shown.
+    pub(crate) fn menu_visible(&self) -> bool {
+        self.visible
+    }
+
+    /// Presses `key` (with Shift when `shift`) in the BMZ menu on the next frame.
+    /// The controller moves the keyboard focus this way.
+    pub(crate) fn push_menu_key(&mut self, key: egui::Key, shift: bool) {
+        self.menu_keys.push((key, shift));
+    }
+
     pub(crate) fn menu_or_modal_open(&self) -> bool {
         self.visible || self.blocks_game_input(false)
     }
@@ -516,8 +528,27 @@ impl EguiLayer {
         }
         let text = Localizer::new(profile_config.ui.locale());
         self.ctx.set_zoom_factor(profile_config.ui.zoom_factor());
-        let raw_input = self.state.take_egui_input(window);
+        let mut raw_input = self.state.take_egui_input(window);
+        for (key, shift) in self.menu_keys.drain(..) {
+            let modifiers = egui::Modifiers { shift, ..Default::default() };
+            for pressed in [true, false] {
+                raw_input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+            }
+        }
         let ctx = self.ctx.clone();
+        // The menu shows the controller keys only where they work, under the Melodia rule.
+        ctx.data_mut(|data| {
+            data.insert_temp(
+                egui::Id::new("menu_controller_hints"),
+                profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+            )
+        });
         SettingsFeedback::profile_changed(&ctx, &profile_config.id);
         let mut settings = EguiSettingsActions::default();
         let mut library = EguiLibraryActions::default();

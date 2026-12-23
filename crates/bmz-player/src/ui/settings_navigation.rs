@@ -702,6 +702,11 @@ pub(super) fn build_menu_window(
             },
         );
         ui.add_space(4.0);
+        if ctx.data(|data| data.get_temp::<bool>(egui::Id::new("menu_controller_hints")))
+            .unwrap_or(false)
+        {
+            controller_hints(ui, text);
+        }
         ui.horizontal_wrapped(|ui| {
             let feedback = SettingsFeedback::load(ctx);
             if let Some(error) = &feedback.error {
@@ -717,6 +722,33 @@ pub(super) fn build_menu_window(
     *open
         && egui::collapsing_header::CollapsingState::load(ctx, menu_collapse_id())
             .is_some_and(|state| state.is_open())
+}
+
+/// The controller keys of the menu, as coloured key caps with what each does.
+fn controller_hints(ui: &mut egui::Ui, text: Localizer) {
+    use egui::Color32 as C;
+    let hints = [
+        ("E4".to_string(), C::from_rgb(255, 200, 64), "menu-hint-close"),
+        ("E2".to_string(), C::from_rgb(255, 110, 190), "menu-hint-next"),
+        ("E1".to_string(), C::from_rgb(168, 85, 247), "menu-hint-previous"),
+        (text.text("menu-hint-scratch"), C::from_rgb(244, 242, 252), "menu-hint-value"),
+        ("E3".to_string(), C::from_rgb(86, 214, 255), "menu-hint-activate"),
+    ];
+    ui.horizontal_wrapped(|ui| {
+        for (cap, color, action) in hints {
+            let galley = ui.painter().layout_no_wrap(
+                cap,
+                egui::FontId::proportional(15.0),
+                C::from_rgb(20, 16, 36),
+            );
+            let size = egui::vec2(galley.size().x + 20.0, 26.0);
+            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            ui.painter().rect_filled(rect, 7.0, color);
+            ui.painter().galley(rect.center() - galley.size() / 2.0, galley, C::BLACK);
+            ui.label(text.text(action));
+            ui.add_space(14.0);
+        }
+    });
 }
 
 /// One page of the menu sidebar: a card with the page icon, its name and a one line

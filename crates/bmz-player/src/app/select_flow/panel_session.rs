@@ -211,6 +211,9 @@ impl WinitApp {
         if !self.melodia_rule() || !matches!(self.view_state(), AppViewState::Select) {
             return false;
         }
+        if self.ui.egui.as_ref().is_some_and(|ui| ui.menu_visible()) {
+            return self.route_melodia_menu_keys(input);
+        }
         let Some(action) = input.scene().e_action() else {
             return false;
         };
@@ -255,6 +258,36 @@ impl WinitApp {
                 }
                 self.update_select_option_panel();
             }
+        }
+        true
+    }
+
+    /// The controller in the open BMZ menu: E2 / E1 move the focus to the next / previous
+    /// control, the scratch steps its value, E3 activates it and E4 closes the menu.
+    fn route_melodia_menu_keys(&mut self, input: &ResolvedInput) -> bool {
+        let control = input.scene();
+        let key = match control.e_action() {
+            Some(InputActionConfig::E1) => Some((egui::Key::Tab, true)),
+            Some(InputActionConfig::E2) => Some((egui::Key::Tab, false)),
+            Some(InputActionConfig::E3) => Some((egui::Key::Enter, false)),
+            Some(InputActionConfig::E4) => None,
+            _ if control.is_scratch_up() => Some((egui::Key::ArrowUp, false)),
+            _ if control.is_scratch_down() => Some((egui::Key::ArrowDown, false)),
+            _ => return false,
+        };
+        if !input.pressed() {
+            return true;
+        }
+        let Some(egui) = self.ui.egui.as_mut() else {
+            return true;
+        };
+        match key {
+            Some((key, shift)) => egui.push_menu_key(key, shift),
+            None if !input.repeat() => {
+                egui.toggle();
+                self.update_select_option_panel();
+            }
+            None => {}
         }
         true
     }

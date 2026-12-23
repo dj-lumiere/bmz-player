@@ -198,6 +198,14 @@ pub(super) fn result_lua_runtime_number_values_for_summary(
     let difference = |current: u32, previous: u32| value(current).saturating_sub(value(previous));
     number_values.insert(71, value(summary.ex_score));
     number_values.insert(74, value(summary.total_notes));
+    // The score rate for a skin that reads it while it loads (102 whole percent, 103 hundredths,
+    // 40326 the four decimals). Under Melodia it is the score over the most the chart gives.
+    if summary.melodia && summary.melodia_max_score > 0 {
+        let rate = u64::from(summary.ex_score) * 1_000_000 / u64::from(summary.melodia_max_score);
+        number_values.insert(102, (rate / 10_000) as i32);
+        number_values.insert(103, (rate % 10_000 / 100) as i32);
+        number_values.insert(40326, (rate % 10_000) as i32);
+    }
     if let Some(last) = summary.graph.gauge_deaths.last_measure {
         number_values.insert(2302, value(last));
     }

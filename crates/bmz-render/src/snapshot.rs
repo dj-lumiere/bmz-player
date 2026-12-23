@@ -624,6 +624,9 @@ pub struct RenderSnapshot {
     /// 11 is HAZARD CLEAR.
     pub melodia_now_lamp: Option<i64>,
     pub melodia_best_lamp: Option<i64>,
+    /// Melodia pause (option 40610, number 40610): `Some(0)` while paused, `Some(n)` while the
+    /// resume countdown shows n seconds, `None` while the play runs.
+    pub play_pause: Option<u8>,
     pub target_ex_score: Option<u32>,
     pub judge_timing_offset_ms: i32,
     pub judge_timing_auto_adjust: bool,

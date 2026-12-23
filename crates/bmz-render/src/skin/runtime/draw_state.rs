@@ -323,6 +323,8 @@ pub struct SkinDrawState {
     /// Play screen lamps of refs 40350 / 40351 under the Melodia rule (11 is HAZARD CLEAR).
     pub melodia_now_lamp: Option<i64>,
     pub melodia_best_lamp: Option<i64>,
+    /// The pause of the play: `Some(0)` paused, `Some(n)` the resume countdown, `None` running.
+    pub play_pause: Option<u8>,
     /// 過去ベストのクリアタイプ index (ref 371)。
     pub best_clear_index: Option<i64>,
     /// ターゲットスコアのexスコア (NUMBER_TARGET_SCORE=121, BARGRAPH_TARGETSCORERATE=115 に使用)。
@@ -846,6 +848,7 @@ impl Default for SkinDrawState {
             projected_best_ex_score: None,
             melodia_now_lamp: None,
             melodia_best_lamp: None,
+            play_pause: None,
             best_clear_index: None,
             target_ex_score: None,
             judge_timing_offset_ms: 0,

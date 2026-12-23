@@ -133,6 +133,11 @@ impl WinitApp {
         let stagefile_background = self.play.play_stagefile_loaded;
         let stagefile_image_size = self.play.play_stagefile_size;
         let backbmp_background = self.play.play_backbmp_loaded;
+        let play_pause = self.play.pause.as_ref().map(|pause| {
+            pause.resume_at.map_or(0, |resume_at| {
+                super::play_pause::countdown_seconds(resume_at, Instant::now()).unwrap_or(0).min(9) as u8
+            })
+        });
         let Some(active_play) = &mut self.play.active_play else {
             return;
         };
@@ -162,6 +167,7 @@ impl WinitApp {
                 snapshot.stagefile_background = stagefile_background;
                 snapshot.stagefile_image_size = stagefile_image_size;
                 snapshot.backbmp_background = backbmp_background;
+                snapshot.play_pause = play_pause;
                 snapshot.course_stage = course_stage;
                 snapshot.course_titles = course_titles.clone();
                 self.apply_play_table_text(&mut snapshot);

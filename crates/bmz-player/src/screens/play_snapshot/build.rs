@@ -467,6 +467,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         }),
         // The best lamp comes from the score DB, which the play session's owner holds.
         melodia_best_lamp: None,
+        play_pause: None,
         target_ex_score,
         judge_timing_offset_ms: judge_timing_offset_ms(session),
         judge_timing_auto_adjust: session.input_offset_auto_adjust_enabled,

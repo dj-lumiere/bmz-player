@@ -242,6 +242,10 @@ pub(in crate::skin) fn play_skin_text(ref_id: i32, state: &SkinDrawState) -> Opt
 /// (the refresh of the selected chart) and on the select screen under any rule 40600-40601 (the
 /// place of the play skin in its list and the length of the list).
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    // The pause of the play: the seconds the resume countdown shows, 0 while paused without one.
+    if ref_id == 40_610 && state.play_screen {
+        return Some(i64::from(state.play_pause.unwrap_or(0)));
+    }
     if matches!(ref_id, 40_600 | 40_601) && state.select_screen {
         let choice = &state.play_skin;
         return Some(i64::from(if ref_id == 40_600 { choice.index } else { choice.count }));
@@ -362,6 +366,8 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
     match op {
         // Select: the chosen play skin has a preview image.
         40600 => Some(state.select_screen && state.play_skin_preview),
+        // Play: the play is paused (also while the resume countdown runs).
+        40610 => Some(state.play_screen && state.play_pause.is_some()),
         40004 => Some(state.key_mode == KeyMode::K4),
         40006 => Some(state.key_mode == KeyMode::K6),
         40008 => Some(state.key_mode == KeyMode::K8),
@@ -412,6 +418,18 @@ mod tests {
             total_notes: total,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn pause_ids_answer_on_play() {
+        let running = SkinDrawState { play_screen: true, ..Default::default() };
+        assert_eq!(melodia_option(40610, &running), Some(false));
+        let paused = SkinDrawState { play_screen: true, play_pause: Some(0), ..Default::default() };
+        assert_eq!(melodia_option(40610, &paused), Some(true));
+        assert_eq!(melodia_number(40610, &paused), Some(0));
+        let counting = SkinDrawState { play_pause: Some(3), ..paused };
+        assert_eq!(melodia_number(40610, &counting), Some(3));
+        assert_eq!(melodia_number(40610, &SkinDrawState::default()), None);
     }
 
     #[test]

@@ -406,6 +406,8 @@ impl WinitApp {
             return;
         }
         self.clear_pending_play_start();
+        self.play.pause = None;
+        self.play.quick_restart = None;
         // An audio-open / audio-start failure bounces the user back to the
         // select screen.  If they were in a course at the time, the course
         // session is no longer valid — otherwise the next chart they pick

@@ -862,3 +862,88 @@ fn renderer_projects_cached_publication_when_exchange_is_unavailable() {
         client.shutdown();
     }
 }
+
+#[test]
+fn a_paused_play_holds_still_and_judges_the_same_after_resume() {
+    let input = SharedInputBackend::default();
+    let session = prepared(input.clone());
+    let frame = session.audio_clock.current_frame.clone();
+    let config = config(&session, Arc::default());
+    let mut client = GameplayClient::new(session);
+    client.start(AudioEngineHandle::new(AudioEngine::new(1_000_000)), config).unwrap();
+    let step = |client: &mut GameplayClient, done: &dyn Fn(&GameplayClient) -> bool| {
+        wait_until(|| {
+            client.poll();
+            done(client)
+        });
+    };
+    frame.store(150_000, Ordering::Release);
+    for event in events(100) {
+        input.push_shared_event(event);
+    }
+    step(&mut client, &|client| !client.session.recent_judgements.is_empty());
+
+    assert!(client.edit(|session| {
+        session.audio_clock.pause_at(TimeUs(150_000));
+        session.was_paused = true;
+    }));
+    step(&mut client, &|client| !client.session.audio_clock.running);
+    let judged = client.session.recent_judgements.len();
+    // Three seconds of output pass and a key is pressed, neither counts.
+    frame.store(3_150_000, Ordering::Release);
+    for event in events(200) {
+        input.push_shared_event(event);
+    }
+    thread::sleep(Duration::from_millis(30));
+    client.poll();
+    assert_eq!(client.session.audio_clock.now(), TimeUs(150_000));
+    assert_eq!(client.session.recent_judgements.len(), judged);
+
+    let resumed = AudioClock::with_position(1_000_000, 3_150_000, 150_000, frame.clone(), true);
+    assert!(client.edit(move |session| session.audio_clock = resumed));
+    step(&mut client, &|client| client.session.audio_clock.running);
+    // The second Key1 note is at 200ms of chart time, 50ms after the resume.
+    frame.store(3_200_000, Ordering::Release);
+    for event in events(200) {
+        input.push_shared_event(event);
+    }
+    step(&mut client, &|client| {
+        client.session.recent_judgements.iter().any(|event| event.note_id == Some(NoteId(2)))
+    });
+    let second = client
+        .session
+        .recent_judgements
+        .iter()
+        .find(|event| event.note_id == Some(NoteId(2)))
+        .unwrap();
+    assert_eq!(second.judge, bmz_core::judge::Judge::PGreat);
+    client.shutdown();
+}
+
+#[test]
+fn an_abort_from_pause_settles_a_result_with_the_played_time() {
+    let mut session = prepared(SharedInputBackend::default());
+    session.state = PlayState::Playing;
+    let frame = session.audio_clock.current_frame.clone();
+    let config = config(&session, Arc::default());
+    let mut client = GameplayClient::new(session);
+    client.start(AudioEngineHandle::new(AudioEngine::new(1_000_000)), config).unwrap();
+    frame.store(150_000, Ordering::Release);
+    assert!(client.edit(|session| session.audio_clock.pause_at(TimeUs(150_000))));
+    wait_until(|| {
+        client.poll();
+        !client.session.audio_clock.running
+    });
+
+    // What `end_play_as_abort` queues: the clock first, then the stop.
+    let resumed = AudioClock::with_position(1_000_000, 150_000, 150_000, frame.clone(), true);
+    assert!(client.edit(move |session| session.audio_clock = resumed));
+    assert!(client.edit(|session| session.play_end.request(PlayEndRequest::ManualStop)));
+    wait_until(|| {
+        client.poll();
+        client.result.is_some()
+    });
+    assert_eq!(client.session.state, PlayState::Failed);
+    assert_eq!(client.result.as_ref().unwrap().play_duration_ms, 150);
+    client.shutdown();
+}

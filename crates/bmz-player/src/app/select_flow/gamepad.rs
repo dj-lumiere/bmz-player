@@ -610,6 +610,13 @@ impl WinitApp {
         {
             return;
         }
+        if self.play.pause.is_some() {
+            if !pressed && let Some(source) = input.source() {
+                self.clear_select_hold_control(source);
+            }
+            self.route_paused_play_input(input);
+            return;
+        }
         let folder_exit_controls = self.tracks_autoplay_folder_exit_controls();
         let mut play_e1_control = false;
         if folder_exit_controls {

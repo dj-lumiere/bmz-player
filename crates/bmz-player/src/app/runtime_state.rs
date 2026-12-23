@@ -230,6 +230,14 @@ pub(super) struct PlayRuntimeState {
     pub(super) pre_start_rearrange_requested: bool,
     /// E1+E2 が押され続けている開始時刻。beatoraja 既定 1000ms で途中終了。
     pub(super) play_exit_hold_started_at: Option<Instant>,
+    /// E1+E2 already acted and is still held, so it does not count again.
+    pub(super) play_exit_hold_latched: bool,
+    /// Since when E2+E3 has been held in a course.
+    pub(super) course_abort_hold_started_at: Option<Instant>,
+    /// The pause of the running play.
+    pub(super) pause: Option<super::play_pause::PlayPause>,
+    /// Restart this way once the aborted play has been saved.
+    pub(super) quick_restart: Option<ResultRetryMode>,
     /// CLI または選曲スキンの PRACTICE 操作から入ったプラクティスセッション。
     pub(super) practice_session: Option<PracticeSession>,
     /// 次の `RunningPlaySession::start` で使う chart zero（区間先頭の 1 秒前）。

@@ -88,6 +88,7 @@ impl WinitApp {
         }
         if has_play_control_context
             && !folder_exit_controls
+            && self.play.pause.is_none()
             && self.update_play_hold_controls(&input).stopped
         {
             return;
@@ -115,6 +116,10 @@ impl WinitApp {
             && let Some(device_event) = event.device()
         {
             self.route_play_device_input(device_event);
+        }
+        if self.play.pause.is_some() {
+            self.route_paused_play_input(&input);
+            return;
         }
         let play_option_lane_action = if input.pressed() && !input.repeat() {
             play_option_control_for_input(
@@ -204,7 +209,11 @@ impl WinitApp {
             && !input.repeat()
             && input.scene().standard() == Some(StandardKey::Escape)
         {
-            self.stop_play_like_escape("escape pressed during play");
+            if self.can_pause_play() {
+                self.toggle_play_pause();
+            } else {
+                self.stop_play_like_escape("escape pressed during play");
+            }
             return;
         }
         // Start / E1 の2回連続押し → レーンカバー表示切替。現在のプレイ設定で判定する。

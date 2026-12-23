@@ -330,7 +330,7 @@ impl WinitApp {
 
     /// Single normal play only: no course, practice, Autoplay, replay playback, Viewer
     /// or folder Autoplay.
-    fn pre_start_rearrange_eligible(&self) -> bool {
+    pub(in crate::app) fn pre_start_rearrange_eligible(&self) -> bool {
         self.play.active_course.is_none()
             && self.play.practice_session.is_none()
             && !self.result.last_play_session_mode.primary_autoplay()
@@ -397,7 +397,7 @@ impl WinitApp {
     }
 
     /// Returns whether the retry started.
-    fn quick_retry_active_play_inner(
+    pub(in crate::app) fn quick_retry_active_play_inner(
         &mut self,
         mode: ResultRetryMode,
         origin: QuickRetryOrigin,

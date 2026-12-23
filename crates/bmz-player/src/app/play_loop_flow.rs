@@ -1,3 +1,4 @@
+use super::play_pause::COURSE_ABORT_CHORD_HOLD;
 use super::*;
 use crate::audio::RunningPlaySession;
 use crate::screens::play_finish::{FinishResultMode, FinishSessionResultOnceRequest};
@@ -97,6 +98,7 @@ impl WinitApp {
             self.update_play_ending_snapshot();
             return;
         }
+        self.update_play_pause();
         self.apply_lane_cover_key_hold(Instant::now());
         if self.play.pending_play_start.is_some() {
             self.update_pending_play_snapshot_timers();
@@ -258,6 +260,15 @@ impl WinitApp {
                     self.prewarm_result_skin_for_finished_play(finished);
                 }
                 self.notify_obs_play_ended();
+                self.play.pause = None;
+                // A quick restart is saved like any abort and then starts over.
+                if let Some(mode) = self.play.quick_restart.take()
+                    && failed
+                    && self.quick_retry_active_play_inner(mode, QuickRetryOrigin::Played)
+                {
+                    self.stop_system_sound(crate::system_sound::SoundType::PlayStop);
+                    return;
+                }
                 let now = Instant::now();
                 self.play.play_ending = Some(PlayEndingTransition {
                     completion_remaining_ms,
@@ -703,6 +714,9 @@ impl WinitApp {
     }
 
     pub(super) fn apply_play_lane_action(&mut self, action: PlayLaneAction) -> bool {
+        if self.play.pause.is_some() {
+            return false;
+        }
         match action {
             PlayLaneAction::VisualOffsetDelta(delta) => {
                 return self.adjust_visual_offset_ms(delta);
@@ -933,6 +947,21 @@ impl WinitApp {
     }
 
     pub(super) fn update_play_exit_hold_timer(&mut self) {
+        // The same "both held" timer serves the course chord, E2+E3.
+        update_play_exit_hold_started_at(
+            &mut self.play.course_abort_hold_started_at,
+            self.play.active_course.is_some() && self.play.play_e2_held,
+            self.play.play_e3_held,
+            Instant::now(),
+        );
+        if self.play.play_exit_hold_latched {
+            let (e1_held, e2_held, _) = self.physical_play_control_holds();
+            if e1_held && e2_held {
+                self.play.play_exit_hold_started_at = None;
+                return;
+            }
+            self.play.play_exit_hold_latched = false;
+        }
         update_play_exit_hold_started_at(
             &mut self.play.play_exit_hold_started_at,
             self.play.play_e1_held,
@@ -1035,6 +1064,7 @@ impl WinitApp {
         self.play.play_e3_held = false;
         self.play.play_ready_last_control_hold_at = None;
         self.play.play_exit_hold_started_at = None;
+        self.play.course_abort_hold_started_at = None;
         self.reset_play_analog_scroll();
         self.refresh_play_lane_value_changing();
     }
@@ -1279,6 +1309,17 @@ impl WinitApp {
         self.refresh_play_lane_value_changing();
         self.update_play_exit_hold_timer();
         if play_exit_chord_pressed(self.play.play_e2_held, self.play.play_e3_held) {
+            // A course aborts only after the chord is held, see `stop_play_if_exit_hold_elapsed`.
+            if self.play.active_course.is_some() {
+                return false;
+            }
+            if self.can_pause_play() {
+                if !pressed || input.repeat() {
+                    return false;
+                }
+                self.toggle_play_pause();
+                return true;
+            }
             return self.stop_play_like_escape("E2+E3 pressed during play");
         }
         // E2+E3 above wins; this only fires for a fresh E3 press without E2.
@@ -1298,6 +1339,14 @@ impl WinitApp {
     }
 
     pub(super) fn stop_play_if_exit_hold_elapsed(&mut self) -> bool {
+        if play_exit_hold_elapsed(
+            self.play.course_abort_hold_started_at,
+            Instant::now(),
+            COURSE_ABORT_CHORD_HOLD,
+        ) {
+            self.play.course_abort_hold_started_at = None;
+            return self.stop_play_like_escape("E2+E3 held during course play");
+        }
         let hold_duration =
             Duration::from_millis(self.boot.profile_config.play.play_exit_hold_ms as u64);
         if play_exit_hold_elapsed(
@@ -1306,6 +1355,13 @@ impl WinitApp {
             hold_duration,
         ) {
             self.play.play_exit_hold_started_at = None;
+            // Paused: abort. Playing a single chart: quick restart. Elsewhere: abort.
+            if self.play.pause.is_some() {
+                return self.end_play_as_abort(None);
+            }
+            if self.can_pause_play() {
+                return self.end_play_as_abort(Some(ResultRetryMode::SameArrange));
+            }
             return self.stop_play_like_escape("E1+E2 held during play");
         }
         false

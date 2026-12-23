@@ -254,6 +254,7 @@ mod play_flow_replay;
 #[path = "app/play_flow/retry.rs"]
 mod play_flow_retry;
 mod play_loop_flow;
+mod play_pause;
 mod play_preload;
 mod play_preload_state;
 mod play_support;

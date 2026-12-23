@@ -23,6 +23,9 @@ pub const FAVORITE_CHART_PATH: &str = "bmz-favorite:chart";
 pub const FAVORITE_SONG_PATH: &str = "bmz-favorite:song";
 pub const FAVORITE_SONG_DETAIL_PREFIX: &str = "bmz-favorite:song:";
 
+/// Virtual path of the Melodia refresh picks of the list below it on the folder stack.
+pub const REFRESH_PICKS_PATH: &str = "bmz-refresh:";
+
 /// Virtual path prefix for the same-folder view.
 pub const SAME_FOLDER_PATH_PREFIX: &str = "bmz-same-folder:";
 

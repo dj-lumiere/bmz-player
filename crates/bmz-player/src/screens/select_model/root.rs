@@ -129,6 +129,38 @@ pub fn random_select_items_from_items(
         .collect()
 }
 
+/// SUM OF BEST minus the best score of a chart whose SUM OF BEST grade is at least one grade
+/// above its best grade.
+fn refresh_pick_gain(row: &SelectChartRow) -> Option<u32> {
+    let chart = row.chart.as_ref()?;
+    let score = row.best_score.as_ref().filter(|score| score.numeric_score_available)?;
+    let max = (chart.total_notes + row.melodia_ticks) * bmz_gameplay::grade::COOL_SCORE;
+    bmz_gameplay::grade::refresh_gain(score.ex_score, score.melodia_sum_of_best?, max)
+}
+
+/// The charts of a Melodia list worth playing again, the largest SUM OF BEST minus best first.
+pub fn refresh_pick_items(items: &[SelectItem]) -> Vec<SelectItem> {
+    let mut picks: Vec<(u32, &SelectItem)> = items
+        .iter()
+        .filter_map(|item| match item {
+            SelectItem::Chart(row) => refresh_pick_gain(row).map(|gain| (gain, item)),
+            _ => None,
+        })
+        .collect();
+    // Stable, so equal gains keep the order of the list.
+    picks.sort_by_key(|&(gain, _)| std::cmp::Reverse(gain));
+    picks.into_iter().map(|(_, item)| item.clone()).collect()
+}
+
+pub fn refresh_picks_item(locale: AppLocale) -> SelectItem {
+    SelectItem::Folder {
+        path: REFRESH_PICKS_PATH.to_string(),
+        name: Localizer::new(locale).text("select-refresh-picks"),
+        kind: SelectRowKind::Container,
+        summary: None,
+    }
+}
+
 pub fn random_mix_item() -> SelectItem {
     SelectItem::Executable(SelectExecutableRow {
         title: "RANDOM MIX".to_string(),

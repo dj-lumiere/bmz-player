@@ -79,6 +79,7 @@ impl WinitApp {
         } else {
             match self.select.folder_stack.last() {
                 None => String::new(),
+                Some(path) if path == REFRESH_PICKS_PATH => text.text("select-refresh-picks"),
                 Some(path) if path == FAVORITE_ROOT_PATH => "FAVORITE".to_string(),
                 Some(path) if path == FAVORITE_CHART_PATH => "FAVORITE CHART".to_string(),
                 Some(path) if path == FAVORITE_SONG_PATH => "FAVORITE SONG".to_string(),
@@ -801,6 +802,7 @@ fn select_folder_name(path: &str, title: Option<&str>, sources: &FolderNameSourc
             .to_string()
     };
     match path {
+        _ if path == REFRESH_PICKS_PATH => text.text("select-refresh-picks"),
         _ if path == FAVORITE_ROOT_PATH => "FAVORITE".to_string(),
         _ if path == FAVORITE_CHART_PATH => "FAVORITE CHART".to_string(),
         _ if path == FAVORITE_SONG_PATH => "FAVORITE SONG".to_string(),

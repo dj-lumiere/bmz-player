@@ -27,7 +27,7 @@ use bmz_render::plan::{
 };
 use bmz_render::renderer::{RenderSurfaceStatus, Renderer, SkinRuntimeScene, SurfaceSize};
 use bmz_render::scene::{
-    AppSceneSnapshot, DailyPlayerStatsSnapshot, PlayerStatsSnapshot, ResultSnapshot,
+    AppSceneSnapshot, DailyPlayerStatsSnapshot, PlayerStatsSnapshot, ResultSnapshot, TodayStatsSnapshot,
     SelectChartDistributionSecond, SelectRowSnapshot, SelectSnapshot,
 };
 use bmz_render::skin::{SkinImageSize, SkinTextureId};
@@ -120,7 +120,7 @@ use crate::screens::practice::{
 };
 use crate::screens::result_model::ResultSummary;
 use crate::screens::select_model::{
-    COURSE_ROOT_PATH, DifficultyTableText, FAVORITE_CHART_PATH, FAVORITE_ROOT_PATH,
+    COURSE_ROOT_PATH, DifficultyTableText, FAVORITE_CHART_PATH, FAVORITE_ROOT_PATH, REFRESH_PICKS_PATH,
     FAVORITE_SONG_PATH, RANDOM_MIX_COURSE_SOURCE, SEARCH_PATH_PREFIX, SelectChartRow,
     SelectExecutableKind, SelectItem, TABLE_ROOT_PATH, TablePath, VIRTUAL_FOLDER_PATH_PREFIX,
     chart_is_in_active_song_roots, course_contents_path, course_root_item,
@@ -132,7 +132,7 @@ use crate::screens::select_model::{
     load_select_items_in_folder_for_rule_mode_with_filters,
     load_select_items_in_table_level_for_rule_mode, new_course_item_for_locale,
     parse_course_contents_path, parse_favorite_song_detail_path, parse_same_folder_path,
-    parse_search_query, parse_table_path, random_mix_item, random_select_items_from_items,
+    parse_search_query, parse_table_path, random_mix_item, random_select_items_from_items, refresh_pick_items, refresh_picks_item,
     reachable_chart_folders, root_folder_items, same_folder_path,
     search_history_folder_items_for_locale, song_scan_path_from_context,
     table_folder_items_for_active_sources, table_level_folder_items, table_source_url_from_context,

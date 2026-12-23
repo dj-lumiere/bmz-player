@@ -106,6 +106,10 @@ fn load_items_for_stack_with_startup(
 ) -> Result<(Vec<SelectItem>, SelectModeFilter)> {
     let boot = context.boot;
     let phase = StartupPhase::optional(startup, "select_list_build");
+    // The refresh picks are taken from the list they were opened from.
+    let refresh_picks = stack.last().is_some_and(|path| path == REFRESH_PICKS_PATH);
+    let stack = if refresh_picks { &stack[..stack.len() - 1] } else { stack };
+    let melodia = boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia;
     let mut items = phase.result(build_select_items_for_stack_with_startup(
         &boot,
         context.virtual_folders,
@@ -154,11 +158,17 @@ fn load_items_for_stack_with_startup(
         {
             tracing::error!(%error, "failed to apply collection flags to select items");
         }
-        let random_items = random_select_items_from_items(
+        if refresh_picks {
+            items = if melodia { refresh_pick_items(&items) } else { Vec::new() };
+        }
+        let mut random_items = random_select_items_from_items(
             &items,
             &boot.profile_config.select,
             boot.profile_config.play.rule_mode,
         );
+        if !refresh_picks && melodia && !refresh_pick_items(&items).is_empty() {
+            random_items.push(refresh_picks_item(boot.profile_config.ui.locale()));
+        }
         items.splice(0..0, random_items);
         Ok((items, resolved))
     })();

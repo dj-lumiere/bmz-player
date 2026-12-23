@@ -66,6 +66,14 @@ impl WinitApp {
         self.select.player_stats.session_play_notes = session_play_notes;
     }
 
+    /// Reloads the statistics when local midnight passed, so today's counts start over.
+    pub(super) fn poll_today_rollover(&mut self) {
+        let ends_at = self.select.player_stats.today.ends_at;
+        if ends_at > 0 && now_unix_seconds() >= ends_at {
+            self.refresh_player_stats_snapshot();
+        }
+    }
+
     pub(super) fn request_redraw(&self) {
         if let Some(window) = &self.window {
             window.request_redraw();

@@ -617,6 +617,7 @@ select-back = 뒤로
 select-close = 닫기
 select-advanced-settings = 고급 설정
 select-difficulty-tables = 난이도표
+select-refresh-picks = 갱신 추천
 select-search-history = 검색: '{ $query }'
 select-search-no-results = 곡을 찾을 수 없습니다
 select-search-placeholder = / 키를 눌러 곡 검색

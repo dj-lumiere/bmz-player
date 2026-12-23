@@ -48,7 +48,7 @@ pub use folder::{
     load_select_items_in_folder_for_rule_mode_with_table_order, reachable_chart_folders,
 };
 pub use paths::{
-    COURSE_CONTENTS_PATH_PREFIX, COURSE_ROOT_PATH, FAVORITE_CHART_PATH, FAVORITE_ROOT_PATH,
+    COURSE_CONTENTS_PATH_PREFIX, COURSE_ROOT_PATH, FAVORITE_CHART_PATH, FAVORITE_ROOT_PATH, REFRESH_PICKS_PATH,
     FAVORITE_SONG_DETAIL_PREFIX, FAVORITE_SONG_PATH, MAX_SEARCH_HISTORY, SAME_FOLDER_PATH_PREFIX,
     SEARCH_PATH_PREFIX, TABLE_LEVEL_SEPARATOR, TABLE_ROOT_PATH, TablePath, course_contents_path,
     favorite_song_detail_path, parse_course_contents_path, parse_favorite_song_detail_path,
@@ -58,7 +58,7 @@ pub use paths::{
 };
 pub(crate) use paths::{chart_is_in_active_song_roots, search_folder_name};
 pub use root::{
-    favorite_root_item, favorite_root_items, random_mix_item, random_select_items_from_items,
+    favorite_root_item, favorite_root_items, random_mix_item, random_select_items_from_items, refresh_pick_items, refresh_picks_item,
     root_folder_items,
 };
 pub use search::{

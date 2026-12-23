@@ -617,6 +617,7 @@ select-back = Back
 select-close = Close
 select-advanced-settings = Advanced Settings
 select-difficulty-tables = Difficulty Tables
+select-refresh-picks = Refresh picks
 select-search-history = Search: '{ $query }'
 select-search-no-results = No songs found
 select-search-placeholder = Press / to search songs

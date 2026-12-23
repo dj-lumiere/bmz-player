@@ -618,6 +618,7 @@ select-back = 返回
 select-close = 關閉
 select-advanced-settings = 進階設定
 select-difficulty-tables = 難度表
+select-refresh-picks = 刷新推薦
 select-search-history = 搜尋：「{ $query }」
 select-search-no-results = 找不到歌曲
 select-search-placeholder = 按 / 搜尋歌曲

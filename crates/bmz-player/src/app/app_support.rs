@@ -333,6 +333,18 @@ pub(super) fn player_stats_snapshot(
             PlayerStatsSnapshot::default()
         }
     };
+    match score_db.today_player_stats() {
+        Ok((stats, ends_at)) => {
+            snapshot.today = TodayStatsSnapshot {
+                play_count: stats.play_count,
+                notes: stats.pgreat + stats.great + stats.good + stats.bad,
+                score_updates: stats.score_update_count,
+                lamp_updates: stats.clear_update_count,
+                ends_at,
+            };
+        }
+        Err(error) => tracing::warn!(%error, "failed to load today's statistics"),
+    }
     match score_db.current_daily_statistics_range(day_start_hour) {
         Ok((start_at, end_at)) => {
             match score_db.daily_player_stats_between(start_at, end_at) {
@@ -379,6 +391,7 @@ pub(super) fn player_stats_snapshot_from_stats(stats: &PlayerStats) -> PlayerSta
         fast_empty_poor: stats.fast_empty_poor,
         slow_empty_poor: stats.slow_empty_poor,
         daily: DailyPlayerStatsSnapshot::default(),
+        today: TodayStatsSnapshot::default(),
     }
 }
 

@@ -81,6 +81,13 @@ impl MelodiaGrade {
     }
 }
 
+/// What a refresh of a chart is worth: SUM OF BEST minus the best score, when the SUM OF BEST
+/// grade is at least one grade above the best grade.
+pub fn refresh_gain(best: u32, sum_of_best: u32, max_score: u32) -> Option<u32> {
+    (MelodiaGrade::from_score(sum_of_best, max_score) < MelodiaGrade::from_score(best, max_score))
+        .then(|| sum_of_best.saturating_sub(best))
+}
+
 /// The least score that reaches a border of `percent` of `max_score`, rounded up.
 pub fn border_score(percent: u32, max_score: u32) -> u32 {
     (u64::from(max_score) * u64::from(percent)).div_ceil(100).min(u64::from(u32::MAX)) as u32
@@ -100,6 +107,15 @@ pub const fn judge_score(judge: bmz_core::judge::Judge) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refresh_gain_needs_a_better_grade() {
+        // 1000 notes: AA is 80% (240000), AA+ is 85% (255000).
+        assert_eq!(refresh_gain(250_000, 254_999, 300_000), None);
+        assert_eq!(refresh_gain(250_000, 255_000, 300_000), Some(5_000));
+        assert_eq!(refresh_gain(299_700, 300_000, 300_000), Some(300));
+        assert_eq!(refresh_gain(300_000, 300_000, 300_000), None);
+    }
 
     #[test]
     fn grades_follow_the_accuracy_borders_inclusively() {

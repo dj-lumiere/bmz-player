@@ -201,15 +201,52 @@ fn split_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     })
 }
 
+/// 40420-40423: the plays, judged notes, score updates and lamp updates since local midnight.
+fn today_number(ref_id: i32, state: &SkinDrawState) -> i64 {
+    let today = &state.player_stats.today;
+    let value = match ref_id {
+        40420 => today.play_count,
+        40421 => today.notes,
+        40422 => today.score_updates,
+        _ => today.lamp_updates,
+    };
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/// The SUM OF BEST grade of the selected chart, `None` without SUM OF BEST.
+fn select_sum_of_best_grade(state: &SkinDrawState) -> Option<MelodiaGrade> {
+    if !state.select_screen || !melodia_on_or_select(state) {
+        return None;
+    }
+    let max = state.max_score_select();
+    let sum_of_best = state.melodia_splits.sum_of_best.filter(|&score| score > 0)?;
+    (max > 0).then(|| MelodiaGrade::from_score(sum_of_best, max))
+}
+
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
 pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
 
 /// Melodia number ids: 40301, 40320-40326, 40340-40343, 40360-40363, 40370-40387 (score splits and
-/// the live PERSONAL BEST / SUM OF BEST pace), 40400-40412.
+/// the live PERSONAL BEST / SUM OF BEST pace), 40400-40412, 40420-40423 (today) and 40426-40427
+/// (the refresh of the selected chart).
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
     // the splits answer on the select screen too
     if (40_370..=40_387).contains(&ref_id) && melodia_on_or_select(state) {
         return split_number(ref_id, state);
+    }
+    if (40_420..=40_423).contains(&ref_id) && melodia_on_or_select(state) {
+        return Some(today_number(ref_id, state));
+    }
+    // The selected chart: SUM OF BEST minus the best score (0 without SUM OF BEST), and the
+    // SUM OF BEST grade.
+    if ref_id == 40_426 && state.select_screen && melodia_on_or_select(state) {
+        let splits = &state.melodia_splits;
+        return Some(splits.sum_of_best.map_or(0, |sum_of_best| {
+            i64::from(sum_of_best.saturating_sub(splits.personal_best.unwrap_or(0)))
+        }));
+    }
+    if ref_id == 40_427 {
+        return select_sum_of_best_grade(state).map(|grade| grade.index() as i64);
     }
     if !(40_000..41_000).contains(&ref_id) || !melodia_on(state) {
         return None;
@@ -312,6 +349,10 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         // The gauge ids follow the gauge slots: A-EZ, EZ, NM, HD, EXH, HAZARD.
         40100..=40105 => Some(state.gauge_type == op - 40100),
         40210 => Some(melodia_on_or_select(state) && state.hazard_clear),
+        // Select: the SUM OF BEST grade of the selected chart is above its best grade.
+        40241 => Some(select_sum_of_best_grade(state).is_some_and(|grade| {
+            select_melodia_grade(state).is_some_and(|best| grade < best)
+        })),
         // Result: this play raised SUM OF BEST.
         40240 => Some(melodia_on(state) && state.melodia_splits.sum_of_best_raised),
         // Note colours by rhythm are on, and the colour quantize level (OFF, LIGHT, HEAVY).
@@ -352,6 +393,42 @@ mod tests {
             total_notes: total,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn today_and_refresh_ids_answer_on_select() {
+        let number = crate::skin::skin_state_number;
+        let row = crate::scene::SelectRowSnapshot {
+            ex_score: Some(2_100),
+            melodia_sum_of_best: Some(2_550),
+            melodia_max_score: 3_000,
+            ..Default::default()
+        };
+        let mut select = SkinDrawState {
+            score_per_note: 300,
+            select_screen: true,
+            select_melodia_max_score: 3_000,
+            select_ex_score: Some(2_100),
+            melodia_splits: select_split_view(&row),
+            ..Default::default()
+        };
+        select.player_stats.today = crate::scene::TodayStatsSnapshot {
+            play_count: 3,
+            notes: 4_000,
+            score_updates: 2,
+            lamp_updates: 1,
+            ends_at: 0,
+        };
+        assert_eq!(number(40420, &select), Some(3));
+        assert_eq!(number(40421, &select), Some(4_000));
+        assert_eq!(number(40422, &select), Some(2));
+        assert_eq!(number(40423, &select), Some(1));
+        assert_eq!(number(40426, &select), Some(450));
+        assert_eq!(number(40427, &select), Some(MelodiaGrade::AaPlus.index() as i64));
+        select.melodia_splits.sum_of_best = None;
+        assert_eq!(number(40426, &select), Some(0));
+        assert_eq!(number(40427, &select), None);
+        assert_eq!(melodia_option(40241, &select), Some(false));
     }
 
     #[test]

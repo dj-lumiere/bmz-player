@@ -41,6 +41,18 @@ pub struct DailyPlayerStatsSnapshot {
     pub recent_titles: [String; 10],
 }
 
+/// The local plays since local midnight, for the Melodia number ids 40420-40423. Unlike
+/// `daily` it ignores the day start hour and the statistics reset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TodayStatsSnapshot {
+    pub play_count: u64,
+    pub notes: u64,
+    pub score_updates: u64,
+    pub lamp_updates: u64,
+    /// The next local midnight as unix seconds, 0 when not loaded.
+    pub ends_at: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PlayerStatsSnapshot {
     /// Current process only: locally saved plays, excluding replay/autoplay.
@@ -63,6 +75,7 @@ pub struct PlayerStatsSnapshot {
     pub fast_empty_poor: u64,
     pub slow_empty_poor: u64,
     pub daily: DailyPlayerStatsSnapshot,
+    pub today: TodayStatsSnapshot,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]

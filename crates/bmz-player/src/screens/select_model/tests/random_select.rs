@@ -155,3 +155,58 @@ fn random_select_legacy_config_keeps_new_types_disabled() {
         [true, false, false, false, false, false, false, false, false, false, false]
     );
 }
+
+#[test]
+fn refresh_picks_take_charts_a_grade_under_sum_of_best_largest_gain_first() {
+    let (mut library, mut scores) = open_in_memory_dbs();
+    for name in ["small", "large", "same grade", "no splits", "unplayed"] {
+        let mut chart = chart(name);
+        chart.total_notes = 1_000;
+        library
+            .upsert_chart_import(&record_for_chart(&format!("/songs/{name}.bms"), &chart))
+            .unwrap();
+        if name != "unplayed" {
+            scores.insert_score(&score_for_chart(chart.identity.file_sha256)).unwrap();
+        }
+    }
+    let mut items =
+        load_select_items_in_folder(&library, &scores, "/songs", LnPolicySetting::AutoLn).unwrap();
+    for item in &mut items {
+        let SelectItem::Chart(row) = item else { continue };
+        let title = row.display_title().to_string();
+        let Some(score) = row.best_score.as_mut() else { continue };
+        // 1000 notes are worth 300000 at most: AA is 80%, AA+ 85%, AAA 90%.
+        (score.ex_score, score.melodia_sum_of_best) = match title.as_str() {
+            "small" => (250_000, Some(256_000)),
+            "large" => (241_000, Some(271_000)),
+            "same grade" => (240_000, Some(254_000)),
+            _ => (240_000, None),
+        };
+    }
+    items.push(random_mix_item());
+    let titles: Vec<_> = refresh_pick_items(&items)
+        .iter()
+        .map(|item| match item {
+            SelectItem::Chart(row) => row.display_title().to_string(),
+            _ => panic!("expected chart"),
+        })
+        .collect();
+    assert_eq!(titles, ["large", "small"]);
+}
+
+#[test]
+fn today_counts_the_plays_since_local_midnight() {
+    let (_, mut scores) = open_in_memory_dbs();
+    let (start_at, end_at) = scores.recent_local_day_ranges(1).unwrap()[0];
+    for (name, played_at) in [("yesterday", start_at - 1), ("today", start_at)] {
+        let mut record = score_for_chart(chart(name).identity.file_sha256);
+        record.played_at = played_at;
+        scores.insert_score(&record).unwrap();
+    }
+    let (today, ends_at) = scores.today_player_stats().unwrap();
+    assert_eq!(ends_at, end_at);
+    assert_eq!(today.play_count, 1);
+    assert_eq!(today.pgreat, 1);
+    assert_eq!(today.score_update_count, 1);
+    assert_eq!(today.clear_update_count, 1);
+}

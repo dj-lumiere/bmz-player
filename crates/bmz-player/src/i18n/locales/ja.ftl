@@ -617,6 +617,7 @@ select-back = 戻る
 select-close = 閉じる
 select-advanced-settings = 詳細設定
 select-difficulty-tables = 難易度表
+select-refresh-picks = 更新候補
 select-search-history = 検索: '{ $query }'
 select-search-no-results = 曲が見つかりません
 select-search-placeholder = / キーで曲を検索

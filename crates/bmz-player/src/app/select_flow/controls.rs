@@ -920,6 +920,11 @@ impl WinitApp {
     /// 旧3パネル方式のアシストパネル。
     pub(super) fn apply_legacy_assist_input(&mut self, control: &ResolvedControl) {
         if let Some(event_id) = control.legacy_assist_event() {
+            let event_id = if self.boot.profile_config.play.rule_mode == RuleMode::Melodia {
+                melodia_assist_key_event(event_id)
+            } else {
+                event_id
+            };
             self.execute_select_skin_event(event_id, 1);
         }
     }
@@ -1189,6 +1194,16 @@ fn select_exit_due(
     let requested = std::mem::take(requested);
     let hold_due = select_exit_hold_due_after(started_at, allowed && escape_held, now, duration);
     (allowed && requested) || hold_due
+}
+
+/// Under the Melodia rule KEY1-7 of the assist panel press the Melodia assist buttons in place
+/// of beatoraja's assists 301-307, in the order of their skin options.
+fn melodia_assist_key_event(beatoraja_event: i32) -> i32 {
+    const EVENTS: [i32; 7] = [40260, 40263, 40264, 40265, 40266, 40267, 40269];
+    usize::try_from(beatoraja_event - 301)
+        .ok()
+        .and_then(|index| EVENTS.get(index).copied())
+        .unwrap_or(beatoraja_event)
 }
 
 #[cfg(test)]

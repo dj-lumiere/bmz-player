@@ -10,7 +10,7 @@ use bmz_render::scene::SelectRowKind;
 
 use crate::ln_policy::LnPolicySetting;
 use crate::screens::select_model::{
-    COURSE_CONTENTS_PATH_PREFIX, COURSE_ROOT_PATH, FAVORITE_ROOT_PATH, SAME_FOLDER_PATH_PREFIX,
+    COURSE_CONTENTS_PATH_PREFIX, COURSE_ROOT_PATH, FAVORITE_ROOT_PATH, REFRESH_PICKS_PATH, SAME_FOLDER_PATH_PREFIX,
     SEARCH_PATH_PREFIX, SelectFolderSummary, SelectItem, TABLE_ROOT_PATH, TablePath,
     VIRTUAL_FOLDER_PATH_PREFIX, parse_same_folder_path, parse_search_query, parse_table_path,
     select_folder_summary_for_rule_mode,
@@ -461,6 +461,7 @@ fn current_folder_summary_target(path: &str) -> Option<(&str, SelectRowKind)> {
         || path == COURSE_ROOT_PATH
         || path.starts_with(COURSE_CONTENTS_PATH_PREFIX)
         || path.starts_with(FAVORITE_ROOT_PATH)
+        || path == REFRESH_PICKS_PATH
         || path.starts_with(CONFIG_ROOT_PATH)
     {
         return None;

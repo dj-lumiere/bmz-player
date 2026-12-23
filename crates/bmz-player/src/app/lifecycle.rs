@@ -482,6 +482,7 @@ impl ApplicationHandler<AppUserEvent> for WinitApp {
                 self.poll_play_preload();
                 self.refresh_play_target_from_source();
                 self.poll_select_maintenance();
+                self.poll_today_rollover();
                 self.poll_select_list();
                 self.poll_select_ir_battle_replay();
                 self.poll_dropped_replay();

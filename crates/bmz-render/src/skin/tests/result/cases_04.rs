@@ -391,6 +391,7 @@ fn skin_state_number_maps_player_statistics_refs() {
             fast_empty_poor: 12,
             slow_empty_poor: 13,
             daily: Default::default(),
+            today: Default::default(),
         },
         ..SkinDrawState::default()
     };

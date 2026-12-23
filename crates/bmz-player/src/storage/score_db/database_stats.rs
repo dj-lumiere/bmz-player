@@ -28,6 +28,13 @@ impl ScoreDatabase {
         Ok(ranges)
     }
 
+    /// The plays since local midnight, and the next local midnight. Ignores the statistics
+    /// reset marker and the day start hour.
+    pub fn today_player_stats(&self) -> Result<(DailyPlayerStats, i64)> {
+        let (start_at, end_at) = self.recent_local_day_ranges(1)?[0];
+        Ok((self.daily_player_stats_between(start_at, end_at)?, end_at))
+    }
+
     /// Finds local play improvements and dated external scorelog improvements.
     pub fn chart_update_times_since(
         &self,

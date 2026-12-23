@@ -63,8 +63,18 @@ impl WinitApp {
         }
     }
 
-    pub(super) fn result_retry_same_arrange_options(&self) -> PlayStartOptions {
+    /// A retry of a play started with the AUTO button stays AUTO, though the select mode is not.
+    fn retry_start_options(&self) -> PlayStartOptions {
         let mut options = self.play_start_options();
+        if self.result.last_play_session_mode == SessionMode::Autoplay {
+            options.session_mode = SessionMode::Autoplay;
+            options.autoplay = true;
+        }
+        options
+    }
+
+    pub(super) fn result_retry_same_arrange_options(&self) -> PlayStartOptions {
+        let mut options = self.retry_start_options();
         options.battle_target = self.play.last_battle_target.clone();
         if let Some(applied) =
             self.result.finished_play.as_ref().map(|finished| &finished.applied_arrange)
@@ -75,7 +85,7 @@ impl WinitApp {
     }
 
     pub(super) fn result_retry_different_arrange_options(&self) -> PlayStartOptions {
-        let mut options = self.play_start_options();
+        let mut options = self.retry_start_options();
         options.battle_target = self.play.last_battle_target.clone();
         if let Some(applied) =
             self.result.finished_play.as_ref().map(|finished| &finished.applied_arrange)
@@ -92,7 +102,7 @@ impl WinitApp {
     }
 
     pub(super) fn active_play_retry_options(&self, mode: ResultRetryMode) -> PlayStartOptions {
-        let mut options = self.play_start_options();
+        let mut options = self.retry_start_options();
         options.battle_target = self.play.last_battle_target.clone();
         let saved = self
             .play

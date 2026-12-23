@@ -102,9 +102,12 @@ impl WinitApp {
                 }
                 self.enter_or_play_selected();
             }
+            // AUTO plays the selected chart once and keeps the chosen mode for the next start.
             16 => {
+                let kept = self.select.session_mode;
                 self.set_session_mode(SessionMode::Autoplay);
                 self.enter_or_play_selected();
+                self.set_session_mode(kept);
             }
             315 => {
                 self.set_session_mode(SessionMode::Practice);

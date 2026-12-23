@@ -369,7 +369,13 @@ impl Compiler<'_, '_> {
         }
         let document = self.document;
         let is_chart_source = |source: &str| {
-            matches!(source, SKIN_SOURCE_STAGEFILE | SKIN_SOURCE_BACKBMP | SKIN_SOURCE_BANNER)
+            matches!(
+                source,
+                SKIN_SOURCE_STAGEFILE
+                    | SKIN_SOURCE_BACKBMP
+                    | SKIN_SOURCE_BANNER
+                    | SKIN_SOURCE_PLAY_SKIN_PREVIEW
+            )
         };
         let check_source = |source: &str| -> Result<()> {
             // src=-1 is also used for intentional texture-free hit targets.

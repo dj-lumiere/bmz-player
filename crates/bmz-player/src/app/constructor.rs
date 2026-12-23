@@ -556,6 +556,7 @@ impl WinitApp {
                 scene_entry_waits: HashSet::new(),
                 lua_runtime_mode: options.lua_skin_runtime_mode,
                 skin_catalog,
+                play_skin_choice: Default::default(),
                 skin_defs_cache: BTreeMap::new(),
                 skin_header_checks: BTreeMap::new(),
                 default_skin_manifest,

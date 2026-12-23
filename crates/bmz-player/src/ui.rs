@@ -114,7 +114,10 @@ use select_course_builder::*;
 use settings_navigation::*;
 use settings_panel::*;
 use skin_panel::*;
-pub(crate) use skin_panel::{Lr2SkinTarget, lr2_cycle_skin_item, lr2_skin_items};
+pub(crate) use skin_panel::{
+    Lr2SkinTarget, SkinSlot, lr2_cycle_skin_item, lr2_skin_items, skin_history_path,
+    skin_slot_path, slot_candidates, switch_skin_slot,
+};
 
 pub(crate) mod chart_tools;
 mod delete_score_dialog;

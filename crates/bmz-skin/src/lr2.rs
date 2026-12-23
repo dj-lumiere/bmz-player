@@ -69,6 +69,7 @@ struct Header {
     skin_type: i32,
     name: String,
     author: String,
+    thumbnail: String,
     w: u32,
     h: u32,
     /// `#RESOLUTION` or the BMZ resolution option fixed the canvas.
@@ -103,6 +104,7 @@ impl Default for Header {
             skin_type: 0,
             name: String::new(),
             author: String::new(),
+            thumbnail: String::new(),
             w: 640,
             h: 480,
             resolution_fixed: false,
@@ -406,6 +408,8 @@ pub struct Lr2SkinInfo {
     pub skin_type: i32,
     pub name: String,
     pub author: String,
+    /// `#INFORMATION` thumbnail path as written, often relative to the LR2 folder.
+    pub thumbnail: String,
     pub has_legacy_all_offset: bool,
 }
 
@@ -426,6 +430,7 @@ pub fn load_lr2_csv_skin_info_with_context(
         skin_type: header.skin_type,
         name: header.name,
         author: header.author,
+        thumbnail: header.thumbnail,
         has_legacy_all_offset,
     })
 }
@@ -481,6 +486,7 @@ fn load_header_with_context(
                 header.skin_type = parse_i32(line.fields.get(1));
                 header.name = field(line, 2).to_string();
                 header.author = field(line, 3).to_string();
+                header.thumbnail = field(line, 4).to_string();
             }
             "FADEOUT" => header.fadeout = parse_i32(line.fields.get(1)),
             "STARTINPUT" => header.input = parse_i32(line.fields.get(1)),

@@ -23,7 +23,7 @@ use bmz_gameplay::rule::RuleMode;
 use bmz_gameplay::session::{FloatingPolicy, HispeedMode, PlaySkinOffset};
 use bmz_render::assets::load_static_rgba_image;
 use bmz_render::plan::{
-    PLAY_BACKBMP_TEXTURE, Rect, SELECT_BANNER_TEXTURE, SELECT_STAGE_TEXTURE, TextureId,
+    PLAY_BACKBMP_TEXTURE, Rect, SELECT_BANNER_TEXTURE, SELECT_PLAY_SKIN_TEXTURE, SELECT_STAGE_TEXTURE, TextureId,
 };
 use bmz_render::renderer::{RenderSurfaceStatus, Renderer, SkinRuntimeScene, SurfaceSize};
 use bmz_render::scene::{
@@ -325,6 +325,7 @@ mod select_row_banners;
 mod select_same_folder;
 mod select_search;
 mod select_support;
+mod play_skin_choice;
 mod skin_catalog;
 #[path = "app/skin_flow/entry.rs"]
 mod skin_flow_entry;

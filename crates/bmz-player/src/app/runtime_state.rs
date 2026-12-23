@@ -393,6 +393,8 @@ pub(super) struct SkinRuntimeState {
     pub(super) scene_entry_waits: HashSet<SkinKind>,
     pub(super) lua_runtime_mode: bmz_skin::LuaSkinRuntimeMode,
     pub(super) skin_catalog: SkinCatalogState,
+    /// The play skin the select screen shows for the selected chart.
+    pub(super) play_skin_choice: super::play_skin_choice::PlaySkinChoiceCache,
     /// Path, Play flag and, for Qwilight play skins, the options they were evaluated with.
     pub(super) skin_defs_cache:
         BTreeMap<(String, bool, Option<BTreeMap<String, String>>), SceneSkinDefs>,

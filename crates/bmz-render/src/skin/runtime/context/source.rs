@@ -36,6 +36,12 @@ pub(in crate::skin) fn select_runtime_document_sources<'a>(
             .flatten()
             .map(|size| (SELECT_BANNER_TEXTURE, size)),
     );
+    update_runtime_document_source(
+        &mut sources,
+        base_sources,
+        SKIN_SOURCE_PLAY_SKIN_PREVIEW,
+        snapshot.play_skin_preview_size.map(|size| (SELECT_PLAY_SKIN_TEXTURE, size)),
+    );
     sources
 }
 

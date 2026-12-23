@@ -219,6 +219,7 @@ impl WinitApp {
             360 => self.cycle_seven_to_nine_pattern(arg),
             361 => self.cycle_seven_to_nine_type(arg),
             400 => self.toggle_select_constant(),
+            40600 => self.change_play_skin(arg >= 0),
             40260 | 40263..=40267 | 40269 => self.run_melodia_assist_event(event_id, arg),
             _ => {
                 tracing::debug!(event_id, arg, "unsupported select skin event");

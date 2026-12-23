@@ -11,6 +11,8 @@ pub const STRING_PRIMARY_SCORING_DETAILS: i32 = 1015;
 pub const SKIN_SOURCE_STAGEFILE: &str = "100";
 pub const SKIN_SOURCE_BACKBMP: &str = "101";
 pub const SKIN_SOURCE_BANNER: &str = "102";
+/// Preview image of the play skin chosen on the select screen (Melodia extension).
+pub const SKIN_SOURCE_PLAY_SKIN_PREVIEW: &str = "40600";
 
 /// Skin value / slider 用の BMZ 組み込み式キー。
 pub const SKIN_EXPR_ADJUSTED_COVER: &str = "bmz:adjusted_cover";

@@ -9,7 +9,7 @@ pub(in crate::ui) struct SkinPanelActions {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(in crate::ui) enum SkinSlot {
+pub(crate) enum SkinSlot {
     Select,
     Decide,
     Play4,

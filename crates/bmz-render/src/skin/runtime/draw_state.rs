@@ -352,6 +352,9 @@ pub struct SkinDrawState {
     pub playback_rate_percent: u16,
     /// 選択中バーにバナー画像があるか (OPTION_NO_BANNER=192 / OPTION_BANNER=193)。
     pub select_has_banner: bool,
+    /// The play skin chooser of the select screen (ids 40600 and up).
+    pub play_skin: std::sync::Arc<crate::scene::PlaySkinChoiceSnapshot>,
+    pub play_skin_preview: bool,
     /// 選択中 SongData と同じフォルダに `.txt` があるか (OPTION_NO_TEXT/TEXT=174/175)。
     pub select_has_document: bool,
     /// 選択中曲のレベル表記から取り出した数値。
@@ -860,6 +863,8 @@ impl Default for SkinDrawState {
             freq_semitones: 0,
             playback_rate_percent: 100,
             select_has_banner: false,
+            play_skin: Default::default(),
+            play_skin_preview: false,
             select_has_document: false,
             select_play_level: 0,
             select_songlist_level_override: None,

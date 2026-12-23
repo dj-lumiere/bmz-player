@@ -163,6 +163,7 @@ impl WinitApp {
             bmz_render::plan::SELECT_STAGE_TEXTURE,
             bmz_render::plan::PLAY_BACKBMP_TEXTURE,
             bmz_render::plan::SELECT_BANNER_TEXTURE,
+            bmz_render::plan::SELECT_PLAY_SKIN_TEXTURE,
         ]
         .into_iter()
         .filter(|texture| {

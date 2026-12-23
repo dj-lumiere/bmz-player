@@ -38,6 +38,7 @@ pub(super) enum SelectMetaImageSlot {
     Stage,
     Backbmp,
     Banner,
+    PlaySkin,
 }
 
 enum SelectMetaImageCacheEntry {
@@ -169,6 +170,7 @@ pub(super) struct SelectAssetRuntime {
     stage: SelectMetaImageState,
     backbmp: SelectMetaImageState,
     banner: SelectMetaImageState,
+    play_skin: SelectMetaImageState,
     preview_source: Option<String>,
     preview_selection: Option<(u64, Option<i64>)>,
     folder_preview_selection: u64,
@@ -256,6 +258,7 @@ impl SelectAssetRuntime {
             stage: SelectMetaImageState::default(),
             backbmp: SelectMetaImageState::default(),
             banner: SelectMetaImageState::default(),
+            play_skin: SelectMetaImageState::default(),
             preview_source: None,
             preview_selection: None,
             folder_preview_selection: 0,
@@ -745,6 +748,7 @@ impl SelectAssetRuntime {
             SelectMetaImageSlot::Stage => &self.stage,
             SelectMetaImageSlot::Backbmp => &self.backbmp,
             SelectMetaImageSlot::Banner => &self.banner,
+            SelectMetaImageSlot::PlaySkin => &self.play_skin,
         }
     }
 
@@ -753,6 +757,7 @@ impl SelectAssetRuntime {
             SelectMetaImageSlot::Stage => &mut self.stage,
             SelectMetaImageSlot::Backbmp => &mut self.backbmp,
             SelectMetaImageSlot::Banner => &mut self.banner,
+            SelectMetaImageSlot::PlaySkin => &mut self.play_skin,
         }
     }
 

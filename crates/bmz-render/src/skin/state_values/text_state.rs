@@ -211,6 +211,11 @@ fn skin_text_with_window(
     ) {
         return value.to_string();
     }
+    if let Some(value) =
+        draw_state.and_then(|state| crate::skin::melodia_skin::play_skin_text(ref_id, state))
+    {
+        return value.to_string();
+    }
     if let Some((value, lane)) = SkinLaneValue::decode(ref_id) {
         let score = draw_state.and_then(|state| state.result_lane_scores[lane]);
         return match value {
@@ -508,6 +513,7 @@ pub(super) fn lua_main_state_text_values(
         SKIN_TEXT_BMZ_SYSTEM_MESSAGE,
     ];
     refs.extend(120..=129);
+    refs.extend(40600..=40602);
     refs.extend(SKIN_TEXT_BMZ_DIFFICULTY_TABLES_TEXT..=SKIN_TEXT_BMZ_DIFFICULTY_TABLE_10);
     refs.extend(SKIN_TEXT_BMZ_SELECT_BATTLE_NAME..=SKIN_TEXT_BMZ_SELECT_BATTLE_DOUBLE);
     refs.extend(SKIN_REF_BMZ_BEST_SCORE_ARRANGE_1P..=SKIN_REF_BMZ_BEST_SCORE_DOUBLE_OPTION);

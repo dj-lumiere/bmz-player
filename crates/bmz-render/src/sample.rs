@@ -133,6 +133,8 @@ pub fn sample_select_scene() -> AppSceneSnapshot {
         backbmp_image_size: None,
         banner_image: false,
         banner_image_size: None,
+        play_skin: Default::default(),
+        play_skin_preview_size: None,
         in_settings: false,
         settings_editing: false,
         search_word: String::new(),

@@ -119,7 +119,7 @@ pub(in crate::ui) fn skin_catalog_has_non_bundled_candidate(skin_catalog: &SkinC
     })
 }
 
-pub(super) fn slot_candidates(catalog: &SkinCatalog, slot: SkinSlot) -> &[SkinCandidate] {
+pub(crate) fn slot_candidates(catalog: &SkinCatalog, slot: SkinSlot) -> &[SkinCandidate] {
     match slot {
         SkinSlot::Select => &catalog.select,
         SkinSlot::Decide => &catalog.decide,
@@ -141,7 +141,7 @@ pub(super) fn slot_candidates(catalog: &SkinCatalog, slot: SkinSlot) -> &[SkinCa
     }
 }
 
-pub(in crate::ui) fn skin_slot_path(skin: &SkinConfig, slot: SkinSlot) -> &str {
+pub(crate) fn skin_slot_path(skin: &SkinConfig, slot: SkinSlot) -> &str {
     match slot {
         SkinSlot::Select => &skin.select,
         SkinSlot::Decide => &skin.decide,
@@ -283,7 +283,7 @@ pub(in crate::ui) fn skin_slot_history_key(slot: SkinSlot, path: &str) -> String
     format!("{slot_name}::{path}")
 }
 
-pub(in crate::ui) fn switch_skin_slot(
+pub(crate) fn switch_skin_slot(
     skin: &mut SkinConfig,
     slot: SkinSlot,
     app_paths: &AppPaths,
@@ -299,7 +299,7 @@ pub(in crate::ui) fn switch_skin_slot(
     true
 }
 
-pub(super) fn skin_history_path(app_paths: &AppPaths, skin: &SkinConfig, path: &str) -> String {
+pub(crate) fn skin_history_path(app_paths: &AppPaths, skin: &SkinConfig, path: &str) -> String {
     app_paths.skin_history_path(path, |resolved| {
         if skin.external_access.is_empty() {
             return None;

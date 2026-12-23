@@ -12,6 +12,18 @@ pub struct SelectBattleSnapshot {
     pub loading: bool,
 }
 
+/// What a select skin shows about the play skin it can change.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlaySkinChoiceSnapshot {
+    pub name: String,
+    pub author: String,
+    /// Preview image file of the skin, empty when it has none.
+    pub preview_path: String,
+    /// 1-based place in the list, 0 when the current skin is not listed.
+    pub index: u32,
+    pub count: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectSnapshot {
     /// Physical output dimensions injected by Renderer before skin evaluation.
@@ -86,6 +98,10 @@ pub struct SelectSnapshot {
     pub assist_flags: [bool; 7],
     /// Melodia assists that are on, bit i for option 40260 + i.
     pub melodia_assists: u16,
+    /// The play skin of the next play of the selected chart (ids 40600 and up).
+    pub play_skin: Arc<PlaySkinChoiceSnapshot>,
+    /// Size of the loaded preview image of that skin (image source 40600).
+    pub play_skin_preview_size: Option<SkinImageSize>,
     pub assist_extra_note_depth: u8,
     pub assist_mine_mode: i64,
     pub assist_scroll_mode: i64,
@@ -345,6 +361,8 @@ impl Default for SelectSnapshot {
             assist: String::new(),
             assist_flags: [false; 7],
             melodia_assists: 0,
+            play_skin: Default::default(),
+            play_skin_preview_size: None,
             assist_extra_note_depth: 0,
             assist_mine_mode: 0,
             assist_scroll_mode: 0,

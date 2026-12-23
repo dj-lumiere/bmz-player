@@ -102,11 +102,13 @@ impl WinitApp {
 
     pub(super) fn sync_select_meta_image_texture(&mut self, slot: SelectMetaImageSlot) {
         let cache_key = match self.select.select_items.get(self.select.selected_index) {
+            _ if slot == SelectMetaImageSlot::PlaySkin => self.play_skin_preview_cache_key(),
             Some(SelectItem::Chart(row)) => row.chart.as_ref().and_then(|chart| {
                 let file = match slot {
                     SelectMetaImageSlot::Stage => &chart.stage_file,
                     SelectMetaImageSlot::Backbmp => &chart.backbmp_file,
                     SelectMetaImageSlot::Banner => &chart.banner_file,
+                    SelectMetaImageSlot::PlaySkin => return None,
                 };
                 if file.is_empty() {
                     None
@@ -193,5 +195,6 @@ fn select_meta_image_texture(slot: SelectMetaImageSlot) -> TextureId {
         SelectMetaImageSlot::Stage => SELECT_STAGE_TEXTURE,
         SelectMetaImageSlot::Backbmp => PLAY_BACKBMP_TEXTURE,
         SelectMetaImageSlot::Banner => SELECT_BANNER_TEXTURE,
+        SelectMetaImageSlot::PlaySkin => SELECT_PLAY_SKIN_TEXTURE,
     }
 }

@@ -589,6 +589,14 @@ impl WinitApp {
                 .select
                 .select_assets
                 .meta_image_size(SelectMetaImageSlot::Banner),
+            play_skin: self.skin.play_skin_choice.snapshot(),
+            play_skin_preview_size: self
+                .select
+                .select_assets
+                .meta_image_size(SelectMetaImageSlot::PlaySkin)
+                .filter(|_| {
+                    self.select.select_assets.meta_image_loaded(SelectMetaImageSlot::PlaySkin)
+                }),
             in_settings: in_settings_stack(&self.select.folder_stack),
             settings_editing: self.select.settings_edit.is_some()
                 || self.select.key_config_edit.is_some(),

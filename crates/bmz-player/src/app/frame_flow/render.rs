@@ -38,6 +38,7 @@ impl WinitApp {
             self.sync_select_stage_texture();
             self.sync_select_backbmp_texture();
             self.sync_select_banner_texture();
+            self.sync_play_skin_choice();
             self.sync_select_preview_audio();
             self.update_select_preview_fade();
         }

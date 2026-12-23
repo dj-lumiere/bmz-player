@@ -344,9 +344,12 @@ impl WinitApp {
         self.renderer.set_result_skin_context(SkinContext::default());
         // Both keep their decoded images and upload them again when next shown.
         self.select.select_assets.row_banners.deactivate();
-        for slot in
-            [SelectMetaImageSlot::Stage, SelectMetaImageSlot::Backbmp, SelectMetaImageSlot::Banner]
-        {
+        for slot in [
+            SelectMetaImageSlot::Stage,
+            SelectMetaImageSlot::Backbmp,
+            SelectMetaImageSlot::Banner,
+            SelectMetaImageSlot::PlaySkin,
+        ] {
             self.select.select_assets.invalidate_meta_image_upload(slot);
         }
     }

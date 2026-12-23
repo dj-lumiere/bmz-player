@@ -44,6 +44,18 @@ impl SkinCatalogState {
         }
     }
 
+    /// The catalog once the scan has finished, without waiting for it.
+    pub(super) fn try_get(&self) -> Option<&SkinCatalog> {
+        let finished = self.ready.get().is_some()
+            || self
+                .worker
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .is_some_and(thread::JoinHandle::is_finished);
+        finished.then(|| self.get())
+    }
+
     pub(super) fn get(&self) -> &SkinCatalog {
         self.ready.get_or_init(|| {
             self.start();

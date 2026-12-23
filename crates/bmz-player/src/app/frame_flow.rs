@@ -460,6 +460,7 @@ impl WinitApp {
         if self.ui.egui.as_ref().is_some_and(|egui| egui.take_skin_catalog_refresh()) {
             self.skin.skin_catalog =
                 SkinCatalogState::ready(scan_skin_catalog(&self.boot.app_paths));
+            self.skin.play_skin_choice = Default::default();
             self.skin.skin_defs_cache.clear();
             self.skin.skin_header_checks.clear();
         }

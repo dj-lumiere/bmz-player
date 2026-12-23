@@ -648,6 +648,8 @@ macro_rules! skin_document_render_select_render_methods {
                 select_bgm_volume: snapshot.bgm_volume,
                 freq_semitones: snapshot.skin_input.freq_semitones,
                 select_has_banner: snapshot.banner_image,
+                play_skin: snapshot.play_skin.clone(),
+                play_skin_preview: snapshot.play_skin_preview_size.is_some(),
                 select_has_document: selected_row.is_some_and(|row| row.has_document),
                 chart_has_long_notes: selected_chart_has_long_notes,
                 has_stagefile: snapshot.stage_background,

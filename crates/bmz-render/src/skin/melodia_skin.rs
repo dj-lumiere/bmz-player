@@ -226,10 +226,26 @@ fn select_sum_of_best_grade(state: &SkinDrawState) -> Option<MelodiaGrade> {
 /// The lamp slot of HAZARD CLEAR in a skin that has its own image for it.
 pub(in crate::skin) const HAZARD_CLEAR_LAMP_INDEX: i64 = 11;
 
+/// Text ids of the play skin chooser: its name, its author and its preview image path.
+pub(in crate::skin) fn play_skin_text(ref_id: i32, state: &SkinDrawState) -> Option<&str> {
+    let choice = &state.play_skin;
+    match ref_id {
+        40600 => Some(&choice.name),
+        40601 => Some(&choice.author),
+        40602 => Some(&choice.preview_path),
+        _ => None,
+    }
+}
+
 /// Melodia number ids: 40301, 40320-40326, 40340-40343, 40360-40363, 40370-40387 (score splits and
 /// the live PERSONAL BEST / SUM OF BEST pace), 40400-40412, 40420-40423 (today) and 40426-40427
-/// (the refresh of the selected chart).
+/// (the refresh of the selected chart) and on the select screen under any rule 40600-40601 (the
+/// place of the play skin in its list and the length of the list).
 pub(in crate::skin) fn melodia_number(ref_id: i32, state: &SkinDrawState) -> Option<i64> {
+    if matches!(ref_id, 40_600 | 40_601) && state.select_screen {
+        let choice = &state.play_skin;
+        return Some(i64::from(if ref_id == 40_600 { choice.index } else { choice.count }));
+    }
     // the splits answer on the select screen too
     if (40_370..=40_387).contains(&ref_id) && melodia_on_or_select(state) {
         return split_number(ref_id, state);
@@ -340,9 +356,12 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
 /// and 40210 (the lamp is HAZARD CLEAR), 40240 (the play raised SUM OF BEST), 40220 / 40221 (the latest judgement on 1P / 2P was a
 /// COOL+), 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section), and 40250-40253
-/// (note colours by rhythm and their colour quantize), 40260-40269 (the assists that are on).
+/// (note colours by rhythm and their colour quantize), 40260-40269 (the assists that are on) and
+/// 40600 (the chosen play skin has a preview image).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
+        // Select: the chosen play skin has a preview image.
+        40600 => Some(state.select_screen && state.play_skin_preview),
         40004 => Some(state.key_mode == KeyMode::K4),
         40006 => Some(state.key_mode == KeyMode::K6),
         40008 => Some(state.key_mode == KeyMode::K8),
@@ -393,6 +412,26 @@ mod tests {
             total_notes: total,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn play_skin_chooser_ids_answer_on_select() {
+        let select = SkinDrawState {
+            select_screen: true,
+            play_skin_preview: true,
+            play_skin: std::sync::Arc::new(crate::scene::PlaySkinChoiceSnapshot {
+                name: "Dark".into(),
+                index: 2,
+                count: 3,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(melodia_number(40600, &select), Some(2));
+        assert_eq!(melodia_number(40601, &select), Some(3));
+        assert_eq!(melodia_option(40600, &select), Some(true));
+        assert_eq!(play_skin_text(40600, &select), Some("Dark"));
+        assert_eq!(melodia_number(40600, &SkinDrawState::default()), None);
     }
 
     #[test]

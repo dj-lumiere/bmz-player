@@ -25,6 +25,9 @@ pub struct SkinDocument {
     pub name: String,
     #[serde(default)]
     pub author: String,
+    /// Preview image of the skin, relative to its folder (BMZ extension).
+    #[serde(default, alias = "thumbnail")]
+    pub preview: String,
     /// Explicit support version; only 1 enables the new E2 UI and input scheme.
     #[serde(default, rename = "bmzDetailOptions")]
     pub bmz_detail_options: u32,

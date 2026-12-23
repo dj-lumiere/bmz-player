@@ -5,9 +5,10 @@ use bmz_core::time::TimeUs;
 
 use crate::sample::{DecodedSample, SampleBank};
 
-/// プレイ再生に適用する正規化の目標 loudness。
-/// DBには解析指標を保存し、適用時に用途別の目標へ変換する。
-pub const PLAY_TARGET_LUFS: f32 = -6.0;
+/// The loudness play audio is turned down to (K-weighted, BS.1770). The full keysound mix of most
+/// charts peaks 14-20 dB above its loudness, so at this target the loudness, not the peak guard,
+/// sets the gain for most charts. The DB keeps the measurements, the gain is worked out on use.
+pub const PLAY_TARGET_LUFS: f32 = -16.0;
 /// 選曲プレビューに適用する正規化の目標 loudness。
 /// プレイ再生と同じ目標値を使う。
 pub const PREVIEW_TARGET_LUFS: f32 = PLAY_TARGET_LUFS;
@@ -46,7 +47,71 @@ struct EnergyBlock {
     frames: u64,
 }
 
+/// One biquad section in direct form I.
+#[derive(Debug, Clone, Copy, Default)]
+struct Biquad {
+    b: [f64; 3],
+    a: [f64; 2],
+    x: [f64; 2],
+    y: [f64; 2],
+}
+
+impl Biquad {
+    fn new(b: [f64; 3], a0: f64, a1: f64, a2: f64) -> Self {
+        Self { b: b.map(|v| v / a0), a: [a1 / a0, a2 / a0], ..Self::default() }
+    }
+
+    fn run(&mut self, x: f64) -> f64 {
+        let y = self.b[0] * x + self.b[1] * self.x[0] + self.b[2] * self.x[1]
+            - self.a[0] * self.y[0]
+            - self.a[1] * self.y[1];
+        self.x = [x, self.x[0]];
+        self.y = [y, self.y[0]];
+        y
+    }
+}
+
+/// The K-weighting of ITU-R BS.1770: a high shelf (+4 dB above about 1.7 kHz) and a high pass
+/// (about 38 Hz), with the coefficients worked out for the sample rate.
+#[derive(Debug, Clone, Copy)]
+struct KWeighting {
+    shelf: Biquad,
+    high_pass: Biquad,
+}
+
+impl KWeighting {
+    fn new(sample_rate: u32) -> Self {
+        // The bilinear form libebur128 uses: at 48 kHz it gives the standard's table exactly.
+        let fs = f64::from(sample_rate);
+        let (f0, gain_db, q) = (1681.974450955533, 3.999843853973347, 0.7071752369554196);
+        let k = (std::f64::consts::PI * f0 / fs).tan();
+        let vh = 10f64.powf(gain_db / 20.0);
+        let vb = vh.powf(0.4996667741545416);
+        let shelf = Biquad::new(
+            [vh + vb * k / q + k * k, 2.0 * (k * k - vh), vh - vb * k / q + k * k],
+            1.0 + k / q + k * k,
+            2.0 * (k * k - 1.0),
+            1.0 - k / q + k * k,
+        );
+        let (f0, q) = (38.13547087602444, 0.5003270373238773);
+        let k = (std::f64::consts::PI * f0 / fs).tan();
+        let high_pass = Biquad::new(
+            [1.0, -2.0, 1.0],
+            1.0 + k / q + k * k,
+            2.0 * (k * k - 1.0),
+            1.0 - k / q + k * k,
+        );
+        Self { shelf, high_pass }
+    }
+
+    fn run(&mut self, x: f64) -> f64 {
+        self.high_pass.run(self.shelf.run(x))
+    }
+}
+
 struct LoudnessAccumulator {
+    /// None below 8 kHz, where the shelf frequency is above the Nyquist frequency.
+    weighting: Option<[KWeighting; 2]>,
     frames_per_block: u64,
     current_sum_square: f64,
     current_frames: u64,
@@ -62,6 +127,7 @@ impl LoudnessAccumulator {
         }
         let frames_per_block = (u64::from(sample_rate) * ENERGY_BLOCK_DURATION_MS / 1_000).max(1);
         Some(Self {
+            weighting: (sample_rate >= 8_000).then(|| [KWeighting::new(sample_rate); 2]),
             frames_per_block,
             current_sum_square: 0.0,
             current_frames: 0,
@@ -79,8 +145,10 @@ impl LoudnessAccumulator {
         // Source PCM is sanitized before summing. Keep the absolute maximum of
         // the mix: legitimate simultaneous voices must still trigger protection.
         self.peak_abs = self.peak_abs.max(left.abs()).max(right.abs());
-        let left = f64::from(left);
-        let right = f64::from(right);
+        let (left, right) = match &mut self.weighting {
+            Some([l, r]) => (l.run(f64::from(left)), r.run(f64::from(right))),
+            None => (f64::from(left), f64::from(right)),
+        };
         self.current_sum_square += left * left + right * right;
         self.current_frames += 1;
         if self.current_frames >= self.frames_per_block {
@@ -444,19 +512,42 @@ mod tests {
     use crate::sample::{DecodedSample, SampleBank};
 
     #[test]
-    fn play_normalization_gain_uses_minus_six_target() {
+    fn k_weighting_matches_the_48_khz_table() {
+        let k = KWeighting::new(48_000);
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        assert!(close(k.shelf.b[0], 1.53512485958697));
+        assert!(close(k.shelf.b[1], -2.69169618940638));
+        assert!(close(k.shelf.b[2], 1.19839281085285));
+        assert!(close(k.shelf.a[0], -1.69065929318241));
+        assert!(close(k.shelf.a[1], 0.73248077421585));
+        assert!(close(k.high_pass.a[0], -1.99004745483398));
+        assert!(close(k.high_pass.a[1], 0.99007225036621));
+    }
+
+    #[test]
+    fn a_997_hz_sine_reads_its_level_in_lufs() {
+        // BS.1770: a 997 Hz sine in both channels at -6 dBFS peak reads close to -6 LUFS
+        let rate = 48_000;
+        let mut meter = LoudnessAccumulator::new(rate).unwrap();
+        for n in 0..rate * 5 {
+            let v = 0.5 * (2.0 * std::f32::consts::PI * 997.0 * n as f32 / rate as f32).sin();
+            meter.push_stereo(v, v);
+        }
+        let lufs = meter.finish().unwrap().loudness_lufs;
+        assert!((lufs + 6.02).abs() < 0.1, "{lufs}");
+    }
+
+    #[test]
+    fn play_normalization_gain_only_turns_down_to_the_target() {
         let at_target = play_normalization_gain_for_loudness(PLAY_TARGET_LUFS);
         assert!((at_target - 1.0).abs() < 0.001);
 
-        let quieter = play_normalization_gain_for_loudness(-12.0);
+        let quieter = play_normalization_gain_for_loudness(PLAY_TARGET_LUFS - 6.0);
         assert!((quieter - 1.0).abs() < 0.001);
 
-        let louder = play_normalization_gain_for_loudness(0.0);
+        let louder = play_normalization_gain_for_loudness(PLAY_TARGET_LUFS + 6.0);
         assert!((louder - 10.0f32.powf(-6.0 / 20.0)).abs() < 0.001);
         assert!(louder < 1.0);
-
-        let play_gain = play_normalization_gain_for_loudness(-6.0);
-        assert!((play_gain - 1.0).abs() < 0.001);
     }
 
     #[test]
@@ -502,7 +593,13 @@ mod tests {
 
     #[test]
     fn preview_analysis_attenuates_loud_audio() {
-        let sample = DecodedSample { channels: 2, sample_rate: 48_000, frames: vec![0.5; 200] };
+        // a 1 kHz square wave: the K-weighting takes out a constant signal
+        let frames = (0..48_000).flat_map(|n| {
+            let v = if (n / 24) % 2 == 0 { 0.5 } else { -0.5 };
+            [v, v]
+        });
+        let sample =
+            DecodedSample { channels: 2, sample_rate: 48_000, frames: frames.collect() };
 
         let result = analyze_preview_loudness(&sample).unwrap();
         let normalized_loudness = result.loudness_lufs + 20.0 * result.normalization_gain.log10();
@@ -543,7 +640,7 @@ mod tests {
     fn corrupt_pcm_does_not_attenuate_the_entire_chart() {
         for channels in [1, 2, 3] {
             for offset in [0, 500] {
-                let mut frames = vec![0.2; 1_000 * channels as usize];
+                let mut frames = vec![0.05; 1_000 * channels as usize];
                 frames[offset..offset + 4].copy_from_slice(&[
                     6405.997,
                     f32::NAN,
@@ -552,7 +649,7 @@ mod tests {
                 ]);
                 let sample = DecodedSample { channels, sample_rate: 1_000, frames };
                 let direct = analyze_decoded_loudness(&sample).unwrap();
-                assert_eq!(direct.peak_abs, 0.2);
+                assert_eq!(direct.peak_abs, 0.05);
                 let mut bank = SampleBank::default();
                 bank.insert(SoundId(1), sample);
                 let mut chart = chart();
@@ -563,7 +660,7 @@ mod tests {
                     sound: SoundId(1),
                 });
                 let analysis = analyze_chart_loudness(&chart, &bank, 1_000).unwrap();
-                assert_eq!(analysis.peak_abs, 0.2);
+                assert_eq!(analysis.peak_abs, 0.05);
                 // This quiet fixture needs no attenuation, including at full output gain.
                 assert_eq!(play_normalization_gain_for_analysis(analysis), 1.0);
                 let mut engine = crate::engine::AudioEngine::new(1_000);
@@ -576,7 +673,7 @@ mod tests {
                 )]);
                 let mut output = vec![0.0; 2_000];
                 engine.render_stereo(0, &mut output);
-                assert!(output.iter().all(|v| v.is_finite() && v.abs() <= 0.2));
+                assert!(output.iter().all(|v| v.is_finite() && v.abs() <= 0.05));
             }
         }
     }
@@ -633,8 +730,8 @@ mod tests {
     #[test]
     fn preview_short_term_guard_is_stricter_than_long_form_audio() {
         let sample_rate = 1_000;
-        let mut frames = stereo_frames(0.5, 3 * sample_rate as usize);
-        frames.extend(stereo_frames(0.2, 30 * sample_rate as usize));
+        let mut frames = stereo_frames(0.15, 3 * sample_rate as usize);
+        frames.extend(stereo_frames(0.05, 30 * sample_rate as usize));
         let sample = DecodedSample { channels: 2, sample_rate, frames };
 
         let preview = analyze_preview_loudness(&sample).unwrap();

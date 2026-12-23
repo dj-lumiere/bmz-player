@@ -93,6 +93,41 @@ impl SettingsEntryId {
         Self::HideAutoScratchNotes,
     ];
 
+    /// The ASSIST folder under the Melodia rule. The wider judge is the last entry.
+    pub const MELODIA_ASSIST_ENTRIES: &'static [Self] = &[
+        Self::AssistJudgeArea,
+        Self::AssistMarkNote,
+        Self::AssistBpmGuide,
+        Self::AssistScrollMode,
+        Self::AssistNoteQuantize,
+        Self::AssistLongNoteMode,
+        Self::AssistMineMode,
+        Self::AssistChordThinning,
+        Self::AssistAutoScratch,
+        Self::HideAutoScratchNotes,
+        Self::AssistAutoLnEnd,
+        Self::AssistExpandJudge,
+    ];
+
+    pub const LANE_AUTO_ENTRIES: &'static [Self] = &[
+        Self::LaneAutoScratch,
+        Self::LaneAutoKey1,
+        Self::LaneAutoKey2,
+        Self::LaneAutoKey3,
+        Self::LaneAutoKey4,
+        Self::LaneAutoKey5,
+        Self::LaneAutoKey6,
+        Self::LaneAutoKey7,
+        Self::LaneAutoKey8,
+        Self::LaneAutoKey9,
+        Self::LaneAutoKey10,
+        Self::LaneAutoKey11,
+        Self::LaneAutoKey12,
+        Self::LaneAutoKey13,
+        Self::LaneAutoKey14,
+        Self::LaneAutoScratch2,
+    ];
+
     pub const ASSIST_NOTE_ENTRIES: &'static [Self] = &[
         Self::AssistScrollSection,
         Self::AssistScrollRate,
@@ -219,6 +254,8 @@ impl SettingsEntryId {
         Self::PLAY_ENTRIES.contains(&self)
             || Self::SEVEN_TO_NINE_ENTRIES.contains(&self)
             || Self::ASSIST_ENTRIES.contains(&self)
+            || Self::MELODIA_ASSIST_ENTRIES.contains(&self)
+            || Self::LANE_AUTO_ENTRIES.contains(&self)
             || Self::ASSIST_NOTE_ENTRIES.contains(&self)
             || Self::ASSIST_JUDGE_ENTRIES.contains(&self)
             || matches!(self, Self::SuddenEnabled | Self::HiddenEnabled)
@@ -269,6 +306,25 @@ impl SettingsEntryId {
             Self::AssistMarkNote => "MARK NOTE",
             Self::AssistBpmGuide => "BPM GUIDE",
             Self::AssistAutoScratch => "AUTO SCRATCH",
+            Self::AssistNoteQuantize => "NOTE QUANTIZE",
+            Self::AssistChordThinning => "CHORD THINNING",
+            Self::AssistAutoLnEnd => "AUTO LN END",
+            Self::LaneAutoScratch => "AUTO SCRATCH",
+            Self::LaneAutoKey1 => "AUTO KEY 1",
+            Self::LaneAutoKey2 => "AUTO KEY 2",
+            Self::LaneAutoKey3 => "AUTO KEY 3",
+            Self::LaneAutoKey4 => "AUTO KEY 4",
+            Self::LaneAutoKey5 => "AUTO KEY 5",
+            Self::LaneAutoKey6 => "AUTO KEY 6",
+            Self::LaneAutoKey7 => "AUTO KEY 7",
+            Self::LaneAutoKey8 => "AUTO KEY 8",
+            Self::LaneAutoKey9 => "AUTO KEY 9",
+            Self::LaneAutoKey10 => "AUTO KEY 10",
+            Self::LaneAutoKey11 => "AUTO KEY 11",
+            Self::LaneAutoKey12 => "AUTO KEY 12",
+            Self::LaneAutoKey13 => "AUTO KEY 13",
+            Self::LaneAutoKey14 => "AUTO KEY 14",
+            Self::LaneAutoScratch2 => "AUTO SCRATCH 2",
             Self::HideAutoScratchNotes => "HIDE AUTO SCRATCH NOTES",
             Self::AssistScrollMode => "SCROLL",
             Self::AssistLongNoteMode => "LONGNOTE",
@@ -375,6 +431,14 @@ impl SettingsEntryId {
         if self == Self::AssistAutoScratch && profile.play.rule_mode == RuleMode::Melodia {
             return "settings-entry-description-assist-auto-scratch-melodia";
         }
+        if profile.play.rule_mode == RuleMode::Melodia {
+            match self {
+                Self::AssistExpandJudge => {
+                    return "settings-entry-description-assist-expand-judge-melodia";
+                }
+                _ => {}
+            }
+        }
         self.description_key()
     }
 
@@ -426,6 +490,25 @@ impl SettingsEntryId {
             Self::AssistJudgeArea => "settings-entry-description-assist-judge-area",
             Self::AssistMarkNote => "settings-entry-description-assist-mark-note",
             Self::AssistBpmGuide => "settings-entry-description-assist-bpm-guide",
+            Self::AssistNoteQuantize => "settings-entry-description-assist-note-quantize",
+            Self::AssistChordThinning => "settings-entry-description-assist-chord-thinning",
+            Self::AssistAutoLnEnd => "settings-entry-description-assist-auto-ln-end",
+            Self::LaneAutoScratch
+            | Self::LaneAutoKey1
+            | Self::LaneAutoKey2
+            | Self::LaneAutoKey3
+            | Self::LaneAutoKey4
+            | Self::LaneAutoKey5
+            | Self::LaneAutoKey6
+            | Self::LaneAutoKey7
+            | Self::LaneAutoKey8
+            | Self::LaneAutoKey9
+            | Self::LaneAutoKey10
+            | Self::LaneAutoKey11
+            | Self::LaneAutoKey12
+            | Self::LaneAutoKey13
+            | Self::LaneAutoKey14
+            | Self::LaneAutoScratch2 => "settings-entry-description-assist-lane-auto",
             Self::AssistAutoScratch => "settings-entry-description-assist-auto-scratch",
             Self::HideAutoScratchNotes => "settings-entry-description-hide-auto-scratch-notes",
             Self::AssistScrollMode => "settings-entry-description-assist-scroll-mode",

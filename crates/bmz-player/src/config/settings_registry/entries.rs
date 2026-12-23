@@ -470,6 +470,158 @@ define_settings! {
         },
         format: |profile| format_bool_on_off(profile.play.assist.bpm_guide),
     }
+    AssistNoteQuantize(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, delta| {
+            profile.play.assist.note_quantize = profile.play.assist.note_quantize.step(delta);
+            true
+        },
+        format: |profile| profile.play.assist.note_quantize.label().to_string(),
+    }
+    AssistChordThinning(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.chord_thinning = !profile.play.assist.chord_thinning;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.chord_thinning),
+    }
+    AssistAutoLnEnd(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.auto_ln_end = !profile.play.assist.auto_ln_end;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.auto_ln_end),
+    }
+    LaneAutoScratch(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 0;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 0) != 0),
+    }
+    LaneAutoKey1(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 1;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 1) != 0),
+    }
+    LaneAutoKey2(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 2;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 2) != 0),
+    }
+    LaneAutoKey3(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 3;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 3) != 0),
+    }
+    LaneAutoKey4(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 4;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 4) != 0),
+    }
+    LaneAutoKey5(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 5;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 5) != 0),
+    }
+    LaneAutoKey6(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 6;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 6) != 0),
+    }
+    LaneAutoKey7(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 7;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 7) != 0),
+    }
+    LaneAutoKey8(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 8;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 8) != 0),
+    }
+    LaneAutoKey9(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 9;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 9) != 0),
+    }
+    LaneAutoKey10(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 10;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 10) != 0),
+    }
+    LaneAutoKey11(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 11;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 11) != 0),
+    }
+    LaneAutoKey12(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 12;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 12) != 0),
+    }
+    LaneAutoKey13(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 13;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 13) != 0),
+    }
+    LaneAutoKey14(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 14;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 14) != 0),
+    }
+    LaneAutoScratch2(AssistOptionConfig) {
+        value: [field play.assist],
+        adjust: |profile, _delta| {
+            profile.play.assist.lane_auto ^= 1 << 15;
+            true
+        },
+        format: |profile| format_bool_on_off(profile.play.assist.lane_auto & (1 << 15) != 0),
+    }
     AssistAutoScratch((bool, DoubleOptionConfig)) {
         value: [access |profile| (profile.play.assist.auto_scratch, profile.play.double_option), |profile, value| { profile.play.assist.auto_scratch = value.0; profile.play.double_option = value.1; }],
         adjust: |profile, _delta| {

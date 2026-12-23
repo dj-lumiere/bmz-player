@@ -1,4 +1,5 @@
 use bmz_core::lane::KeyMode;
+use bmz_gameplay::rule::RuleMode;
 use bmz_render::scene::SelectRowKind;
 
 use crate::config::app_config::{AppConfig, AudioBackend, AudioBufferSizeMode};
@@ -23,6 +24,7 @@ const CONFIG_PLAY_SEVEN_TO_NINE_PATH: &str = "bmz-settings:play:seven-to-nine";
 const CONFIG_PLAY_ASSIST_PATH: &str = "bmz-settings:play:assist";
 const CONFIG_PLAY_ASSIST_NOTE_PATH: &str = "bmz-settings:play:assist:note";
 const CONFIG_PLAY_ASSIST_JUDGE_PATH: &str = "bmz-settings:play:assist:judge";
+const CONFIG_PLAY_ASSIST_LANE_PATH: &str = "bmz-settings:play:assist:lane";
 const CONFIG_DISPLAY_PATH: &str = "bmz-settings:display";
 const CONFIG_VIDEO_PATH: &str = "bmz-settings:video";
 const CONFIG_INPUT_PATH: &str = "bmz-settings:input";
@@ -45,6 +47,7 @@ pub enum SettingsPath<'a> {
     PlayAssist,
     PlayAssistNote,
     PlayAssistJudge,
+    PlayAssistLane,
     Display,
     Video,
     Input,
@@ -71,6 +74,7 @@ pub fn parse_settings_path(path: &str) -> Option<SettingsPath<'_>> {
         "play:assist" => Some(SettingsPath::PlayAssist),
         "play:assist:note" => Some(SettingsPath::PlayAssistNote),
         "play:assist:judge" => Some(SettingsPath::PlayAssistJudge),
+        "play:assist:lane" => Some(SettingsPath::PlayAssistLane),
         "display" => Some(SettingsPath::Display),
         "video" => Some(SettingsPath::Video),
         "input" => Some(SettingsPath::Input),
@@ -123,6 +127,9 @@ pub fn settings_breadcrumb_for_locale(path: &str, locale: AppLocale) -> String {
         Some(SettingsPath::PlayAssistJudge) => {
             assist_breadcrumb(&root, text, "settings-category-assist-judge")
         }
+        Some(SettingsPath::PlayAssistLane) => {
+            assist_breadcrumb(&root, text, "settings-category-assist-lane")
+        }
         Some(SettingsPath::Display) => breadcrumb(&root, &text.text("settings-category-display")),
         Some(SettingsPath::Video) => breadcrumb(&root, &text.text("settings-video-title")),
         Some(SettingsPath::Input) => breadcrumb(&root, &text.text("settings-category-input")),
@@ -167,6 +174,7 @@ pub fn settings_folder_name_for_locale(path: &str, locale: AppLocale) -> String 
         Some(SettingsPath::PlayAssist) => "settings-category-assist",
         Some(SettingsPath::PlayAssistNote) => "settings-category-assist-note",
         Some(SettingsPath::PlayAssistJudge) => "settings-category-assist-judge",
+        Some(SettingsPath::PlayAssistLane) => "settings-category-assist-lane",
         Some(SettingsPath::Display) => "settings-category-display",
         Some(SettingsPath::Video) => "settings-video-title",
         Some(SettingsPath::Input) => "settings-category-input",
@@ -363,7 +371,10 @@ pub fn load_settings_items_for_config(
         Some(SettingsPath::Judge) => config_items(SettingsEntryId::JUDGE_ENTRIES),
         Some(SettingsPath::Play) => play_items(locale),
         Some(SettingsPath::PlaySevenToNine) => config_items(SettingsEntryId::SEVEN_TO_NINE_ENTRIES),
-        Some(SettingsPath::PlayAssist) => assist_items(locale),
+        Some(SettingsPath::PlayAssist) => {
+            assist_items(locale, profile_config.play.rule_mode == RuleMode::Melodia)
+        }
+        Some(SettingsPath::PlayAssistLane) => config_items(SettingsEntryId::LANE_AUTO_ENTRIES),
         Some(SettingsPath::PlayAssistNote) => config_items(SettingsEntryId::ASSIST_NOTE_ENTRIES),
         Some(SettingsPath::PlayAssistJudge) => config_items(SettingsEntryId::ASSIST_JUDGE_ENTRIES),
         Some(SettingsPath::Display) => display_items(profile_config),
@@ -450,8 +461,26 @@ fn play_items(locale: AppLocale) -> Vec<SelectItem> {
     items
 }
 
-fn assist_items(locale: AppLocale) -> Vec<SelectItem> {
+fn assist_items(locale: AppLocale, melodia: bool) -> Vec<SelectItem> {
     let text = Localizer::new(locale);
+    if melodia {
+        let mut items = config_items(SettingsEntryId::MELODIA_ASSIST_ENTRIES);
+        // The wider judge stays the last row.
+        let wide = items.pop();
+        items.push(settings_folder(
+            CONFIG_PLAY_ASSIST_LANE_PATH,
+            text.text("settings-category-assist-lane"),
+        ));
+        items.insert(
+            0,
+            settings_folder(
+                CONFIG_PLAY_ASSIST_NOTE_PATH,
+                text.text("settings-category-assist-note"),
+            ),
+        );
+        items.extend(wide);
+        return items;
+    }
     let mut items = config_items(SettingsEntryId::ASSIST_ENTRIES);
     items.push(settings_folder(
         CONFIG_PLAY_ASSIST_NOTE_PATH,

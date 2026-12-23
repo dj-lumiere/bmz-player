@@ -144,6 +144,61 @@ impl SettingsPage {
         })
     }
 
+    /// The glyph and colour of the page's sidebar icon.
+    fn icon(self) -> (&'static str, egui::Color32) {
+        use egui::Color32 as C;
+        match self {
+            Self::General => ("⚙", C::from_rgb(132, 120, 168)),
+            Self::Profile => ("👤", C::from_rgb(236, 92, 170)),
+            Self::Audio => ("🎵", C::from_rgb(74, 214, 128)),
+            Self::Video => ("🖵", C::from_rgb(90, 150, 255)),
+            Self::InputDevices => ("🎮", C::from_rgb(255, 200, 64)),
+            Self::KeyConfig => ("⌨", C::from_rgb(255, 170, 64)),
+            Self::Play => ("▶", C::from_rgb(168, 85, 247)),
+            Self::Select => ("☰", C::from_rgb(86, 214, 255)),
+            Self::Skin => ("✨", C::from_rgb(255, 110, 190)),
+            Self::Library => ("📁", C::from_rgb(64, 200, 190)),
+            Self::Tables => ("📊", C::from_rgb(255, 140, 90)),
+            Self::Ir => ("🌐", C::from_rgb(120, 120, 255)),
+            Self::Integration => ("⏺", C::from_rgb(255, 90, 110)),
+            Self::Import => ("📥", C::from_rgb(110, 200, 120)),
+            Self::Licenses => ("📄", C::from_rgb(120, 116, 140)),
+            Self::Downloads => ("⬇", C::from_rgb(86, 214, 255)),
+            Self::SongMerge => ("🔀", C::from_rgb(64, 200, 190)),
+            Self::CourseEditor => ("🏁", C::from_rgb(168, 85, 247)),
+            Self::RandomTrainer => ("🎲", C::from_rgb(255, 200, 64)),
+            Self::VideoExport => ("🎬", C::from_rgb(255, 90, 110)),
+            Self::Debug => ("🐛", C::from_rgb(120, 116, 140)),
+        }
+    }
+
+    /// The one line under the page name in the sidebar: what the page holds.
+    fn summary(self, text: Localizer) -> String {
+        text.text(match self {
+            Self::General => "settings-summary-general",
+            Self::Profile => "settings-summary-profile",
+            Self::Audio => "settings-summary-audio",
+            Self::Video => "settings-summary-video",
+            Self::InputDevices => "settings-summary-input",
+            Self::KeyConfig => "settings-summary-key-config",
+            Self::Play => "settings-summary-play",
+            Self::Select => "settings-summary-select",
+            Self::Skin => "settings-summary-skin",
+            Self::Library => "settings-summary-library",
+            Self::Integration => "settings-summary-integration",
+            Self::Import => "settings-summary-import",
+            Self::Tables => "settings-summary-tables",
+            Self::Ir => "settings-summary-ir",
+            Self::Licenses => "settings-summary-licenses",
+            Self::Downloads => "settings-summary-downloads",
+            Self::SongMerge => "settings-summary-song-merge",
+            Self::CourseEditor => "settings-summary-course-editor",
+            Self::RandomTrainer => "settings-summary-random-trainer",
+            Self::VideoExport => "settings-summary-video-export",
+            Self::Debug => "settings-summary-debug",
+        })
+    }
+
     fn subpages(self) -> &'static [&'static str] {
         match self {
             Self::Import => &["settings-score-import-title", "settings-nav-replay-import"],
@@ -437,7 +492,12 @@ impl SettingsSection {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     super::theme::title_mark(ui);
-                    ui.strong(&self.title);
+                    ui.label(
+                        egui::RichText::new(&self.title)
+                            .size(18.0)
+                            .strong()
+                            .color(ui.visuals().strong_text_color()),
+                    );
                     ui.weak(&self.scope);
                 });
                 ui.add_space(4.0);
@@ -470,14 +530,24 @@ pub(super) fn build_menu_window(
             });
         return false;
     }
+    // The menu fills most of the screen, centered, like a full screen settings page.
+    let screen = ctx.content_rect();
+    let menu_size = egui::vec2(
+        (screen.width() - 160.0).max(900.0),
+        (screen.height() - 150.0).max(650.0),
+    );
+    let menu_pos = egui::pos2(
+        screen.center().x - menu_size.x / 2.0,
+        screen.center().y - menu_size.y / 2.0 - 20.0,
+    );
     let mut window = localized_sized_panel_window(
         MENU_WINDOW_ID,
         tr!(text, "menu-title"),
         ctx,
         open,
-        900.0,
-        650.0,
-        egui::pos2(220.0, 32.0),
+        menu_size.x,
+        menu_size.y,
+        menu_pos,
     )
     .collapsible(true);
     let docked_id = egui::Id::new("skin_panel_docked");
@@ -500,8 +570,17 @@ pub(super) fn build_menu_window(
         ctx.data_mut(|data| data.insert_temp(docked_id, false));
     }
     window.show(ctx, |ui| {
-        ui.label(format!("{}: {profile_name}", tr!(text, "settings-nav-profile")));
-        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(format!(
+                    "{}: {profile_name}",
+                    tr!(text, "settings-nav-profile")
+                ))
+                .size(17.0)
+                .color(ui.visuals().strong_text_color()),
+            );
+        });
+        ui.add_space(4.0);
         let mut navigation = SettingsNavigation::load(ctx);
         let body_height = (ui.available_height() - 60.0).max(40.0);
         ui.allocate_ui_with_layout(
@@ -511,8 +590,9 @@ pub(super) fn build_menu_window(
                 // 狭い画面ではカテゴリ選択を本文上部の ComboBox に移す。
                 let compact = ui.available_width() < 640.0;
                 if !compact {
+                    let sidebar_width = (ui.available_width() * 0.27).clamp(220.0, 470.0);
                     ui.allocate_ui_with_layout(
-                        egui::vec2(170.0, body_height),
+                        egui::vec2(sidebar_width, body_height),
                         egui::Layout::top_down(egui::Align::Min),
                         |ui| {
                             egui::ScrollArea::vertical()
@@ -520,7 +600,7 @@ pub(super) fn build_menu_window(
                                 .max_height((body_height - 64.0).max(0.0))
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
-                                    ui.set_width(160.0);
+                                    ui.set_width(sidebar_width - 12.0);
                                     for page in SettingsPage::ALL {
                                         if page == SettingsPage::Licenses || page.is_tool() {
                                             continue;
@@ -540,10 +620,13 @@ pub(super) fn build_menu_window(
                             nav_tab(ui, &mut navigation.page, SettingsPage::Licenses, text);
                         },
                     );
-                    ui.separator();
+                    ui.add_space(8.0);
                 }
+                let detail_width = ui.available_width();
+                super::theme::detail_frame(ui.style()).show(ui, |ui| {
+                let inner_height = (body_height - 32.0).max(40.0);
                 ui.allocate_ui_with_layout(
-                    egui::vec2(ui.available_width(), body_height),
+                    egui::vec2(detail_width - 32.0, inner_height),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         if compact {
@@ -563,12 +646,17 @@ pub(super) fn build_menu_window(
                             });
                         } else {
                             ui.horizontal(|ui| {
-                                super::theme::title_mark(ui);
-                                ui.heading(
+                                let (glyph, color) = navigation.page.icon();
+                                super::theme::icon_tile(ui, glyph, color, 40.0);
+                                ui.add_space(4.0);
+                                ui.label(
                                     egui::RichText::new(navigation.page.label(text))
+                                        .size(26.0)
+                                        .strong()
                                         .color(ui.visuals().strong_text_color()),
                                 );
                             });
+                            ui.add_space(6.0);
                         }
                         let subpages = navigation.page.subpages();
                         if !subpages.is_empty() {
@@ -610,9 +698,10 @@ pub(super) fn build_menu_window(
                         }
                     },
                 );
+                });
             },
         );
-        ui.separator();
+        ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             let feedback = SettingsFeedback::load(ctx);
             if let Some(error) = &feedback.error {
@@ -630,18 +719,64 @@ pub(super) fn build_menu_window(
             .is_some_and(|state| state.is_open())
 }
 
-/// One page of the menu sidebar: a full width pill, filled with the accent when selected.
+/// One page of the menu sidebar: a card with the page icon, its name and a one line
+/// summary, outlined in the page colour when selected.
 fn nav_tab(ui: &mut egui::Ui, current: &mut SettingsPage, page: SettingsPage, text: Localizer) {
     let selected = *current == page;
-    let mut label = egui::RichText::new(page.label(text));
-    if selected {
-        label = label.strong();
+    let (glyph, color) = page.icon();
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 62.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let visuals = ui.visuals();
+        if selected {
+            painter.rect(
+                rect,
+                14.0,
+                color.gamma_multiply(0.16),
+                egui::Stroke::new(2.0_f32, color.gamma_multiply(0.9)),
+                egui::StrokeKind::Inside,
+            );
+        } else if response.hovered() || response.has_focus() {
+            painter.rect(
+                rect,
+                14.0,
+                visuals.widgets.hovered.bg_fill.gamma_multiply(0.7),
+                visuals.widgets.hovered.bg_stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        let tile = egui::Rect::from_center_size(
+            egui::pos2(rect.left() + 32.0, rect.center().y),
+            egui::vec2(40.0, 40.0),
+        );
+        super::theme::paint_icon_tile(painter, tile, glyph, color);
+        let text_left = tile.right() + 14.0;
+        let clip = egui::Rect::from_min_max(egui::pos2(text_left, rect.top()), rect.max);
+        let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
+        painter.text(
+            egui::pos2(text_left, rect.center().y - 1.0),
+            egui::Align2::LEFT_BOTTOM,
+            page.label(text),
+            egui::FontId::proportional(18.0),
+            visuals.strong_text_color(),
+        );
+        painter.text(
+            egui::pos2(text_left, rect.center().y + 3.0),
+            egui::Align2::LEFT_TOP,
+            page.summary(text),
+            egui::FontId::proportional(13.0),
+            visuals.weak_text_color(),
+        );
     }
-    let button =
-        egui::Button::selectable(selected, label).min_size(egui::vec2(ui.available_width(), 0.0));
-    if ui.add(button).clicked() {
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, page.label(text))
+    });
+    if response.clicked() {
         *current = page;
     }
+    ui.add_space(2.0);
 }
 
 fn build_manual_button(ui: &mut egui::Ui, text: Localizer) {
@@ -954,7 +1089,8 @@ mod tests {
     fn tool_pages_follow_settings_and_manual_sits_above_licenses() {
         let ctx = egui::Context::default();
         let text = Localizer::new(AppLocale::En);
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+        // Tall enough that the whole sidebar shows without scrolling.
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 1800.0));
         let keys = [
             "settings-nav-general",
             "settings-nav-import",

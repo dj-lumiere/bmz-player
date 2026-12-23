@@ -82,21 +82,21 @@ pub(super) fn apply_to_style(style: &mut egui::Style) {
     style.visuals = visuals;
 
     let spacing = &mut style.spacing;
-    spacing.item_spacing = vec2(8.0, 7.0);
-    spacing.button_padding = vec2(12.0, 4.0);
+    spacing.item_spacing = vec2(8.0, 8.0);
+    spacing.button_padding = vec2(14.0, 5.0);
     spacing.window_margin = Margin::same(14);
     spacing.menu_margin = Margin::same(8);
     spacing.indent = 16.0;
-    spacing.interact_size.y = 24.0;
+    spacing.interact_size.y = 28.0;
     spacing.combo_width = 120.0;
     spacing.scroll.bar_width = 8.0;
     spacing.scroll.floating = true;
 
     style.text_styles = [
-        (TextStyle::Small, FontId::new(12.0, FontFamily::Proportional)),
-        (TextStyle::Body, FontId::new(14.5, FontFamily::Proportional)),
-        (TextStyle::Button, FontId::new(14.5, FontFamily::Proportional)),
-        (TextStyle::Heading, FontId::new(21.0, FontFamily::Proportional)),
+        (TextStyle::Small, FontId::new(13.0, FontFamily::Proportional)),
+        (TextStyle::Body, FontId::new(16.0, FontFamily::Proportional)),
+        (TextStyle::Button, FontId::new(16.0, FontFamily::Proportional)),
+        (TextStyle::Heading, FontId::new(22.0, FontFamily::Proportional)),
         (TextStyle::Monospace, FontId::new(13.0, FontFamily::Monospace)),
     ]
     .into();
@@ -115,6 +115,33 @@ pub(super) fn card_frame(style: &egui::Style) -> egui::Frame {
             spread: 0,
             color: Color32::from_black_alpha(70),
         })
+}
+
+/// The frame of the menu's detail side: a large rounded panel holding the page.
+pub(super) fn detail_frame(style: &egui::Style) -> egui::Frame {
+    egui::Frame::new()
+        .fill(Color32::from_rgb(25, 21, 45))
+        .stroke(style.visuals.widgets.noninteractive.bg_stroke)
+        .corner_radius(CornerRadius::same(20))
+        .inner_margin(Margin::same(16))
+}
+
+/// A rounded square in the page colour with a white glyph, allocated in the layout.
+pub(super) fn icon_tile(ui: &mut egui::Ui, glyph: &str, color: Color32, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());
+    paint_icon_tile(ui.painter(), rect, glyph, color);
+}
+
+/// Paints a page icon: a rounded square in the page colour with a white glyph.
+pub(super) fn paint_icon_tile(painter: &egui::Painter, rect: egui::Rect, glyph: &str, color: Color32) {
+    painter.rect_filled(rect, rect.height() * 0.28, color);
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        FontId::proportional(rect.height() * 0.52),
+        TEXT_STRONG,
+    );
 }
 
 /// A short accent bar in front of a section title.

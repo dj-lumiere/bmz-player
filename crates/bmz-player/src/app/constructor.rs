@@ -462,6 +462,7 @@ impl WinitApp {
                 course_abort_hold_started_at: None,
                 pause: None,
                 quick_restart: None,
+                exit_chord: Default::default(),
                 practice_session: None,
                 pending_practice_audio: None,
                 previous_play_pcm: None,

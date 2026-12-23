@@ -67,6 +67,13 @@ pub(in crate::app) fn apply_pending_play_lane_action_to_state(
         PlayLaneAction::AnalogLaneCoverDelta(delta) => {
             apply_pending_lane_cover_delta(lane, profile, now_bpm, delta, true)
         }
+        PlayLaneAction::LiftDelta(delta) => {
+            lane.lift_enabled = true;
+            lane.lift = (lane.lift + delta).clamp(0.0, (1.0 - lane.lane_cover).clamp(0.0, 1.0));
+            if lane.hispeed_auto_adjust {
+                lane.refresh_floating_hispeed(now_bpm, false);
+            }
+        }
         PlayLaneAction::GreenNumberDelta(delta) => {
             if lane.floating_policy == FloatingPolicy::Disabled {
                 return false;
@@ -247,6 +254,16 @@ pub(in crate::app) fn apply_play_lane_action_to_session(
             true,
             hispeed_steps.cover,
         ),
+        PlayLaneAction::LiftDelta(delta) => {
+            session.lift_enabled = true;
+            session.lift =
+                (session.lift + delta).clamp(0.0, (1.0 - session.lane_cover).clamp(0.0, 1.0));
+            if session.hispeed_auto_adjust && session.hispeed_mode == HispeedMode::Floating {
+                let now = session.audio_clock.now();
+                session.hispeed = hispeed_for_green_number(session, 0.0, now);
+            }
+            true
+        }
         PlayLaneAction::GreenNumberDelta(delta) => {
             let changed = apply_green_number_step_to_session(session, delta, false);
             if changed && session.rule_mode == bmz_gameplay::rule::RuleMode::Melodia {

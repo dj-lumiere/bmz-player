@@ -25,7 +25,10 @@ pub(in crate::app) fn play_option_control_for_input(
     let play_input = play_input?;
     let control = input.play()?;
     let resolved = control.lane();
-    if resolved.is_none() && ((e1_held && control.is_e2()) || (e2_held && control.is_play_start()))
+    // Under Melodia E1+E2 is the pause chord, so it does not switch the speed mode.
+    if !play_input.melodia()
+        && resolved.is_none()
+        && ((e1_held && control.is_e2()) || (e2_held && control.is_play_start()))
     {
         return Some(PlayOptionControl::ToggleHispeedMode);
     }
@@ -76,6 +79,13 @@ pub(in crate::app) fn play_option_control_for_input(
     match (e1_held, direction) {
         (true, ScratchDirection::Up) => Some(PlayOptionControl::LaneCover(LaneCoverChange::Up)),
         (true, ScratchDirection::Down) => Some(PlayOptionControl::LaneCover(LaneCoverChange::Down)),
+        // Under Melodia E2 + scratch moves the LIFT.
+        (false, ScratchDirection::Up) if play_input.melodia() => {
+            Some(PlayOptionControl::Lift(LaneCoverChange::Up))
+        }
+        (false, ScratchDirection::Down) if play_input.melodia() => {
+            Some(PlayOptionControl::Lift(LaneCoverChange::Down))
+        }
         (false, ScratchDirection::Up) => {
             Some(PlayOptionControl::GreenNumber(GreenNumberChange::Up))
         }

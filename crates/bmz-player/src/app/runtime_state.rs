@@ -238,6 +238,8 @@ pub(super) struct PlayRuntimeState {
     pub(super) pause: Option<super::play_pause::PlayPause>,
     /// Restart this way once the aborted play has been saved.
     pub(super) quick_restart: Option<ResultRetryMode>,
+    /// The E1+E2 press, double press and hold of a pausable play.
+    pub(super) exit_chord: super::play_pause::ExitChord,
     /// CLI または選曲スキンの PRACTICE 操作から入ったプラクティスセッション。
     pub(super) practice_session: Option<PracticeSession>,
     /// 次の `RunningPlaySession::start` で使う chart zero（区間先頭の 1 秒前）。

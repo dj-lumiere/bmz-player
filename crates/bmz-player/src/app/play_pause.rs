@@ -12,6 +12,74 @@ pub(super) const PAUSE_RESUME_COUNTDOWN: Duration = Duration::from_secs(3);
 /// How long E2+E3 is held to abort a course.
 pub(super) const COURSE_ABORT_CHORD_HOLD: Duration = Duration::from_secs(2);
 
+/// A second E1+E2 press this soon after the first aborts the play instead of pausing.
+pub(super) const EXIT_CHORD_DOUBLE_WINDOW: Duration = Duration::from_millis(350);
+
+/// How long E1+E2 is held for a quick restart.
+pub(super) const QUICK_RESTART_HOLD: Duration = Duration::from_secs(2);
+
+/// What the E1+E2 chord of a pausable play asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ChordAction {
+    /// One press: pause, or resume when paused.
+    Pause,
+    /// Two quick presses.
+    Abort,
+    /// A long hold.
+    QuickRestart,
+}
+
+/// Tells one E1+E2 press from a double press and a hold. A single press acts only once
+/// the double press window is over and the chord is let go.
+#[derive(Debug, Default)]
+pub(super) struct ExitChord {
+    held: bool,
+    pressed_at: Option<Instant>,
+    pending_single: Option<Instant>,
+}
+
+impl ExitChord {
+    /// Forgets presses made so far. A chord still held does not count as a new press.
+    pub(super) fn reset(&mut self, held: bool) {
+        *self = Self { held, ..Self::default() };
+    }
+
+    /// Takes whether E1 and E2 are both held now and returns the action that is due.
+    pub(super) fn update(&mut self, held: bool, now: Instant) -> Option<ChordAction> {
+        let pressed = held && !self.held;
+        let released = !held && self.held;
+        self.held = held;
+        if pressed {
+            if self
+                .pending_single
+                .take()
+                .is_some_and(|at| now.duration_since(at) < EXIT_CHORD_DOUBLE_WINDOW)
+            {
+                self.pressed_at = None;
+                return Some(ChordAction::Abort);
+            }
+            self.pressed_at = Some(now);
+        }
+        if released && let Some(at) = self.pressed_at.take() {
+            self.pending_single = Some(at);
+        }
+        if held && self.pressed_at.is_some_and(|at| now.duration_since(at) >= QUICK_RESTART_HOLD) {
+            self.pressed_at = None;
+            self.pending_single = None;
+            return Some(ChordAction::QuickRestart);
+        }
+        if !held
+            && self
+                .pending_single
+                .is_some_and(|at| now.duration_since(at) >= EXIT_CHORD_DOUBLE_WINDOW)
+        {
+            self.pending_single = None;
+            return Some(ChordAction::Pause);
+        }
+        None
+    }
+}
+
 /// The pause instant is this far ahead of now, so the gameplay thread never has to step back.
 const PAUSE_LEAD_US: i64 = 2_000;
 
@@ -28,8 +96,6 @@ pub(super) struct PlayPause {
     /// Lane inputs held when the play was paused.
     held_lane_inputs: Vec<(DeviceId, PhysicalControl)>,
     tap: Option<PauseTap>,
-    /// Whether E2+E3 was held at the last input, so only a new chord resumes.
-    chord_held: bool,
     /// When the pause or its countdown last changed. E1 / E2 taps right after it are the
     /// pause chord being let go, not a restart.
     changed_at: Instant,
@@ -124,7 +190,6 @@ impl WinitApp {
                 .cloned()
                 .collect()
         });
-        let (_, e2_held, e3_held) = self.physical_play_control_holds();
         let Some(active) = &mut self.play.active_play else {
             return;
         };
@@ -138,7 +203,6 @@ impl WinitApp {
             resume_at: None,
             held_lane_inputs,
             tap: None,
-            chord_held: e2_held && e3_held,
             changed_at: Instant::now(),
         });
         self.clear_play_control_holds();
@@ -242,8 +306,29 @@ impl WinitApp {
         true
     }
 
-    /// Input of a paused play: resume, or restart with E1 / E2. All other input is dropped.
-    /// The E1+E2 abort hold is timed by the frame update.
+    /// Runs the E1+E2 chord of a pausable play. Returns whether the play was ended.
+    pub(super) fn update_exit_chord(&mut self) -> bool {
+        let (e1_held, e2_held, _) = self.physical_play_control_holds();
+        let held = e1_held && e2_held;
+        if self.play.pause.is_none() && !self.can_pause_play() {
+            self.play.exit_chord.reset(held);
+            return false;
+        }
+        match self.play.exit_chord.update(held, Instant::now()) {
+            Some(ChordAction::Pause) => {
+                self.toggle_play_pause();
+                false
+            }
+            Some(ChordAction::Abort) => self.end_play_as_abort(None),
+            Some(ChordAction::QuickRestart) => {
+                self.end_play_as_abort(Some(ResultRetryMode::SameArrange))
+            }
+            None => false,
+        }
+    }
+
+    /// Input of a paused play: Escape or E1+E2 resumes, E1 or E2 alone restarts.
+    /// All other input is dropped.
     pub(super) fn route_paused_play_input(&mut self, input: &ResolvedInput) {
         self.sync_play_control_holds_from_pressed_controls();
         let holds = (self.play.play_e1_held, self.play.play_e2_held, self.play.play_e3_held);
@@ -261,15 +346,14 @@ impl WinitApp {
         let Some(pause) = &mut self.play.pause else {
             return;
         };
-        let chord = holds.1 && holds.2;
-        let new_chord = chord && !pause.chord_held;
-        pause.chord_held = chord;
         let restart = pause_tap(&mut pause.tap, key, input.pressed(), input.repeat(), holds)
             .filter(|_| pause.changed_at.elapsed() >= PAUSE_TAP_GUARD);
-        if escape || new_chord {
+        if escape {
             self.toggle_play_pause();
         } else if let Some(mode) = restart {
             self.end_play_as_abort(Some(mode));
+        } else {
+            self.update_exit_chord();
         }
     }
 
@@ -324,6 +408,50 @@ mod tests {
         assert_eq!(pause_tap(&mut tap, e2, false, false, UP), None);
         // A release whose press was made before the pause.
         assert_eq!(pause_tap(&mut tap, e2, false, false, UP), None);
+    }
+
+    fn chord_steps(steps: &[(u64, bool)]) -> Vec<Option<ChordAction>> {
+        let start = Instant::now();
+        let mut chord = ExitChord::default();
+        steps
+            .iter()
+            .map(|&(ms, held)| chord.update(held, start + Duration::from_millis(ms)))
+            .collect()
+    }
+
+    #[test]
+    fn one_press_pauses_after_the_double_press_window() {
+        let actions = chord_steps(&[(0, true), (100, false), (300, false), (360, false)]);
+        assert_eq!(actions, vec![None, None, None, Some(ChordAction::Pause)]);
+        // A press held past the window pauses as it is let go.
+        let actions = chord_steps(&[(0, true), (800, true), (900, false)]);
+        assert_eq!(actions, vec![None, None, Some(ChordAction::Pause)]);
+    }
+
+    #[test]
+    fn two_quick_presses_abort_and_never_pause() {
+        let actions =
+            chord_steps(&[(0, true), (80, false), (200, true), (260, false), (1000, false)]);
+        assert_eq!(actions, vec![None, None, Some(ChordAction::Abort), None, None]);
+    }
+
+    #[test]
+    fn a_two_second_hold_restarts_once() {
+        let actions = chord_steps(&[(0, true), (1999, true), (2000, true), (2500, true), (2600, false), (3500, false)]);
+        assert_eq!(
+            actions,
+            vec![None, None, Some(ChordAction::QuickRestart), None, None, None]
+        );
+    }
+
+    #[test]
+    fn a_chord_held_through_a_reset_is_no_new_press() {
+        let start = Instant::now();
+        let mut chord = ExitChord::default();
+        chord.reset(true);
+        assert_eq!(chord.update(true, start + Duration::from_secs(5)), None);
+        assert_eq!(chord.update(false, start + Duration::from_secs(6)), None);
+        assert_eq!(chord.update(false, start + Duration::from_secs(7)), None);
     }
 
     #[test]

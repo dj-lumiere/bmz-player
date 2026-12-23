@@ -542,6 +542,11 @@ pub(super) struct PlayOptionInput {
 }
 
 impl PlayOptionInput {
+    /// Whether the Melodia rule is on for this play.
+    pub(super) fn melodia(&self) -> bool {
+        self.melodia
+    }
+
     pub(super) fn new(
         key_mode: KeyMode,
         binding: LaneBinding,

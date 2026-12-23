@@ -99,6 +99,12 @@ impl WinitApp {
             return;
         }
         self.update_play_pause();
+        if self.update_exit_chord() {
+            self.clear_play_control_holds();
+            if self.play.play_ending.is_some() {
+                return;
+            }
+        }
         self.apply_lane_cover_key_hold(Instant::now());
         if self.play.pending_play_start.is_some() {
             self.update_pending_play_snapshot_timers();
@@ -1313,12 +1319,9 @@ impl WinitApp {
             if self.play.active_course.is_some() {
                 return false;
             }
+            // A pausable play pauses with E1+E2 instead.
             if self.can_pause_play() {
-                if !pressed || input.repeat() {
-                    return false;
-                }
-                self.toggle_play_pause();
-                return true;
+                return false;
             }
             return self.stop_play_like_escape("E2+E3 pressed during play");
         }
@@ -1355,12 +1358,9 @@ impl WinitApp {
             hold_duration,
         ) {
             self.play.play_exit_hold_started_at = None;
-            // Paused: abort. Playing a single chart: quick restart. Elsewhere: abort.
-            if self.play.pause.is_some() {
-                return self.end_play_as_abort(None);
-            }
-            if self.can_pause_play() {
-                return self.end_play_as_abort(Some(ResultRetryMode::SameArrange));
+            // A pausable play takes E1+E2 as its chord, see `update_exit_chord`.
+            if self.play.pause.is_some() || self.can_pause_play() {
+                return false;
             }
             return self.stop_play_like_escape("E1+E2 held during play");
         }

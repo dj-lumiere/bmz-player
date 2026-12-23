@@ -20,6 +20,8 @@ pub(super) enum PlayLaneAction {
     Hispeed(HispeedChange),
     LaneCoverDelta(f32),
     AnalogLaneCoverDelta(f32),
+    /// Moves the LIFT, turning it on first, whatever the cover target is.
+    LiftDelta(f32),
     GreenNumberDelta(i32),
     ToggleLaneCoverVisibility,
     VisualOffsetDelta(i32),
@@ -68,6 +70,8 @@ pub(super) enum PlayOptionControl {
     ToggleHispeedMode,
     Hispeed(HispeedChange),
     LaneCover(LaneCoverChange),
+    /// E2 + scratch under Melodia: the LIFT.
+    Lift(LaneCoverChange),
     /// カーソルキー相当の押下量。1/1000単位の符号付き変化量。
     LaneCoverKey(i32),
     GreenNumber(GreenNumberChange),
@@ -338,6 +342,11 @@ pub(super) fn lane_action_from_option(
         }
         PlayOptionControl::LaneCover(LaneCoverChange::Down) => {
             Some(PlayLaneAction::LaneCoverDelta(-LANE_COVER_STEP))
+        }
+        PlayOptionControl::Lift(_) if is_axis => None,
+        PlayOptionControl::Lift(LaneCoverChange::Up) => Some(PlayLaneAction::LiftDelta(LANE_COVER_STEP)),
+        PlayOptionControl::Lift(LaneCoverChange::Down) => {
+            Some(PlayLaneAction::LiftDelta(-LANE_COVER_STEP))
         }
         PlayOptionControl::GreenNumber(_) if is_axis => None,
         PlayOptionControl::GreenNumber(GreenNumberChange::Up) => {

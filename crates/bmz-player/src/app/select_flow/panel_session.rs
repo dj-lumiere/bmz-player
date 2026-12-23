@@ -29,6 +29,8 @@ const TAP_DURATION: Duration = Duration::from_millis(200);
 #[derive(Default)]
 pub(super) struct OptionPanelSession {
     pub panel: u8,
+    /// Under Melodia E1 opens the option list at once and E2 moves in it.
+    pub melodia: bool,
     pinned: bool,
     e1: bool,
     e2: bool,
@@ -114,7 +116,7 @@ impl OptionPanelSession {
                 self.pinned = false;
                 self.opened_at = None;
             } else {
-                self.panel = 1;
+                self.panel = if self.melodia { 2 } else { 1 };
                 self.opened_at = Some(at);
             }
         }
@@ -128,7 +130,7 @@ impl OptionPanelSession {
                 self.finish_release(at);
             }
         }
-        if switch_pressed && self.panel != 0 {
+        if switch_pressed && self.panel != 0 && !self.melodia {
             self.panel = if self.panel == 1 { 2 } else { 1 };
         }
     }
@@ -157,7 +159,7 @@ impl OptionPanelSession {
     }
 
     fn cancel(&mut self, e1: bool, e2: bool) {
-        *self = Self { e1, e2, ..Default::default() };
+        *self = Self { e1, e2, melodia: self.melodia, ..Default::default() };
     }
 
     // A repaired release or a device reconnect is never a tap/press gesture.
@@ -183,6 +185,7 @@ impl WinitApp {
         if !self.detail_options_enabled() || !matches!(self.view_state(), AppViewState::Select) {
             return false;
         }
+        self.select.option_session.melodia = self.melodia_rule();
         let available = self.detail_options_available();
         let consumed = self.select.option_session.route_event(
             event,
@@ -195,6 +198,65 @@ impl WinitApp {
             self.update_select_option_panel();
         }
         consumed
+    }
+
+    pub(super) fn melodia_rule(&self) -> bool {
+        self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+    }
+
+    /// The Melodia select keys. With the option list closed E2 cycles the key mode,
+    /// E3 the sort and E4 opens the BMZ menu. With it open E2 moves to the next row and
+    /// E3 / E4 change the speed. E4 also closes the BMZ menu. Returns whether it was used.
+    pub(super) fn route_melodia_select_keys(&mut self, input: &ResolvedInput) -> bool {
+        if !self.melodia_rule() || !matches!(self.view_state(), AppViewState::Select) {
+            return false;
+        }
+        let Some(action) = input.scene().e_action() else {
+            return false;
+        };
+        if !matches!(
+            action,
+            InputActionConfig::E2 | InputActionConfig::E3 | InputActionConfig::E4
+        ) {
+            return false;
+        }
+        let fresh_press = input.pressed() && !input.repeat();
+        if self.ui.egui.as_ref().is_some_and(|ui| ui.blocks_game_input(false)) {
+            if action != InputActionConfig::E4 || !fresh_press {
+                return false;
+            }
+            if let Some(egui) = self.ui.egui.as_mut() {
+                egui.toggle();
+            }
+            self.update_select_option_panel();
+            return true;
+        }
+        if !self.detail_options_available() || !fresh_press {
+            return false;
+        }
+        if self.select.select_option_panel != 0 {
+            match action {
+                InputActionConfig::E2 if self.detail_options_active() => {
+                    self.move_detail_options(1);
+                }
+                InputActionConfig::E2 => return false,
+                InputActionConfig::E3 => self.adjust_select_hispeed(-1),
+                _ => self.adjust_select_hispeed(1),
+            }
+            self.play_system_sound(crate::system_sound::SoundType::OptionChange);
+            return true;
+        }
+        match action {
+            InputActionConfig::E2 => self.cycle_select_mode_filter(1),
+            InputActionConfig::E3 => self.cycle_select_sort(1),
+            _ => {
+                if let Some(egui) = self.ui.egui.as_mut() {
+                    egui.toggle();
+                }
+                self.update_select_option_panel();
+            }
+        }
+        true
     }
 
     pub(super) fn advance_select_option_session(&mut self) {

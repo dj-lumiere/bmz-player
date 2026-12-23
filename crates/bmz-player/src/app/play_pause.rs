@@ -333,7 +333,11 @@ impl WinitApp {
         self.sync_play_control_holds_from_pressed_controls();
         let holds = (self.play.play_e1_held, self.play.play_e2_held, self.play.play_e3_held);
         let control = input.play().unwrap_or(input.scene());
-        let key = if control.is_play_start() {
+        let melodia = self.boot.profile_config.play.rule_mode
+            == bmz_gameplay::rule::RuleMode::Melodia;
+        // Under Melodia E4 changes the speed and is no E1.
+        let e1 = if melodia { control.is_start() } else { control.is_play_start() };
+        let key = if e1 {
             Some(PauseTap::E1)
         } else if control.is_e2() {
             Some(PauseTap::E2)

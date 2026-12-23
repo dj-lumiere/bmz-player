@@ -46,6 +46,9 @@ impl WinitApp {
         if accepted && self.route_viewer_keyboard(event) {
             return;
         }
+        if accepted && self.route_melodia_select_keys(&input) {
+            return;
+        }
         if self.route_select_option_session_event(&input, accepted) || !accepted {
             return;
         }

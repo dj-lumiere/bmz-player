@@ -193,6 +193,9 @@ impl WinitApp {
             }
             return;
         }
+        if self.route_melodia_select_keys(&input) {
+            return;
+        }
         if matches!(self.view_state(), AppViewState::Select)
             && self.ui.egui.as_ref().is_some_and(|ui| ui.blocks_game_input(false))
         {

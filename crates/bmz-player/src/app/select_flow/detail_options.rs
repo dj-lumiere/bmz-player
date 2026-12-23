@@ -375,7 +375,11 @@ impl WinitApp {
     }
 
     fn detail_input(&self, control: &ResolvedControl) -> Option<DetailInput> {
-        detail_input_for_control(control, self.select.detail_options.selected_item().kind)
+        detail_input_for_control(
+            control,
+            self.select.detail_options.selected_item().kind,
+            self.select.detail_options.melodia,
+        )
     }
 
     fn detail_value_keys_held(&self) -> bool {
@@ -671,9 +675,11 @@ fn detail_edit_mode(
 /// - 9K: レーンの割り当てを、同じ入力に割り当てた選曲の矢印操作より優先する。
 /// - 7K / 14K: 各側の奇数鍵で値を増やし、偶数鍵で減らす。
 /// - スクラッチで項目を移動し、キーボード既定の矢印は←→で項目、↑↓で値を変える。
+/// Under Melodia E2 moves the cursor, so the scratch changes the value instead.
 fn detail_input_for_control(
     control: &ResolvedControl,
     kind: DetailValueKind,
+    melodia: bool,
 ) -> Option<DetailInput> {
     if control.e_action().is_some() {
         return None;
@@ -686,10 +692,10 @@ fn detail_input_for_control(
         return Some(DetailInput::Value(direction));
     }
     if control.is_scratch_up() {
-        return Some(DetailInput::Move(-1));
+        return Some(if melodia { DetailInput::Value(1) } else { DetailInput::Move(-1) });
     }
     if control.is_scratch_down() {
-        return Some(DetailInput::Move(1));
+        return Some(if melodia { DetailInput::Value(-1) } else { DetailInput::Move(1) });
     }
     detail_arrow_input(control.standard()?, kind)
 }
@@ -915,7 +921,7 @@ mod tests {
             }
             for (key, direction) in [("Z", 1), ("S", -1), ("M", 1), ("K", -1)] {
                 assert_eq!(
-                    detail_input_for_control(&kb(&bindings, key), item.kind),
+                    detail_input_for_control(&kb(&bindings, key), item.kind, false),
                     Some(DetailInput::Value(direction)),
                     "{key}"
                 );
@@ -1466,7 +1472,7 @@ mod tests {
             assert_eq!(kb(&bindings, key).nine_key_lane(), Some(lane));
             assert_eq!(detail_nine_key_input(lane), input);
             assert_eq!(
-                detail_input_for_control(&kb(&bindings, key), DetailValueKind::Bool),
+                detail_input_for_control(&kb(&bindings, key), DetailValueKind::Bool, false),
                 input,
                 "{key}"
             );
@@ -1530,7 +1536,7 @@ mod tests {
         let keys = SceneInputResolver::from_profile(&profile.input);
         let control = pad(&keys, slots, DeviceId(16), "Button13");
         assert_eq!(control.nine_key_lane(), Some(Lane::Key8));
-        assert_eq!(detail_input_for_control(&control, DetailValueKind::Bool), None);
+        assert_eq!(detail_input_for_control(&control, DetailValueKind::Bool, false), None);
         // 9K の KEY8/9 は 2P 側ではない。2P 機器には 9K の binding が無い。
         assert_eq!(pad(&keys, slots, DeviceId(17), "Button13").nine_key_lane(), None);
     }

@@ -485,9 +485,6 @@ impl WinitApp {
         let source = PlayPreloadSource::Import {
             library_db_path,
             viewer_library,
-            normalization_output_gain: crate::config::play::chart_normalization_output_gain(
-                &self.boot.profile_config,
-            ),
             verified_chart_bytes,
         };
         let generation = self.spawn_play_preload(chart_id, options, source);
@@ -1821,7 +1818,7 @@ mod rival_replication_tests {
 
         let preload = |options| {
             let options = play_session_options_from_start(&Default::default(), options);
-            preload_play_session_for_chart(&library, chart_id, options, 1.0).unwrap()
+            preload_play_session_for_chart(&library, chart_id, options).unwrap()
         };
         for (seed_scheme, packed_seed, mode, expected_seed, lr2_seed) in [
             (SeedScheme::Lr2, 2179, ChartReplicationModeConfig::RivalChartMirror, 2975, Some(2179)),

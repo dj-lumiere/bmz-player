@@ -1420,7 +1420,7 @@ fn normal_session_battle_target_preloads_an_expanded_opponent_chart() {
         ..PlaySessionOptions::default()
     };
 
-    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options, 1.0).unwrap();
+    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options).unwrap();
 
     assert_eq!(preloaded.chart.metadata.key_mode, KeyMode::K14);
     assert_eq!(preloaded.chart.total_notes, imported.chart.total_notes);
@@ -1464,7 +1464,7 @@ fn g_battle_presents_the_primary_final_arrangement_on_both_sides() {
         ..PlaySessionOptions::default()
     };
 
-    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options, 1.0).unwrap();
+    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options).unwrap();
 
     assert_eq!(preloaded.chart.metadata.key_mode, KeyMode::K14);
     assert_eq!(preloaded.applied_arrange.arrange_2p, ArrangeOption::Mirror);
@@ -1534,7 +1534,7 @@ fn g_battle_target_replay_judges_its_chart_but_displays_primary_arrangement() {
         ..PlaySessionOptions::default()
     };
 
-    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options, 1.0).unwrap();
+    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options).unwrap();
 
     assert_eq!(preloaded.chart.lane_notes[Lane::Key7.index()].len(), 1);
     assert_eq!(preloaded.chart.lane_notes[Lane::Key14.index()].len(), 1);
@@ -1609,7 +1609,6 @@ fn g_battle_seed_target_from_a_d_battle_row_places_the_opponent_with_its_p1_seed
             arrange_seed: Some(p1_seed),
             ..PlaySessionOptions::default()
         },
-        1.0,
     )
     .unwrap();
     assert_ne!(key_times(&rival.chart), key_times(&imported.chart));
@@ -1639,7 +1638,7 @@ fn g_battle_seed_target_from_a_d_battle_row_places_the_opponent_with_its_p1_seed
             ..Default::default()
         },
     );
-    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options, 1.0).unwrap();
+    let preloaded = preload_play_session_for_chart(&library_db, chart_id, options).unwrap();
 
     let opponent = preloaded.opponent_chart.as_ref().expect("opponent chart");
     assert_eq!(opponent.metadata.key_mode, KeyMode::K7);
@@ -2252,7 +2251,6 @@ fn preload_reports_prepared_chart_before_audio_progress() {
             arrange_seed: Some(42),
             ..Default::default()
         },
-        1.0,
         |chart| {
             *reported_chart.borrow_mut() = Some(chart.clone());
         },
@@ -2288,7 +2286,7 @@ fn preload_reports_prepared_chart_before_audio_progress() {
 }
 
 #[test]
-fn cached_chart_normalization_uses_profile_output_gain() {
+fn cached_chart_normalization_boosts_a_quiet_chart() {
     let mut conn = Connection::open_in_memory().unwrap();
     configure_connection(&conn).unwrap();
     run_migrations(&mut conn, LIBRARY_MIGRATIONS).unwrap();
@@ -2316,31 +2314,18 @@ fn cached_chart_normalization_uses_profile_output_gain() {
         .unwrap();
     let audio = AudioEngine::new(48_000);
 
-    let full_scale = load_or_compute_chart_normalization_gain(
+    let gain = load_or_compute_chart_normalization_gain(
         &library_db,
         chart_id,
         &chart,
         &audio,
-        1.0,
         false,
         false,
     )
     .unwrap();
-    let profile_scale = load_or_compute_chart_normalization_gain(
-        &library_db,
-        chart_id,
-        &chart,
-        &audio,
-        0.25,
-        false,
-        false,
-    )
-    .unwrap();
-    let peak_ceiling = 10.0f32.powf(-1.0 / 20.0);
 
-    assert!((4.0 * full_scale - peak_ceiling).abs() < 0.001);
-    assert!((4.0 * profile_scale * 0.25 - peak_ceiling).abs() < 0.001);
-    assert!(profile_scale > full_scale);
+    // -20 LUFS is 6 dB under the target, the peak is left to the output limiter
+    assert!((gain - 10.0f32.powf(6.0 / 20.0)).abs() < 0.001);
 }
 
 #[test]
@@ -2380,7 +2365,6 @@ fn battle_chart_normalization_matches_autoplay_and_shared_cache() {
             &db,
             id,
             PlaySessionOptions { session_mode: mode, ..Default::default() },
-            1.0,
             |_| {},
             |_, _| {},
         )
@@ -2406,7 +2390,6 @@ fn battle_chart_normalization_matches_autoplay_and_shared_cache() {
             &db,
             id,
             PlaySessionOptions { session_mode: SessionMode::Autoplay, ..Default::default() },
-            1.0,
             |_| {},
             |_, _| {},
         )

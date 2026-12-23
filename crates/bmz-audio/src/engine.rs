@@ -17,6 +17,7 @@ pub struct AudioEngine {
     paused_at_time: Option<std::time::Instant>,
     watched_sound: Option<(SoundId, Arc<()>)>,
     chart_audio: Option<(FreqAudioMode, u16)>,
+    output_stage: crate::limiter::OutputStage,
 }
 
 impl AudioEngine {
@@ -30,6 +31,7 @@ impl AudioEngine {
             paused_at_time: None,
             watched_sound: None,
             chart_audio: None,
+            output_stage: Default::default(),
         }
     }
 
@@ -47,6 +49,7 @@ impl AudioEngine {
             paused_at_time: None,
             watched_sound: None,
             chart_audio: None,
+            output_stage: Default::default(),
         }
     }
 
@@ -180,6 +183,7 @@ impl AudioEngine {
         self.mixer.voices.clear();
         self.watched_sound = None;
         self.mixer.master_gain = 1.0;
+        self.output_stage.reset_limiter();
     }
 
     /// callbackの出力frameを基準に、予約音と再生中voiceを同じ位置で凍結する。
@@ -220,6 +224,17 @@ impl AudioEngine {
     /// フェードアウトさせる用途で、毎フレーム 1.0 → 0.0 へ更新する。
     pub fn set_master_gain(&mut self, gain: f32) {
         self.mixer.master_gain = gain.clamp(0.0, 1.0);
+    }
+
+    /// The part of the normalization gain above unity, applied to the whole mix before the
+    /// limiter. A play engine keeps it until it is dropped, so the tail keeps its level.
+    pub fn set_output_boost(&mut self, boost: f32) {
+        self.output_stage.set_boost(boost);
+    }
+
+    /// For offline renders that do their own limiting.
+    pub fn disable_output_limiter(&mut self) {
+        self.output_stage.disable_limiter();
     }
 
     pub fn set_playback_rate_percent(&mut self, rate: u16) {
@@ -329,6 +344,7 @@ impl AudioEngine {
         // 中間 Vec を確保せず、期日到来分を直接 mixer へ流し込む(RT 安全)。
         self.mixer.push_scheduled(self.queue.drain_due(output_end_frame));
         self.mixer.mix_stereo(&self.samples, output_start_frame, output);
+        self.output_stage.process(output, self.mixer.output_sample_rate);
         if let Some((id, _)) = &self.watched_sound
             && !self.mixer.voices.iter().any(|voice| voice.sound.sound_id == *id)
             && !self.queue.contains_sound(*id)
@@ -511,6 +527,8 @@ mod tests {
     #[test]
     fn restart_policy_applies_within_render_buffer() {
         let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0, 0.5, 0.25, 0.125] },
@@ -589,6 +607,8 @@ mod tests {
     #[test]
     fn adjacent_shared_regions_play_without_crossing_boundaries() {
         let mut engine = AudioEngine::new(48_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         let source = Arc::new(DecodedSample {
             channels: 1,
             sample_rate: 48_000,
@@ -798,6 +818,8 @@ mod tests {
     #[test]
     fn stop_sound_with_fade_out_keeps_voice_until_ramped_down() {
         let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0, 1.0, 1.0, 1.0] },
@@ -818,6 +840,8 @@ mod tests {
     #[test]
     fn play_now_with_fade_out_ramps_from_first_rendered_frame() {
         let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0, 1.0, 1.0, 1.0] },
@@ -834,6 +858,8 @@ mod tests {
     #[test]
     fn set_sound_volume_updates_queue_and_active_voice() {
         let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0, 1.0] },

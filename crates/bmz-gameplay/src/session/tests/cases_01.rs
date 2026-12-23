@@ -19,6 +19,12 @@ fn audio_mix_toggle_preserves_chart_normalization_gain() {
     assert_eq!(mix.chart_normalization_gain, 0.25);
     mix.normalize_chart_volume = true;
     assert_eq!(mix.effective_normalization_gain(), 0.25);
+    assert_eq!(mix.normalization_boost(), 1.0);
+    mix.chart_normalization_gain = 2.5;
+    assert_eq!(mix.effective_normalization_gain(), 1.0);
+    assert_eq!(mix.normalization_boost(), 2.5);
+    mix.normalize_chart_volume = false;
+    assert_eq!(mix.normalization_boost(), 1.0);
 }
 
 #[test]

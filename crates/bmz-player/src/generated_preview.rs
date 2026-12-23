@@ -242,6 +242,8 @@ pub(crate) fn render_generated_preview_sample(
     filtered_chart.sounds.retain(|sound| sound_ids.contains(&sound.id));
 
     let mut engine = AudioEngine::new(sample_rate);
+    // The preview limits the whole render itself below
+    engine.disable_output_limiter();
     let reports = match parallel {
         Some(parallel) => load_chart_samples_parallel_with_progress(
             &mut engine,

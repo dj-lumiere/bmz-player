@@ -133,9 +133,20 @@ pub struct PlayAudioMix {
 }
 
 impl PlayAudioMix {
+    /// The part of the normalization gain that goes into each voice volume, at most 1.
     pub fn effective_normalization_gain(self) -> f32 {
+        self.applied_normalization_gain().min(1.0)
+    }
+
+    /// The part above 1, which the play engine applies once after mixing.
+    pub fn normalization_boost(self) -> f32 {
+        self.applied_normalization_gain().max(1.0)
+    }
+
+    fn applied_normalization_gain(self) -> f32 {
         if self.normalize_chart_volume && self.chart_normalization_gain.is_finite() {
-            self.chart_normalization_gain.clamp(0.0, 1.0)
+            self.chart_normalization_gain
+                .clamp(0.0, bmz_audio::loudness::PLAY_MAX_NORMALIZATION_GAIN)
         } else {
             1.0
         }

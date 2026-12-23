@@ -46,6 +46,9 @@ pub enum AudioEngineCommand {
     SetMasterGain {
         gain: f32,
     },
+    SetOutputBoost {
+        boost: f32,
+    },
     ApplyPlaybackRateChange {
         change: crate::clock::PlaybackRateChange,
     },
@@ -120,6 +123,7 @@ impl AudioEngineCommand {
                 engine.stop_sound_with_fade_out(id, fade_out_frames);
             }
             Self::SetMasterGain { gain } => engine.set_master_gain(gain),
+            Self::SetOutputBoost { boost } => engine.set_output_boost(boost),
             Self::ApplyPlaybackRateChange { change } => {
                 engine.apply_playback_rate_change(change);
             }
@@ -535,6 +539,10 @@ impl AudioEngineHandle {
         self.push_command(AudioEngineCommand::SetMasterGain { gain })
     }
 
+    pub fn set_output_boost(&self, boost: f32) -> bool {
+        self.push_command(AudioEngineCommand::SetOutputBoost { boost })
+    }
+
     pub fn set_playback_paused(&self, paused: bool) -> bool {
         self.set_playback_paused_at(paused, std::time::Instant::now())
     }
@@ -821,7 +829,8 @@ fn coalesce_pending_command(
 
 fn command_supersedes(incoming: &AudioEngineCommand, pending: &AudioEngineCommand) -> bool {
     match (incoming, pending) {
-        (AudioEngineCommand::SetMasterGain { .. }, AudioEngineCommand::SetMasterGain { .. }) => {
+        (AudioEngineCommand::SetMasterGain { .. }, AudioEngineCommand::SetMasterGain { .. })
+        | (AudioEngineCommand::SetOutputBoost { .. }, AudioEngineCommand::SetOutputBoost { .. }) => {
             true
         }
         (
@@ -1226,6 +1235,8 @@ mod tests {
     #[test]
     fn replace_playback_resumes_a_waiting_engine() {
         let mut engine = AudioEngine::new(48_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0] },
@@ -1252,6 +1263,8 @@ mod tests {
     #[test]
     fn playback_pause_freezes_active_voice_until_resume() {
         let mut engine = AudioEngine::new(48_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0, 0.75, 0.5, 0.25] },
@@ -1278,6 +1291,8 @@ mod tests {
     #[test]
     fn paused_playback_replacement_reanchors_pause_for_new_schedule() {
         let mut engine = AudioEngine::new(48_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
         engine.insert_sample(
             SoundId(1),
             DecodedSample { channels: 1, sample_rate: 48_000, frames: vec![1.0] },
@@ -1352,7 +1367,10 @@ mod tests {
 
     #[test]
     fn command_queue_coalesces_pending_volume_updates() {
-        let handle = AudioEngineHandle::with_capacity(AudioEngine::default(), 8);
+        let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
+        let handle = AudioEngineHandle::with_capacity(engine, 8);
         let mut processor = handle.processor();
         handle.insert_sample(
             SoundId(1),
@@ -1402,7 +1420,10 @@ mod tests {
 
     #[test]
     fn command_queue_applies_play_now_with_fade_out() {
-        let handle = AudioEngineHandle::with_capacity(AudioEngine::default(), 8);
+        let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
+        let handle = AudioEngineHandle::with_capacity(engine, 8);
         let mut processor = handle.processor();
         handle.insert_sample(
             SoundId(1),

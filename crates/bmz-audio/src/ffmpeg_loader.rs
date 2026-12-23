@@ -619,7 +619,7 @@ mod tests {
         );
         let analysis = analyze_chart_loudness(&chart, &engine.samples, 48_000).unwrap();
         let gain = play_normalization_gain_for_analysis(analysis);
-        assert!((0.03..=1.0).contains(&gain), "gain must remain above -30.46 dB: {gain}");
+        assert!((0.03..=4.0).contains(&gain), "gain must remain above -30.46 dB: {gain}");
         let mut events = Vec::new();
         for event in &chart.bgm_events {
             events.push((event.time, event.sound));

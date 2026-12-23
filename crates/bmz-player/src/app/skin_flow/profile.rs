@@ -81,6 +81,14 @@ impl WinitApp {
             &mut self.play.last_play_snapshot,
             &self.boot.profile_config,
         );
+        // The normalization toggle also moves the boost of the play output
+        if let Some(active) = self.play.active_play.as_ref() {
+            let mix = crate::config::play::audio_mix_from_profile_with_chart_gain(
+                &self.boot.profile_config,
+                active.running.session.audio_mix.chart_normalization_gain,
+            );
+            active.running.audio.engine.set_output_boost(mix.normalization_boost());
+        }
     }
 
     pub(super) fn sync_profile_visual_offset_from_active_play(&mut self) {

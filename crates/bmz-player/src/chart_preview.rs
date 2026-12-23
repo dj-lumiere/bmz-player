@@ -198,7 +198,10 @@ mod tests {
 
     #[test]
     fn play_sample_uses_short_attack_fade() {
-        let engine = AudioEngineHandle::new(AudioEngine::new(1_000));
+        let mut engine = AudioEngine::new(1_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
+        let engine = AudioEngineHandle::new(engine);
         let mut processor = engine.processor();
         let preview = SelectChartPreview::new(engine);
         assert!(preview.play_sample(
@@ -218,7 +221,10 @@ mod tests {
 
     #[test]
     fn play_sample_fades_out_previous_slot_while_new_slot_fades_in() {
-        let engine = AudioEngineHandle::new(AudioEngine::new(1_000));
+        let mut engine = AudioEngine::new(1_000);
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
+        let engine = AudioEngineHandle::new(engine);
         let mut processor = engine.processor();
         let preview = SelectChartPreview::new(engine);
         assert!(preview.play_sample(

@@ -431,6 +431,8 @@ impl Simulation {
             &self.prepared.profile,
             session.audio_mix.chart_normalization_gain,
         );
+        let boost = session.audio_mix.normalization_boost();
+        self.prepared.play.audio.set_output_boost(boost);
     }
 
     /// Applies what the Play skin's Lua `customEvents` requested while the frame

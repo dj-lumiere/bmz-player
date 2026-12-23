@@ -1831,7 +1831,10 @@ mod tests {
     }
 
     fn test_engine() -> (AudioEngineHandle, CommandedAudioEngine) {
-        let engine = AudioEngineHandle::new(AudioEngine::default());
+        let mut engine = AudioEngine::default();
+        // Full scale samples checked exactly, without the output limiter
+        engine.disable_output_limiter();
+        let engine = AudioEngineHandle::new(engine);
         let processor = engine.processor();
         (engine, processor)
     }

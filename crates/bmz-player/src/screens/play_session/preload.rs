@@ -598,7 +598,6 @@ pub fn load_prepared_play_session_for_chart_with_input_backend(
         library_db,
         chart_id,
         PlaySessionOptions { rule_mode: profile.play.rule_mode, ..options.clone() },
-        chart_normalization_output_gain(profile),
     )?;
     Ok(build_prepared_play_session_from_preloaded(preloaded, profile, options, input_backend))
 }
@@ -607,13 +606,11 @@ pub fn preload_play_session_for_chart(
     library_db: &LibraryDatabase,
     chart_id: i64,
     options: PlaySessionOptions,
-    normalization_output_gain: f32,
 ) -> Result<PreloadedPlaySession> {
     preload_play_session_for_chart_with_progress(
         library_db,
         chart_id,
         options,
-        normalization_output_gain,
         |_, _| {},
     )
 }
@@ -622,14 +619,12 @@ pub fn preload_play_session_for_chart_with_progress(
     library_db: &LibraryDatabase,
     chart_id: i64,
     options: PlaySessionOptions,
-    normalization_output_gain: f32,
     on_progress: impl FnMut(usize, usize),
 ) -> Result<PreloadedPlaySession> {
     preload_play_session_for_chart_with_callbacks(
         library_db,
         chart_id,
         options,
-        normalization_output_gain,
         |_| {},
         on_progress,
     )
@@ -643,7 +638,6 @@ pub fn preload_play_session_for_chart_with_callbacks(
     library_db: &LibraryDatabase,
     chart_id: i64,
     options: PlaySessionOptions,
-    normalization_output_gain: f32,
     on_chart: impl FnOnce(&PreparedPlayChart),
     on_progress: impl FnMut(usize, usize),
 ) -> Result<PreloadedPlaySession> {
@@ -651,7 +645,6 @@ pub fn preload_play_session_for_chart_with_callbacks(
         library_db,
         chart_id,
         &options,
-        normalization_output_gain,
         on_chart,
         on_progress,
         || false,
@@ -664,7 +657,6 @@ pub(crate) fn load_play_session_for_chart_with_callbacks(
     library_db: &LibraryDatabase,
     chart_id: i64,
     options: &PlaySessionOptions,
-    normalization_output_gain: f32,
     on_chart: impl FnOnce(&PreparedPlayChart),
     on_progress: impl FnMut(usize, usize),
     cancelled: impl Fn() -> bool,
@@ -673,7 +665,6 @@ pub(crate) fn load_play_session_for_chart_with_callbacks(
         library_db,
         chart_id,
         options,
-        normalization_output_gain,
         None,
         on_chart,
         on_progress,
@@ -686,7 +677,6 @@ pub(crate) fn load_play_session_for_chart_with_verified_bytes_and_callbacks(
     library_db: &LibraryDatabase,
     chart_id: i64,
     options: &PlaySessionOptions,
-    normalization_output_gain: f32,
     verified_bytes: Option<&[u8]>,
     on_chart: impl FnOnce(&PreparedPlayChart),
     on_progress: impl FnMut(usize, usize),
@@ -706,7 +696,6 @@ pub(crate) fn load_play_session_for_chart_with_verified_bytes_and_callbacks(
         chart_id,
         chart,
         options,
-        normalization_output_gain,
         preload_started_at,
         (on_progress, cancelled),
     )
@@ -879,7 +868,6 @@ pub(crate) fn preload_prepared_play_chart(
     chart_id: i64,
     prepared_chart: PreparedPlayChart,
     options: &PlaySessionOptions,
-    normalization_output_gain: f32,
     preload_started_at: Instant,
     on_progress: impl FnMut(usize, usize),
 ) -> Result<PreloadedPlaySession> {
@@ -888,7 +876,6 @@ pub(crate) fn preload_prepared_play_chart(
         chart_id,
         prepared_chart,
         options,
-        normalization_output_gain,
         preload_started_at,
         (on_progress, || false),
     )?;
@@ -927,7 +914,6 @@ fn load_prepared_play_chart(
     chart_id: i64,
     prepared_chart: PreparedPlayChart,
     options: &PlaySessionOptions,
-    normalization_output_gain: f32,
     preload_started_at: Instant,
     (on_progress, cancelled): (impl FnMut(usize, usize), impl Fn() -> bool),
 ) -> Result<PreloadedPlaySession> {
@@ -956,7 +942,6 @@ fn load_prepared_play_chart(
         chart_id,
         &prepared_chart.chart,
         &audio,
-        normalization_output_gain,
         (options.session_mode.is_battle() || options.battle_opponent.is_some())
             && matches!(
                 (
@@ -1921,6 +1906,8 @@ pub fn build_practice_prepared_from_preloaded(
     session.audio_mix.chart_normalization_gain = preloaded.chart_normalization_gain;
     // A start value shared with another rule is above some maximums here. Each gauge,
     // including the other GAS members, limits it to its own maximum.
+    let mut audio = preloaded.audio;
+    audio.set_output_boost(session.audio_mix.normalization_boost());
     apply_practice_start_gauge(&mut session.gauge, property.start_gauge);
     let mut render_snapshot_cache =
         crate::screens::play_snapshot::PlayRenderSnapshotCache::from_chart(&session.chart);
@@ -1958,7 +1945,7 @@ pub fn build_practice_prepared_from_preloaded(
         skin_attempt,
         source_ln_profile: preloaded.source_ln_profile,
         chart_length_ms: preloaded.chart_length_ms,
-        audio: preloaded.audio,
+        audio,
         sample_report: preloaded.sample_report,
         render_snapshot_cache,
         applied_arrange,
@@ -2044,6 +2031,8 @@ pub fn build_prepared_play_session_from_preloaded(
         build_game_session_with_input_backend(preloaded.chart, profile, options, input_backend);
     let mut session = session;
     session.audio_mix.chart_normalization_gain = preloaded.chart_normalization_gain;
+    let mut audio = preloaded.audio;
+    audio.set_output_boost(session.audio_mix.normalization_boost());
     let mut skin_attempt = preloaded.skin_attempt;
     skin_attempt.ghost_display = profile.play.ghost_display.min(3);
     skin_attempt.effective_key_mode = Some(session.primary_key_mode);
@@ -2063,7 +2052,7 @@ pub fn build_prepared_play_session_from_preloaded(
         skin_attempt,
         source_ln_profile: preloaded.source_ln_profile,
         chart_length_ms: preloaded.chart_length_ms,
-        audio: preloaded.audio,
+        audio,
         sample_report: preloaded.sample_report,
         render_snapshot_cache: preloaded.render_snapshot_cache,
         applied_arrange,
@@ -2083,7 +2072,6 @@ pub(super) fn load_or_compute_chart_normalization_gain(
     chart_id: i64,
     chart: &PlayableChart,
     audio: &AudioEngine,
-    normalization_output_gain: f32,
     battle_presentation: bool,
     archive_source: bool,
 ) -> Result<f32> {
@@ -2092,13 +2080,12 @@ pub(super) fn load_or_compute_chart_normalization_gain(
     if !archive_source
         && let Some(analysis) = library_db.chart_normalization_analysis_by_chart_id(chart_id)?
     {
-        return Ok(play_normalization_gain_for_analysis_with_output_gain(
+        return Ok(play_normalization_gain_for_analysis(
             LoudnessAnalysis {
                 loudness_lufs: analysis.loudness_lufs,
                 short_term_lufs: analysis.short_term_lufs,
                 peak_abs: analysis.sample_peak,
             },
-            normalization_output_gain,
         ));
     }
 
@@ -2131,7 +2118,7 @@ pub(super) fn load_or_compute_chart_normalization_gain(
         library_db.write_chart_normalization_analysis(chart_id, stored)?;
     }
     let play_gain =
-        play_normalization_gain_for_analysis_with_output_gain(analysis, normalization_output_gain);
+        play_normalization_gain_for_analysis(analysis);
     tracing::info!(
         chart_id,
         loudness_lufs = stored.loudness_lufs,

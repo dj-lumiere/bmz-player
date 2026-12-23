@@ -30,7 +30,13 @@ pub(super) struct PlayPause {
     tap: Option<PauseTap>,
     /// Whether E2+E3 was held at the last input, so only a new chord resumes.
     chord_held: bool,
+    /// When the pause or its countdown last changed. E1 / E2 taps right after it are the
+    /// pause chord being let go, not a restart.
+    changed_at: Instant,
 }
+
+/// Taps sooner than this after pausing or asking to resume do not restart.
+const PAUSE_TAP_GUARD: Duration = Duration::from_millis(500);
 
 /// Follows the E1 / E2 taps of a paused play and returns the restart a release asks for.
 /// A press counts only when E1, E2 and E3 are otherwise up, so E1+E2 and E2+E3 never restart.
@@ -102,6 +108,7 @@ impl WinitApp {
                     None => Some(Instant::now() + PAUSE_RESUME_COUNTDOWN),
                 };
                 pause.tap = None;
+                pause.changed_at = Instant::now();
                 self.update_play_pause();
             }
             None => self.pause_play(),
@@ -132,6 +139,7 @@ impl WinitApp {
             held_lane_inputs,
             tap: None,
             chord_held: e2_held && e3_held,
+            changed_at: Instant::now(),
         });
         self.clear_play_control_holds();
         self.latch_play_exit_hold();
@@ -204,8 +212,9 @@ impl WinitApp {
             return false;
         };
         if paused {
-            // Drop the frozen sounds first, then let the clock run so the abort is the usual one.
-            active.running.audio.engine.stop_playback();
+            // Let the clock run so the abort is the usual one. The frozen sounds are muted
+            // first. Stopping the playback here would shut the command queue and drop the resume.
+            let _ = active.running.audio.engine.set_master_gain(0.0);
             if let Err(error) = active.running.resume_viewer_playback() {
                 tracing::warn!(%error, "failed to leave pause for abort");
                 return false;
@@ -255,7 +264,8 @@ impl WinitApp {
         let chord = holds.1 && holds.2;
         let new_chord = chord && !pause.chord_held;
         pause.chord_held = chord;
-        let restart = pause_tap(&mut pause.tap, key, input.pressed(), input.repeat(), holds);
+        let restart = pause_tap(&mut pause.tap, key, input.pressed(), input.repeat(), holds)
+            .filter(|_| pause.changed_at.elapsed() >= PAUSE_TAP_GUARD);
         if escape || new_chord {
             self.toggle_play_pause();
         } else if let Some(mode) = restart {

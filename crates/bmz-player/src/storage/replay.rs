@@ -40,6 +40,9 @@ pub const S_RANDOM_SCHEME_LM_120HZ_V1: &str = SRandomScheme::LM_120HZ_V1;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReplayFile {
+    /// The player paused at least once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paused: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kaleid: Option<bmz_chart::kaleid::KaleidPlayEvidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -220,6 +223,7 @@ impl ReplayFile {
         let ReplayInputs { mut events, ready_holds, kaleid } = inputs.into();
         sort_replay_events(&mut events, kaleid.as_ref());
         Self {
+            paused: false,
             kaleid,
             branch_decisions: None,
             version: REPLAY_FILE_VERSION,

@@ -84,6 +84,8 @@ pub struct StorePlayResultRequest {
     /// クリアランプ・回数・profile 全体統計だけを更新する。
     pub update_score: bool,
     pub mode: StorePlayResultMode,
+    /// Paused at least once. Recorded so an IR upload can leave the play out of rankings.
+    pub paused: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +222,7 @@ pub fn store_play_result_as(
         replay.lr2_seed = request.lr2_seed;
         replay.input_excludes_start_margin = request.input_excludes_start_margin;
         replay.judge_algorithm = Some(request.judge_algorithm);
+        replay.paused = request.paused;
         if replay_config.auto_save_enabled() {
             match save_play_history_replay(profile_paths, &replay, result.chart_sha256) {
                 Ok((path, hash, size)) => (path, Some(hash), size),
@@ -310,6 +313,10 @@ pub fn store_play_result_as(
             result.score.cool_plus,
             (result.score.cool_plus_limit_us / 1_000) as u32,
         )?;
+    }
+
+    if score_history_id > 0 && request.paused {
+        score_db.set_paused(score_history_id)?;
     }
 
     // Melodia SUM OF BEST: a standalone play merges the measures it finished. A course stage

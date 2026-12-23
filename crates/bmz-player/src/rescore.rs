@@ -693,6 +693,7 @@ fn rescore_replay(
         rule_mode: RuleMode::Melodia.as_str().to_string(),
         assist_mask: 0,
         melodia_assist: None,
+        paused: file.paused,
         replay_events: file.events.clone(),
         ready_holds: file.ready_holds.clone(),
         judge_algorithm: play.session.judge.core.algorithm,

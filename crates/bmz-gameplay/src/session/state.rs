@@ -433,6 +433,8 @@ pub struct GameSession {
     /// プレイヤーの操作 (Esc / START+SELECT 長押しなど) で曲の途中に止めたか。
     /// `state` はゲージ落ちと同じ `Failed` になるため、完走判定にはこちらを使う。
     pub manually_stopped: bool,
+    /// The player paused at least once. Only recorded, never affects judging.
+    pub was_paused: bool,
     /// Explicit completion that closed scoring before natural settlement.
     pub finished_early: bool,
     /// 採用する結果を確定し、採点を閉じた譜面時刻。

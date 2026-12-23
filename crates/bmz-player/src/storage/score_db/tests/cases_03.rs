@@ -72,6 +72,7 @@ fn score_migration_assigns_idempotency_keys_to_existing_histories() {
          ALTER TABLE score_history DROP COLUMN melodia_rule_version;
          ALTER TABLE score_history DROP COLUMN cool_plus;
          ALTER TABLE score_history DROP COLUMN cool_plus_ms;
+         ALTER TABLE score_history DROP COLUMN paused;
          ALTER TABLE score_history DROP COLUMN freq_semitones;
          ALTER TABLE course_scores DROP COLUMN freq_semitones;
          ALTER TABLE course_scores DROP COLUMN melodia_rule_version;

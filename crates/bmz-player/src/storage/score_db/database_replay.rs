@@ -203,6 +203,19 @@ impl ScoreDatabase {
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
+    /// Marks a history row as a play that was paused.
+    pub fn set_paused(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE score_history SET paused = 1 WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Whether the play of a history row was paused.
+    pub fn was_paused(&self, id: i64) -> Result<bool> {
+        Ok(self.conn.query_row("SELECT paused FROM score_history WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })?)
+    }
+
     /// Stores the COOL+ count of a Melodia play and the threshold in ms it was counted with.
     pub fn set_cool_plus(&self, id: i64, count: u32, threshold_ms: u32) -> Result<()> {
         self.conn.execute(

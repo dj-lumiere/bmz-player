@@ -2658,6 +2658,7 @@ pub(crate) fn session() -> GameSession {
         pending_mine_hits: Vec::new(),
         state: PlayState::Finished,
         manually_stopped: false,
+        was_paused: false,
         finished_early: false,
         scoring_closed_at: None,
         scroll_speed_changed_at: None,

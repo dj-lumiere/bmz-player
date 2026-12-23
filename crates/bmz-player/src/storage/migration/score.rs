@@ -1551,4 +1551,9 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
              );",
         ],
     },
+    // Whether the player paused the play at least once.
+    Migration {
+        version: 59,
+        statements: &["ALTER TABLE score_history ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;"],
+    },
 ];

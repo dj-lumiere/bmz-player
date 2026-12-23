@@ -279,6 +279,7 @@ fn session_with_autoplay_chart(chart: Arc<PlayableChart>) -> GameSession {
         pending_mine_hits: Vec::new(),
         state: PlayState::Ready,
         manually_stopped: false,
+        was_paused: false,
         finished_early: false,
         scoring_closed_at: None,
         scroll_speed_changed_at: None,

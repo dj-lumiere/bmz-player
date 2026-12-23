@@ -94,6 +94,7 @@ fn store_play_result_writes_replay_and_score() {
             arrange_pattern: None,
             update_score: true,
             mode: StorePlayResultMode::Normal,
+            paused: false,
         },
     )
     .unwrap();
@@ -191,6 +192,7 @@ fn store_play_result_skips_autoplay_replay_by_default() {
             arrange_pattern: None,
             update_score: true,
             mode: StorePlayResultMode::Normal,
+            paused: false,
         },
     )
     .unwrap();
@@ -260,6 +262,7 @@ fn manual_replay_request(played_at: i64) -> StorePlayResultRequest {
         arrange_pattern: None,
         update_score: true,
         mode: StorePlayResultMode::Normal,
+        paused: false,
     }
 }
 
@@ -721,6 +724,7 @@ fn store_play_result_saves_failed_replay_for_non_autoplay() {
             arrange_pattern: None,
             update_score: true,
             mode: StorePlayResultMode::Normal,
+            paused: false,
         },
     )
     .unwrap();
@@ -793,6 +797,7 @@ fn store_play_result_course_stage_updates_single_best_with_rounded_clear() {
             arrange_pattern: None,
             update_score: true,
             mode: StorePlayResultMode::CourseStage,
+            paused: false,
         },
     )
     .unwrap();
@@ -909,6 +914,7 @@ fn store_play_result_keeps_score_and_previous_slot_when_replay_saving_fails() {
         arrange_pattern: None,
         update_score: true,
         mode: StorePlayResultMode::Normal,
+        paused: false,
     };
 
     let stored =
@@ -1026,6 +1032,7 @@ fn store_play_result_skips_slots_for_autoplay_when_disabled() {
             arrange_pattern: None,
             update_score: true,
             mode: StorePlayResultMode::Normal,
+            paused: false,
         },
     )
     .unwrap();
@@ -1481,6 +1488,64 @@ fn a_melodia_assist_play_keeps_its_replay_and_changes_no_best() {
             .iter()
             .all(|slot| slot.replay_path != assisted.replay_path)
     );
+
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_paused_abort_keeps_its_measure_bests_and_is_marked() {
+    let root = make_temp_dir("store-melodia-assist");
+    let paths = ProfilePaths {
+        root_dir: root.clone(),
+        profile_toml: root.join("profile.toml"),
+        collection_db: root.join("collection.db"),
+        score_db: root.join("score.db"),
+        network_db: root.join("network.db"),
+        replay_dir: root.join("replay"),
+    };
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut score_db = ScoreDatabase::from_connection(conn);
+    let config = ReplayConfig {
+        auto_save: true,
+        slot_rules: crate::config::profile_config::default_slot_rules(),
+    };
+    let mut result = play_result(false);
+    result.score.melodia_max = 300;
+    let chart = crate::storage::score_db::ScoreKey::with_options(
+        [4; 32],
+        LnScorePolicy::ForceLn,
+        DoubleOptionScoreBucket::Off,
+        bmz_gameplay::rule::RuleMode::Melodia,
+    );
+    let mut splits = bmz_gameplay::splits::MeasureSplits::default();
+    splits.max = vec![300];
+    splits.score = vec![300];
+    splits.judged = vec![300];
+    result.score.splits = Some(Box::new(splits.clone()));
+    let aborted = |played_at, paused| StorePlayResultRequest {
+        rule_mode: "Melodia".to_string(),
+        paused,
+        ..manual_replay_request(played_at)
+    };
+    result.clear_type = ClearType::Failed;
+
+    for (played_at, paused) in [(1_700_000_000, true), (1_700_000_100, false)] {
+        let stored = store_play_result(
+            &mut score_db,
+            &paths,
+            &config,
+            &result,
+            aborted(played_at, paused),
+        )
+        .unwrap();
+        assert!(stored.sum_of_best.is_some());
+        assert_eq!(score_db.was_paused(stored.score_history_id).unwrap(), paused);
+        let replay = crate::storage::replay::load_replay(&root.join(&stored.replay_path)).unwrap();
+        assert_eq!(replay.paused, paused);
+    }
+    assert_eq!(score_db.melodia_sum_of_best(chart).unwrap(), Some(300));
 
     std::fs::remove_dir_all(root).unwrap();
 }

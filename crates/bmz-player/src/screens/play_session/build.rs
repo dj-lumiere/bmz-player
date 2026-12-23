@@ -878,6 +878,7 @@ fn build_rule_session(
         session_mode_index: crate::skin_extension::session_mode_index(session_mode) as u8,
         state: PlayState::Ready,
         manually_stopped: false,
+        was_paused: false,
         finished_early: false,
         scoring_closed_at: None,
         scroll_speed_changed_at: None,

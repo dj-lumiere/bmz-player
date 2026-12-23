@@ -344,6 +344,8 @@ pub struct FinishSessionSnapshot {
     kaleid: bmz_chart::kaleid::KaleidPlayEvidence,
     replay_playback: bool,
     replay_lane_mask: bool,
+    /// The player paused at least once.
+    was_paused: bool,
     bokutachi_scoring_scope: Option<crate::ir::bokutachi::ScoringScope>,
     rule_mode: bmz_gameplay::rule::RuleMode,
     judge_percent: i32,
@@ -612,6 +614,7 @@ impl FinishSessionSnapshot {
             },
             replay_playback: session.replay_player.is_some() && session.replay_lane_mask.is_none(),
             replay_lane_mask: session.replay_lane_mask.is_some(),
+            was_paused: session.was_paused,
             rule_mode: session.rule_mode,
             judge_percent: bmz_gameplay::session::skin_judge_percent(
                 &session.chart,
@@ -859,6 +862,7 @@ fn finish_session_snapshot_result(
                     arrange_pattern,
                     update_score: snapshot.assist.score_update_enabled(),
                     mode: finish_mode.store_mode(),
+                    paused: snapshot.was_paused,
                 },
             )?
         };
@@ -906,6 +910,8 @@ fn finish_session_snapshot_result(
     }
     if !ir_privacy.disabled
         && finish_mode.enqueue_score_ir()
+        // A paused play stays out of internet rankings.
+        && !snapshot.was_paused
         // Other players cannot reproduce a FULL layout from the IR data.
         && !applied_arrange.double_option.is_full()
         && snapshot.assist.score_update_enabled()

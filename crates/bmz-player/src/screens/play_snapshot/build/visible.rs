@@ -216,12 +216,8 @@ fn populate_visible_notes(
                     };
                     if let Some(y) = y {
                         if snapshot.rhythm_colors {
-                            let class = rhythm::note_class(
-                                session.chart,
-                                session.timing_map,
-                                note,
-                                snapshot.color_quantize,
-                            );
+                            let class =
+                                rhythm::note_class(session.chart, note, snapshot.color_quantize);
                             snapshot.note_quants.insert(note.time, class);
                         }
                         snapshot.visible_notes[output_lane.index()].push(VisibleNote {
@@ -430,7 +426,6 @@ fn populate_visible_long_notes(
         let quant = snapshot.rhythm_colors.then(|| {
             rhythm::chart_class(
                 session.chart,
-                session.timing_map,
                 long.start_tick,
                 long.start_sub_tick,
                 snapshot.color_quantize,

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::{NoteEvent, PlayableChart};
-use crate::timing::{TICKS_PER_BEAT, TimingMap, fractional_tick};
+use crate::timing::{TICKS_PER_BEAT, fractional_tick};
 use bmz_core::time::ChartTick;
 
 /// The order of the skin's quant image lists.
@@ -35,16 +35,11 @@ const CLASS_GRID: [(f64, u8); 9] = [
     (24.0, TRIPLET),
 ];
 
-/// Note values 4th, 8th, 12th, 16th, 24th and 32nd in notes per beat. A note exactly on one keeps
-/// its place.
-const KEPT_GRIDS: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
+/// Note values 4th to 32nd (LIGHT) and 4th to 16th (HEAVY) in notes per beat, coarse to fine.
+const LIGHT_GRIDS: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
+const HEAVY_GRIDS: [f64; 4] = [1.0, 2.0, 3.0, 4.0];
 
-/// Note values 4th to 192nd in notes per beat, coarse to fine: where colour quantize may move
-/// other notes.
-const SNAP_GRIDS: [f64; 11] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0];
-
-/// The timing error colour quantize allows: a note that close to a simpler position takes its
-/// colour.
+/// The grids a note's colour is rounded to.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColorQuantize {
@@ -56,14 +51,6 @@ pub enum ColorQuantize {
 
 impl ColorQuantize {
     pub const ALL: [Self; 3] = [Self::Off, Self::Light, Self::Heavy];
-
-    pub const fn tolerance_ms(self) -> f64 {
-        match self {
-            Self::Off => 0.0,
-            Self::Light => 10.0,
-            Self::Heavy => 20.0,
-        }
-    }
 
     pub const fn label(self) -> &'static str {
         match self {
@@ -92,40 +79,33 @@ pub fn classify(beat: f64) -> u8 {
         .map_or(OTHER, |&(_, class)| class)
 }
 
-fn is_on(beat: f64, per_beat: f64) -> bool {
-    let steps = beat * per_beat;
-    (steps - steps.round()).abs() <= TOLERANCE_BEATS * per_beat
+/// Class of a position for a colour quantize level: the class of the nearest point of the level's
+/// grids, the simpler rhythm when two are equally near.
+pub fn classify_quantized(beat: f64, level: ColorQuantize) -> u8 {
+    let grids: &[f64] = match level {
+        ColorQuantize::Off => return classify(beat),
+        ColorQuantize::Light => &LIGHT_GRIDS,
+        ColorQuantize::Heavy => &HEAVY_GRIDS,
+    };
+    let mut best = f64::MAX;
+    let mut class = OTHER;
+    for &grid in grids {
+        let below = (beat * grid).floor() / grid;
+        for point in [below, below + 1.0 / grid] {
+            let error = (beat - point).abs();
+            if error < best - TOLERANCE_BEATS {
+                (best, class) = (error, classify(point));
+            } else if error <= best + TOLERANCE_BEATS {
+                (best, class) = (best.min(error), class.min(classify(point)));
+            }
+        }
+    }
+    class
 }
 
-/// Class of a position for a colour quantize level. A note exactly on a 4th to 32nd keeps its
-/// class. Any other moves to the nearest point of the coarsest grid that has one within the
-/// tolerance, and keeps its class when none has.
-pub fn classify_quantized(beat: f64, ms_per_beat: f64, level: ColorQuantize) -> u8 {
-    let tolerance_ms = level.tolerance_ms();
-    if tolerance_ms <= 0.0 || KEPT_GRIDS.into_iter().any(|grid| is_on(beat, grid)) {
-        return classify(beat);
-    }
-    for grid in SNAP_GRIDS {
-        let steps = beat * grid;
-        let below = steps.floor();
-        let distance = (steps - below).min(below + 1.0 - steps) / grid;
-        if distance * ms_per_beat > tolerance_ms + 1e-9 {
-            continue;
-        }
-        // halfway between two points the simpler rhythm wins, so early and late notes read the same
-        if (steps - below - 0.5).abs() <= TOLERANCE_BEATS * grid {
-            return classify(below / grid).min(classify((below + 1.0) / grid));
-        }
-        return classify((steps + 0.5).floor() / grid);
-    }
-    classify(beat)
-}
-
-/// Class of a chart position: the beat is counted from the last bar line at or before it, and the
-/// BPM in effect there sets the quantize grid.
+/// Class of a chart position: the beat is counted from the last bar line at or before it.
 pub fn chart_class(
     chart: &PlayableChart,
-    timing: &TimingMap,
     tick: ChartTick,
     sub_tick: u32,
     level: ColorQuantize,
@@ -138,19 +118,12 @@ pub fn chart_class(
         fractional_tick(bar.tick, bar.sub_tick)
     });
     let beat = (position - measure_start) / f64::from(TICKS_PER_BEAT);
-    let bpm = timing.bpm_at_tick(tick).abs();
-    let ms_per_beat = if bpm > 0.0 { 60_000.0 / bpm } else { 0.0 };
-    classify_quantized(beat, ms_per_beat, level)
+    classify_quantized(beat, level)
 }
 
 /// [`chart_class`] of a note.
-pub fn note_class(
-    chart: &PlayableChart,
-    timing: &TimingMap,
-    note: &NoteEvent,
-    level: ColorQuantize,
-) -> u8 {
-    chart_class(chart, timing, note.tick, note.sub_tick, level)
+pub fn note_class(chart: &PlayableChart, note: &NoteEvent, level: ColorQuantize) -> u8 {
+    chart_class(chart, note.tick, note.sub_tick, level)
 }
 
 #[cfg(test)]
@@ -188,41 +161,32 @@ mod tests {
     }
 
     #[test]
-    fn notes_exactly_on_a_4th_to_32nd_never_move() {
-        // a very fast beat, so every coarse point is within the tolerance
-        for beat in [0.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125, 0.875, 2.0 / 3.0] {
-            for level in ColorQuantize::ALL {
-                assert_eq!(classify_quantized(beat, 40.0, level), classify(beat), "{beat}");
-            }
+    fn quantize_takes_the_nearest_point_of_the_level() {
+        let cases = [
+            (1.0 / 4.0, SIXTEENTH, SIXTEENTH),
+            (1.0 / 6.0, TRIPLET, SIXTEENTH),
+            // 32nd: HEAVY is halfway between the beat and the 16th, the simpler wins
+            (1.0 / 8.0, THIRTY_SECOND, FOURTH),
+            (3.0 / 8.0, THIRTY_SECOND, TWELFTH),
+            (1.0 / 48.0, FOURTH, FOURTH),
+            (47.0 / 48.0, FOURTH, FOURTH),
+            (1.0 / 16.0, FOURTH, FOURTH),
+        ];
+        for (beat, light, heavy) in cases {
+            let beat = 5.0 + beat;
+            assert_eq!(classify_quantized(beat, ColorQuantize::Light), light, "{beat}");
+            assert_eq!(classify_quantized(beat, ColorQuantize::Heavy), heavy, "{beat}");
+            assert_eq!(classify_quantized(beat, ColorQuantize::Off), classify(beat), "{beat}");
         }
     }
 
     #[test]
-    fn a_late_note_moves_to_the_coarsest_point_within_the_error() {
-        // 150 BPM: 1/48 beat is 8.3 ms
-        let late = 1.0 + 1.0 / 48.0;
-        assert_eq!(classify_quantized(late, 400.0, ColorQuantize::Off), OTHER);
-        assert_eq!(classify_quantized(late, 400.0, ColorQuantize::Light), FOURTH);
-        // 1/24 beat is 16.7 ms: beyond LIGHT from the beat, the 64th point is the coarsest within
-        // 10 ms
-        assert_eq!(
-            classify_quantized(1.0 + 1.0 / 24.0, 400.0, ColorQuantize::Light),
-            THIRTY_SECOND
-        );
-        assert_eq!(classify_quantized(1.0 + 1.0 / 24.0, 400.0, ColorQuantize::Heavy), FOURTH);
-    }
-
-    #[test]
-    fn without_a_point_within_the_error_the_class_stays() {
-        let beat = 0.0625 + 1.0 / 96.0;
-        assert_eq!(classify_quantized(beat, 4000.0, ColorQuantize::Light), OTHER);
-    }
-
-    #[test]
-    fn early_and_late_read_the_same() {
-        // 135 BPM, HEAVY: 1/48 beat on either side of the beat
-        for beat in [1.0 / 48.0, 1.0 - 1.0 / 48.0] {
-            assert_eq!(classify_quantized(beat, 444.4, ColorQuantize::Heavy), FOURTH, "{beat}");
+    fn light_never_moves_a_note_on_a_4th_to_32nd() {
+        for grid in LIGHT_GRIDS {
+            for index in 0..grid as u32 {
+                let beat = f64::from(index) / grid;
+                assert_eq!(classify_quantized(beat, ColorQuantize::Light), classify(beat));
+            }
         }
     }
 

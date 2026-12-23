@@ -171,7 +171,25 @@ pub(super) fn format_hs_fix(value: HsFixConfig) -> String {
     }
 }
 
-pub(super) fn format_target(value: TargetOptionConfig) -> String {
+/// The Melodia rule shows the named targets as its own grade borders, as the select skin does.
+pub(super) fn format_target(value: TargetOptionConfig, melodia: bool) -> String {
+    if melodia {
+        let grade = match value {
+            TargetOptionConfig::None => Some("NO TARGET"),
+            TargetOptionConfig::RankA => Some("A"),
+            TargetOptionConfig::RankAaMinus => Some("A+"),
+            TargetOptionConfig::RankAa => Some("AA"),
+            TargetOptionConfig::RankAaaMinus => Some("AA+"),
+            TargetOptionConfig::RankAaa => Some("AAA"),
+            TargetOptionConfig::RankMaxMinus => Some("AAA+"),
+            TargetOptionConfig::Max => Some("S"),
+            TargetOptionConfig::RankNext => Some("NEXT GRADE"),
+            _ => None,
+        };
+        if let Some(grade) = grade {
+            return grade.to_string();
+        }
+    }
     match value {
         TargetOptionConfig::None => "NONE".to_string(),
         TargetOptionConfig::RankA => "RANK_A".to_string(),

@@ -299,7 +299,10 @@ define_settings! {
         adjust: |profile, delta| cycle_enum(delta, profile.play.target, cycle_target)
             .map(|next| profile.play.target = next)
             .is_some(),
-        format: |profile| format_target(profile.play.target),
+        format: |profile| format_target(
+            profile.play.target,
+            profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia,
+        ),
     }
     Assist(AssistOptionConfig) {
         value: [field play.assist],

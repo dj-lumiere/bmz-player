@@ -396,7 +396,7 @@ impl WinitApp {
             profile,
             &mut self.skin.skin_pipeline,
             self.skin.lua_runtime_mode,
-            self.boot.app_config.select.experimental_detail_options,
+            super::select_flow_detail_options::detail_options_switched_on(&self.boot.app_config, profile),
             player_stats,
         )
     }

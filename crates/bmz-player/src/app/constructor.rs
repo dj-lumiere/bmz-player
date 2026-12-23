@@ -181,7 +181,7 @@ impl WinitApp {
             &player_stats,
             !viewer_mode,
             options.lua_skin_runtime_mode,
-            boot.app_config.select.experimental_detail_options,
+            super::select_flow_detail_options::detail_options_switched_on(&boot.app_config, &boot.profile_config),
             startup_started_at,
         );
         skin_pipeline.set_pending(SkinKind::Select, pending_select_skin);

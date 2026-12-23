@@ -308,7 +308,10 @@ impl WinitApp {
             return;
         };
         let profile_before = EguiProfileBefore {
-            experimental_detail_options: self.boot.app_config.select.experimental_detail_options,
+            experimental_detail_options: super::select_flow_detail_options::detail_options_switched_on(
+                &self.boot.app_config,
+                &self.boot.profile_config,
+            ),
             app_input: self.boot.app_config.input.clone(),
             settings: ProfileSettingsSnapshot::capture(&self.boot.profile_config),
         };
@@ -962,7 +965,10 @@ impl WinitApp {
         let EguiOutput { frame, settings, library, scene } = output;
         self.reconcile_rian_table_identity();
         if profile_before.experimental_detail_options
-            != self.boot.app_config.select.experimental_detail_options
+            != super::select_flow_detail_options::detail_options_switched_on(
+                &self.boot.app_config,
+                &self.boot.profile_config,
+            )
         {
             self.cancel_select_option_session();
             self.reload_skins(SkinReloadRequest { select: true, ..Default::default() });

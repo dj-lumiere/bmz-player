@@ -269,7 +269,7 @@ impl WinitApp {
     }
 
     pub(super) fn detail_options_enabled(&self) -> bool {
-        self.boot.app_config.select.experimental_detail_options
+        detail_options_switched_on(&self.boot.app_config, &self.boot.profile_config)
             && self
                 .renderer
                 .select_skin_document()
@@ -661,6 +661,16 @@ impl WinitApp {
         *cache = Some((key, snapshot.clone()));
         Some(snapshot)
     }
+}
+
+/// The detail option list is on when its experimental switch is, and always under Melodia,
+/// whose option window is that list.
+pub(in crate::app) fn detail_options_switched_on(
+    app: &crate::config::app_config::AppConfig,
+    profile: &ProfileConfig,
+) -> bool {
+    app.select.experimental_detail_options
+        || profile.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
 }
 
 fn detail_edit_mode(

@@ -35,6 +35,31 @@ impl SelectModeFilter {
         Self::K48,
     ];
 
+    /// The Melodia key mode filter: the eight key modes in order, then ALL.
+    pub(in crate::app) const MELODIA_ORDER: [Self; 9] = [
+        Self::K4,
+        Self::K5,
+        Self::K6,
+        Self::K7,
+        Self::K8,
+        Self::K9,
+        Self::K10,
+        Self::K14,
+        Self::All,
+    ];
+
+    /// The next filter under Melodia. A filter outside its order goes to 4K.
+    pub(in crate::app) fn melodia_step(self, forward: bool) -> Self {
+        let order = Self::MELODIA_ORDER;
+        match order.iter().position(|mode| *mode == self) {
+            Some(index) => {
+                let step = if forward { 1 } else { order.len() - 1 };
+                order[(index + step) % order.len()]
+            }
+            None => Self::K4,
+        }
+    }
+
     pub(in crate::app) fn cycle_owned(self, forward: bool, modes: &[String]) -> Self {
         let mut next = self;
         for _ in Self::ORDER {

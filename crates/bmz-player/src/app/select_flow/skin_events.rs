@@ -243,7 +243,9 @@ impl WinitApp {
             return;
         }
         self.select.selection_generation = self.select.selection_generation.wrapping_add(1);
-        self.select.select_mode_filter = if arg >= 0 {
+        self.select.select_mode_filter = if self.melodia_rule() {
+            self.select.select_mode_filter.melodia_step(arg >= 0)
+        } else if arg >= 0 {
             self.select.select_mode_filter.next()
         } else {
             self.select.select_mode_filter.previous()

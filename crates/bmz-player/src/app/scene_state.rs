@@ -111,6 +111,7 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         fast_slow_counts,
         score_save_enabled: Default::default(),
         assist_flags: profile.play.assist.flags(),
+        melodia_assists: crate::assist::melodia_option_bits(profile.play.assist),
         assist_extra_note_depth: profile.play.assist.extra_note_depth,
         assist_mine_mode: profile.play.assist.mine_mode as i64,
         assist_scroll_mode: profile.play.assist.scroll_mode as i64,

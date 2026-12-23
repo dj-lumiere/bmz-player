@@ -283,6 +283,17 @@ pub(in crate::skin) fn melodia_graph(graph_type: i32, state: &SkinDrawState) -> 
     Some((score / max).clamp(0.0, 1.0) as f32)
 }
 
+/// The image index of the assist buttons (event ids 40260 and 40263-40269): 0 off, 1 on, and
+/// for note quantize (40260) 0 off, 1 LIGHT, 2 HEAVY. 0 under other rules.
+pub(in crate::skin) fn melodia_assist_index(event_id: i32, state: &SkinDrawState) -> i32 {
+    let on = |bit: i32| melodia_on_or_select(state) && state.melodia_assists & (1 << bit) != 0;
+    match event_id {
+        40260 if on(2) => 2,
+        40260 => i32::from(on(1)),
+        _ => i32::from(on(event_id - 40260)),
+    }
+}
+
 /// Melodia is on in play and result, and on the select screen the row score is a Melodia one only
 /// when the select rule says so.
 fn melodia_on_or_select(state: &SkinDrawState) -> bool {
@@ -292,7 +303,7 @@ fn melodia_on_or_select(state: &SkinDrawState) -> bool {
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203
 /// and 40210 (the lamp is HAZARD CLEAR), 40240 (the play raised SUM OF BEST), 40220 / 40221 (the latest judgement on 1P / 2P was a
 /// COOL+), 40230 / 40231 (the judge line is inside a STREAM / VOLTAGE section), and 40250-40253
-/// (note colours by rhythm and their colour quantize).
+/// (note colours by rhythm and their colour quantize), 40260-40269 (the assists that are on).
 pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<bool> {
     match op {
         40004 => Some(state.key_mode == KeyMode::K4),
@@ -306,6 +317,10 @@ pub(in crate::skin) fn melodia_option(op: i32, state: &SkinDrawState) -> Option<
         // Note colours by rhythm are on, and the colour quantize level (OFF, LIGHT, HEAVY).
         40250 => Some(state.rhythm_colors),
         40251..=40253 => Some(state.color_quantize as i32 == op - 40251),
+        // The assists that are on under the Melodia rule.
+        40260..=40269 => {
+            Some(melodia_on_or_select(state) && state.melodia_assists & (1 << (op - 40260)) != 0)
+        }
         // The latest judgement on 1P / 2P was a COOL+.
         40220 | 40221 => Some(melodia_on(state) && state.cool_plus.last[(op - 40220) as usize]),
         40230 => Some(melodia_on(state) && state.melodia_sections.stream.is_some()),
@@ -602,10 +617,19 @@ mod tests {
     fn option_40210_is_the_hazard_clear_lamp() {
         let plain = SkinDrawState { score_per_note: 300, ..Default::default() };
         assert_eq!(melodia_option(40210, &plain), Some(false));
-        let hazard = SkinDrawState { hazard_clear: true, ..plain };
+        let hazard = SkinDrawState { hazard_clear: true, ..plain.clone() };
         assert_eq!(melodia_option(40210, &hazard), Some(true));
         let other_rule = SkinDrawState { hazard_clear: true, ..Default::default() };
         assert_eq!(melodia_option(40210, &other_rule), Some(false));
+        // The assist options: LIGHT quantize (bits 0 and 1) and the wider judge (bit 9).
+        let assisted = SkinDrawState { melodia_assists: 0b10_0000_0011, ..plain.clone() };
+        assert_eq!(melodia_option(40260, &assisted), Some(true));
+        assert_eq!(melodia_option(40261, &assisted), Some(true));
+        assert_eq!(melodia_option(40262, &assisted), Some(false));
+        assert_eq!(melodia_option(40269, &assisted), Some(true));
+        assert_eq!(melodia_assist_index(40260, &assisted), 1);
+        assert_eq!(melodia_assist_index(40269, &assisted), 1);
+        assert_eq!(melodia_assist_index(40265, &assisted), 0);
     }
 
     #[test]

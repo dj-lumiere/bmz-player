@@ -185,6 +185,7 @@ pub(super) fn build_result_skin_draw_state(
         rule_mode_index: snapshot.rule_mode_index,
         ln_score_policy_index: snapshot.ln_score_policy_index,
         assist_flags: snapshot.assist_flags,
+        melodia_assists: snapshot.melodia_assists,
         assist_extra_note_depth: snapshot.assist_extra_note_depth,
         assist_mine_mode: snapshot.assist_mine_mode,
         assist_scroll_mode: snapshot.assist_scroll_mode,
@@ -234,7 +235,9 @@ pub(super) fn build_result_skin_draw_state(
         result_cb: Some(snapshot.cb),
         ir_ranking: snapshot.ir.clone(),
         previous_best_ex_score: snapshot.previous_best_ex_score,
-        previous_best_clear_index: snapshot.previous_best_clear_type.map(|c| i64::from(c.lamp_index())),
+        previous_best_clear_index: snapshot
+            .previous_best_clear_type
+            .map(|c| i64::from(c.lamp_index())),
         previous_best_max_combo: snapshot.previous_best_max_combo,
         previous_best_bp: snapshot.previous_best_bp,
         target_bp: snapshot.target_bp,

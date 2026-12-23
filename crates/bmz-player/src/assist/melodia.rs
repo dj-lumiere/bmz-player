@@ -85,6 +85,26 @@ impl MelodiaAssistRecord {
     }
 }
 
+/// The assists that are on, for skins: bit i is option 40260 + i (note quantize, LIGHT, HEAVY,
+/// LN to normal, mine removal, chord thinning, AUTO SCRATCH, AUTO LN END, lane auto, wider judge).
+pub fn melodia_option_bits(config: AssistOptionConfig) -> u16 {
+    [
+        config.note_quantize != NoteQuantize::Off,
+        config.note_quantize == NoteQuantize::Light,
+        config.note_quantize == NoteQuantize::Heavy,
+        config.long_note_mode == AssistLongNoteMode::Remove,
+        config.mine_mode == AssistMineMode::Remove,
+        config.chord_thinning,
+        config.auto_scratch,
+        config.auto_ln_end,
+        config.lane_auto != 0,
+        config.expand_judge,
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(0, |bits, (index, on)| bits | (u16::from(on) << index))
+}
+
 /// LN to normal, mine removal, note quantize and the wider judge.
 pub(super) fn apply_note_assists(
     chart: &mut PlayableChart,

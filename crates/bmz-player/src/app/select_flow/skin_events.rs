@@ -219,6 +219,7 @@ impl WinitApp {
             360 => self.cycle_seven_to_nine_pattern(arg),
             361 => self.cycle_seven_to_nine_type(arg),
             400 => self.toggle_select_constant(),
+            40260 | 40263..=40267 | 40269 => self.run_melodia_assist_event(event_id, arg),
             _ => {
                 tracing::debug!(event_id, arg, "unsupported select skin event");
             }
@@ -628,6 +629,16 @@ impl WinitApp {
         self.finish_global_assist_event();
     }
 
+    /// The buttons of the Melodia assists, ids as their skin options. Only the Melodia rule has them.
+    fn run_melodia_assist_event(&mut self, event_id: i32, arg: i32) {
+        if self.boot.profile_config.play.rule_mode != bmz_gameplay::rule::RuleMode::Melodia {
+            return;
+        }
+        if press_melodia_assist_button(&mut self.boot.profile_config.play, event_id, arg) {
+            self.finish_global_assist_event();
+        }
+    }
+
     fn finish_global_assist_event(&mut self) {
         self.boot.profile_config.updated_at = now_unix_seconds();
         self.invalidate_play_preload();
@@ -647,6 +658,39 @@ impl WinitApp {
     }
 }
 
+/// Applies one Melodia assist button: note quantize steps (backwards for a negative `arg`), the
+/// others toggle. Returns whether the id is one of them.
+fn press_melodia_assist_button(play: &mut PlayDefaultsConfig, event_id: i32, arg: i32) -> bool {
+    use crate::config::profile_config::{AssistLongNoteMode, AssistMineMode};
+    match event_id {
+        40260 => {
+            play.assist.note_quantize =
+                play.assist.note_quantize.step(if arg >= 0 { 1 } else { -1 });
+        }
+        40263 => {
+            play.assist.long_note_mode = if play.assist.long_note_mode == AssistLongNoteMode::Remove
+            {
+                AssistLongNoteMode::Off
+            } else {
+                AssistLongNoteMode::Remove
+            };
+        }
+        40264 => {
+            play.assist.mine_mode = if play.assist.mine_mode == AssistMineMode::Remove {
+                AssistMineMode::Off
+            } else {
+                AssistMineMode::Remove
+            };
+        }
+        40265 => play.assist.chord_thinning = !play.assist.chord_thinning,
+        40266 => play.set_auto_scratch(!play.assist.auto_scratch),
+        40267 => play.assist.auto_ln_end = !play.assist.auto_ln_end,
+        40269 => play.assist.expand_judge = !play.assist.expand_judge,
+        _ => return false,
+    }
+    true
+}
+
 fn cycle_u8(current: u8, count: u8, forward: bool) -> u8 {
     if forward { (current + 1) % count } else { (current + count - 1) % count }
 }
@@ -655,4 +699,29 @@ fn cycle_copy<T: Copy + PartialEq, const N: usize>(values: [T; N], current: T, f
     let index = values.iter().position(|value| *value == current).unwrap_or(0);
     let next = if forward { (index + 1) % N } else { (index + N - 1) % N };
     values[next]
+}
+
+#[cfg(test)]
+mod melodia_assist_tests {
+    use super::*;
+    use crate::assist::melodia_option_bits;
+
+    #[test]
+    fn each_button_turns_its_own_option_on() {
+        for event_id in [40260, 40263, 40264, 40265, 40266, 40267, 40269] {
+            let mut play =
+                crate::config::profile_config::ProfileConfig::new_default("default", "Default", 0)
+                    .play;
+            assert!(press_melodia_assist_button(&mut play, event_id, 1), "{event_id}");
+            let bit = event_id - 40260;
+            // Note quantize steps to LIGHT, which is bit 1 along with bit 0 for "on".
+            let expected = if event_id == 40260 { 0b11 } else { 1 << bit };
+            assert_eq!(melodia_option_bits(play.assist), expected, "{event_id}");
+        }
+        let mut play =
+            crate::config::profile_config::ProfileConfig::new_default("default", "Default", 0).play;
+        press_melodia_assist_button(&mut play, 40260, -1);
+        assert_eq!(melodia_option_bits(play.assist), 0b101);
+        assert!(!press_melodia_assist_button(&mut play, 40268, 1));
+    }
 }

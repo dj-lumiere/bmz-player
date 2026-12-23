@@ -141,13 +141,12 @@ impl WinitApp {
                         || self.boot.profile_config.play.rule_mode == RuleMode::Melodia
                 }
             });
-        let note_display_duration_ms =
-            mode_config.as_ref().map(|config| {
-                Self::configured_note_display_duration_ms_for_rule(
-                    config,
-                    self.boot.profile_config.play.rule_mode == RuleMode::Melodia,
-                )
-            });
+        let note_display_duration_ms = mode_config.as_ref().map(|config| {
+            Self::configured_note_display_duration_ms_for_rule(
+                config,
+                self.boot.profile_config.play.rule_mode == RuleMode::Melodia,
+            )
+        });
         let ln_policy_setting = self.boot.profile_config.play.effective_ln_mode_policy();
         let ln_score_policy = match selected {
             Some(SelectItem::Chart(row)) => row.chart.as_ref().map(|chart| {
@@ -470,6 +469,9 @@ impl WinitApp {
                 .unwrap_or_default(),
             assist: session_mode.as_str().to_string(),
             assist_flags: self.boot.profile_config.play.assist.flags(),
+            melodia_assists: crate::assist::melodia_option_bits(
+                self.boot.profile_config.play.assist,
+            ),
             assist_extra_note_depth: self.boot.profile_config.play.assist.extra_note_depth,
             assist_mine_mode: self.boot.profile_config.play.assist.mine_mode as i64,
             assist_scroll_mode: self.boot.profile_config.play.assist.scroll_mode as i64,
@@ -713,8 +715,10 @@ impl WinitApp {
         melodia: bool,
     ) -> i32 {
         if melodia {
-            crate::config::play::scroll_ms_for_speed_tenths(u32::from(config.melodia_speed_tenths()))
-                .round() as i32
+            crate::config::play::scroll_ms_for_speed_tenths(u32::from(
+                config.melodia_speed_tenths(),
+            ))
+            .round() as i32
         } else {
             Self::configured_note_display_duration_ms(config)
         }

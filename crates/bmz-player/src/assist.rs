@@ -27,7 +27,7 @@ mod melodia;
 
 pub use melodia::{
     AUTO_LN_END_MASK, AUTO_SCRATCH_MASK, CHORD_THINNING_MASK, LANE_AUTO_MASK, MelodiaAssistRecord,
-    NOTE_QUANTIZE_MASK, apply_melodia_play_assists,
+    NOTE_QUANTIZE_MASK, apply_melodia_play_assists, melodia_option_bits,
 };
 
 pub use auto_scratch::{has_auto_scratch_notes, move_auto_scratch_notes_to_background};
@@ -142,6 +142,7 @@ pub fn apply_chart_assists_for_rule(
         long_note_mode: config.long_note_mode as i64,
         note_quantize: config.note_quantize as u8,
         lane_auto: config.lane_auto,
+        melodia_options: melodia_option_bits(config),
     };
     let mut rng = JavaRandom::new(seed);
     let scored_before = scored_head_count(chart);

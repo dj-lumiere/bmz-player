@@ -288,6 +288,8 @@ pub struct ResultSnapshot {
     /// 今回のリザルトがスコア保存対象か。
     pub score_save_enabled: bool,
     pub assist_flags: [bool; 7],
+    /// Melodia assists that are on, bit i for option 40260 + i.
+    pub melodia_assists: u16,
     pub assist_extra_note_depth: u8,
     pub assist_mine_mode: i64,
     pub assist_scroll_mode: i64,

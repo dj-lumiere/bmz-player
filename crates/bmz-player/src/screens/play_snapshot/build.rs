@@ -513,6 +513,7 @@ pub(crate) fn build_render_state_with_target_and_bga_frames_cached(
         practice_mode: false,
         practice_preview: false,
         assist_flags: crate::assist::mask_flags(session.assist.configured_mask),
+        melodia_assists: session.assist.melodia_options,
         assist_extra_note_depth: session.assist.extra_note_depth,
         assist_mine_mode: session.assist.mine_mode,
         assist_scroll_mode: session.assist.scroll_mode,

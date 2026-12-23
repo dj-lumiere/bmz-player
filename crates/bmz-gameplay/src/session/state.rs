@@ -219,6 +219,8 @@ pub struct AssistRuntime {
     pub note_quantize: u8,
     /// Melodia lane auto: one bit per lane index.
     pub lane_auto: u16,
+    /// Melodia assists set for this play, bit i for skin option 40260 + i.
+    pub melodia_options: u16,
 }
 
 #[derive(Debug, Clone)]

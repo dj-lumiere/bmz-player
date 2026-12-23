@@ -83,6 +83,8 @@ pub struct SkinDrawState {
     pub select_bga_index: usize,
     pub select_assist_index: usize,
     pub assist_flags: [bool; 7],
+    /// Melodia assists that are on, bit i for option 40260 + i.
+    pub melodia_assists: u16,
     pub assist_extra_note_depth: u8,
     pub assist_mine_mode: i64,
     pub assist_scroll_mode: i64,
@@ -706,6 +708,7 @@ impl Default for SkinDrawState {
             select_bga_index: 0,
             select_assist_index: 0,
             assist_flags: [false; 7],
+            melodia_assists: 0,
             assist_extra_note_depth: 0,
             assist_mine_mode: 0,
             assist_scroll_mode: 0,

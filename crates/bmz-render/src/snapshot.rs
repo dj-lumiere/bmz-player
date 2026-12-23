@@ -682,6 +682,8 @@ pub struct RenderSnapshot {
     pub practice_preview: bool,
     /// beatoraja assist button 301..307 の選択状態。
     pub assist_flags: [bool; 7],
+    /// Melodia assists that are on, bit i for option 40260 + i.
+    pub melodia_assists: u16,
     pub assist_extra_note_depth: u8,
     pub assist_mine_mode: i64,
     pub assist_scroll_mode: i64,

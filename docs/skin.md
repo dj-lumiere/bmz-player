@@ -1097,6 +1097,28 @@ KaleidBeat拡張のノーツは、スキンに専用の定義がなくても既�
 
 option `40250`はこの設定がON、`40251` / `40252` / `40253`は`color_quantize`がOFF / LIGHT / HEAVYのとき真になります。
 
+## Melodiaのアシストオプション
+
+ルールがMelodiaのとき、ONのアシストごとにoptionが真になります。他のルールでは常に偽です。
+Select と Decide は設定の値、Play と Result はそのプレイの設定の値です。
+譜面に対象のノーツが無くても、設定がONなら真になります。
+
+| option | 真になる条件 | ボタンのevent | eventの動作 |
+| --- | --- | --- | --- |
+| `40260` | ノートクオンタイズがON | `40260` | OFF → LIGHT → HEAVY (引数が負なら逆順) |
+| `40261` | ノートクオンタイズがLIGHT | | |
+| `40262` | ノートクオンタイズがHEAVY | | |
+| `40263` | ロングノーツを通常ノーツにする | `40263` | ON / OFF |
+| `40264` | 地雷を取り除く | `40264` | ON / OFF |
+| `40265` | 同時押しを2個に減らす | `40265` | ON / OFF |
+| `40266` | AUTO SCRATCH | `40266` | ON / OFF |
+| `40267` | AUTO LN END | `40267` | ON / OFF |
+| `40268` | レーンオートがどれかのレーンでON | 無し (ゲーム内の設定だけ) | |
+| `40269` | 判定幅を1.5倍にする | `40269` | ON / OFF |
+
+eventはSelectで使います。Melodia以外のルールでは何もしません。
+eventと同じ番号のimage indexは 0 (OFF) / 1 (ON) で、`40260`だけ 0 / 1 (LIGHT) / 2 (HEAVY) です。
+
 ## Playの見逃しノーツと判定領域
 
 JSON / Luaの`note.dst2`とLR2の`DST_NOTE2`は、beatoraja LaneRendererのPMS見逃しPOOR表示に使います。

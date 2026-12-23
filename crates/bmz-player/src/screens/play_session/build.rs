@@ -171,6 +171,7 @@ pub fn apply_placeholder_session_visuals(
         && (options.session_mode.primary_autoplay() || profile.play.auto_play || options.autoplay);
     snapshot.replay_playback = replay_playback;
     snapshot.assist_flags = options.assist.flags();
+    snapshot.melodia_assists = crate::assist::melodia_option_bits(options.assist);
     snapshot.assist_extra_note_depth = options.assist.extra_note_depth;
     snapshot.assist_mine_mode = options.assist.mine_mode as i64;
     snapshot.assist_scroll_mode = options.assist.scroll_mode as i64;

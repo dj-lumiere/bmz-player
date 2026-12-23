@@ -157,6 +157,9 @@ pub(in crate::skin) fn skin_state_event_index(event_id: i32, state: &SkinDrawSta
             .unwrap_or(state.select_ln_mode_index) as i32,
         10 | 309 => state.select_difficulty_filter_index as i32,
         343 => i32::from(state.guide_se_enabled),
+        40260 | 40263..=40267 | 40269 => {
+            crate::skin::melodia_skin::melodia_assist_index(event_id, state)
+        }
         350 => i32::from(state.assist_extra_note_depth),
         351 => state.assist_mine_mode as i32,
         352 => state.assist_scroll_mode as i32,

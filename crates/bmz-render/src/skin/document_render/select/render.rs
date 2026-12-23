@@ -607,6 +607,7 @@ macro_rules! skin_document_render_select_render_methods {
                 last_played_at: snapshot.last_played_at,
                 select_assist_index: select_assist_index(&snapshot.assist),
                 assist_flags: snapshot.assist_flags,
+                melodia_assists: snapshot.melodia_assists,
                 assist_extra_note_depth: snapshot.assist_extra_note_depth,
                 assist_mine_mode: snapshot.assist_mine_mode,
                 assist_scroll_mode: snapshot.assist_scroll_mode,

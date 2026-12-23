@@ -14,6 +14,10 @@
 #   BMZ_ZIP_LEVEL          ZIP compression level (default 1, which is fast)
 #   BMZ_INCREMENTAL=1      incremental release build. Rebuilds are much faster and
 #                          the code is a little less optimized than in CI.
+#   BMZ_EXTRA_SKINS        skin folders to bundle, separated by ":" (for example the
+#                          SocialSkin Dark folder of the Melodia repository). Each must
+#                          sit in a Git work tree, only its tracked files are copied,
+#                          and it should carry its own license notes.
 #
 # Running this accepts the Microsoft license for the MSVC CRT and Windows SDK
 # that xwin downloads.
@@ -339,6 +343,26 @@ copy_tree() { # repository directory, destination. Takes files that Git does not
 for skin in default Rmz-skin mz-select Luxez-Flat; do
     copy_tree "data/skins/$skin" "$resources/skins/$skin"
 done
+# Bundled skins from other repositories: tracked files only, so user data and
+# caches that the skin writes stay out.
+if [[ -n "${BMZ_EXTRA_SKINS:-}" ]]; then
+    IFS=: read -r -a extra_skins <<<"$BMZ_EXTRA_SKINS"
+    for skin_dir in "${extra_skins[@]}"; do
+        [[ -d "$skin_dir" ]] || die "missing skin folder: $skin_dir"
+        skin_name="$(basename "$skin_dir")"
+        skin_dest="$resources/skins/$skin_name"
+        mkdir -p "$skin_dest"
+        skin_dest="$(cd "$skin_dest" && pwd)"
+        (
+            cd "$skin_dir"
+            git ls-files -z . |
+                while IFS= read -r -d '' file; do
+                    [[ -f "$file" ]] && printf '%s\0' "$file"
+                done |
+                xargs -0 -r cp --parents -t "$skin_dest"
+        )
+    done
+fi
 copy_tree data/songs/sample-playable "$resources/songs/sample-playable"
 cp docs/skins-README.txt "$resources/skins/README.txt"
 cp data/fonts/noto-cjk/NotoSansCJK-Regular.ttc "$resources/fonts/noto-cjk/"

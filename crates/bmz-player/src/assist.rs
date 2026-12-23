@@ -23,6 +23,12 @@ use crate::select_options::ArrangeOption;
 
 mod auto_scratch;
 mod extra_notes;
+mod melodia;
+
+pub use melodia::{
+    AUTO_LN_END_MASK, AUTO_SCRATCH_MASK, CHORD_THINNING_MASK, LANE_AUTO_MASK, MelodiaAssistRecord,
+    NOTE_QUANTIZE_MASK, apply_melodia_play_assists,
+};
 
 pub use auto_scratch::{has_auto_scratch_notes, move_auto_scratch_notes_to_background};
 
@@ -134,11 +140,19 @@ pub fn apply_chart_assists_for_rule(
         mine_mode: config.mine_mode as i64,
         scroll_mode: config.scroll_mode as i64,
         long_note_mode: config.long_note_mode as i64,
+        note_quantize: config.note_quantize as u8,
+        lane_auto: config.lane_auto,
     };
     let mut rng = JavaRandom::new(seed);
     let scored_before = scored_head_count(chart);
 
-    if config.expand_judge
+    if melodia {
+        // The note edits come first: the grid needs the chart's own beats, which the constant
+        // tempo below replaces.
+        melodia::apply_note_assists(chart, config, &mut runtime, &mut rng);
+    }
+    if !melodia
+        && config.expand_judge
         && [
             config.key_pgreat_rate,
             config.key_great_rate,
@@ -210,6 +224,10 @@ pub fn apply_chart_assists_for_rule(
     }
 
     apply_scored_note_delta(chart, scored_before);
+    if melodia {
+        // Only what acted is recorded with the play.
+        runtime.configured_mask = runtime.effective_mask;
+    }
     runtime
 }
 
@@ -245,7 +263,10 @@ pub fn judge_window_rates(
     constraint: CourseJudgeConstraint,
 ) -> JudgeWindowRates {
     let mut rates = JudgeWindowRates::default();
-    if config.expand_judge && rule_mode != RuleMode::Dx {
+    if rule_mode == RuleMode::Melodia {
+        // Melodia has one wider judge of a fixed 1.5 times, the percent rates are not used.
+        rates.melodia_wide = config.expand_judge;
+    } else if config.expand_judge && rule_mode != RuleMode::Dx {
         rates.keys = [config.key_pgreat_rate, config.key_great_rate, config.key_good_rate];
         // beatoraja/LR2oraja build the judging window from the key rates only, so
         // scratch notes and long scratch ends follow them as well.
@@ -893,7 +914,8 @@ mod tests {
 
     #[test]
     fn melodia_takes_the_scroll_changes_away_without_an_assist() {
-        let config = AssistOptionConfig { scroll_mode: AssistScrollMode::Remove, ..Default::default() };
+        let config =
+            AssistOptionConfig { scroll_mode: AssistScrollMode::Remove, ..Default::default() };
         let mut melodia = chart();
         let runtime = apply_chart_assists_for_rule(&mut melodia, config, 1, true);
         assert_eq!(runtime.level, AssistLevel::None);
@@ -989,7 +1011,8 @@ mod tests {
             pair.start_time,
         );
         let mut melodia = original.clone();
-        let runtime = apply_chart_assists_for_rule(&mut melodia, AssistOptionConfig::default(), 1, true);
+        let runtime =
+            apply_chart_assists_for_rule(&mut melodia, AssistOptionConfig::default(), 1, true);
         // The BPM change and the scroll change are gone, and it is no assist.
         assert!(melodia.timing_events.is_empty() && melodia.scroll_events.len() <= 1);
         assert_eq!(runtime.level, AssistLevel::None);

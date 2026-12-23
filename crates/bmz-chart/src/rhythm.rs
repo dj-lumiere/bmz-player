@@ -20,7 +20,7 @@ pub const OTHER: u8 = 6;
 pub const CLASS_COUNT: usize = 7;
 
 /// Rounding slack in beats, well under the finest step (1/24 beat for 96th notes).
-const TOLERANCE_BEATS: f64 = 0.002;
+pub const TOLERANCE_BEATS: f64 = 0.002;
 
 /// Notes per beat from coarse to fine, with the class of each.
 const CLASS_GRID: [(f64, u8); 9] = [
@@ -82,25 +82,52 @@ pub fn classify(beat: f64) -> u8 {
 /// Class of a position for a colour quantize level: the class of the nearest point of the level's
 /// grids, the simpler rhythm when two are equally near.
 pub fn classify_quantized(beat: f64, level: ColorQuantize) -> u8 {
-    let grids: &[f64] = match level {
-        ColorQuantize::Off => return classify(beat),
-        ColorQuantize::Light => &LIGHT_GRIDS,
-        ColorQuantize::Heavy => &HEAVY_GRIDS,
-    };
+    match level {
+        ColorQuantize::Off => classify(beat),
+        ColorQuantize::Light => nearest_point(beat, &LIGHT_GRIDS).1,
+        ColorQuantize::Heavy => nearest_point(beat, &HEAVY_GRIDS).1,
+    }
+}
+
+/// The place in beats a note quantize level moves `beat` to: the point [`classify_quantized`]
+/// takes its class from. `Off` leaves it.
+pub fn quantized_beat(beat: f64, level: ColorQuantize) -> f64 {
+    match level {
+        ColorQuantize::Off => beat,
+        ColorQuantize::Light => nearest_point(beat, &LIGHT_GRIDS).0,
+        ColorQuantize::Heavy => nearest_point(beat, &HEAVY_GRIDS).0,
+    }
+}
+
+/// The finest step in beats of a quantize level's grids.
+pub fn quantize_step_beats(level: ColorQuantize) -> f64 {
+    match level {
+        ColorQuantize::Off => 0.0,
+        ColorQuantize::Light => 1.0 / LIGHT_GRIDS[LIGHT_GRIDS.len() - 1],
+        ColorQuantize::Heavy => 1.0 / HEAVY_GRIDS[HEAVY_GRIDS.len() - 1],
+    }
+}
+
+/// The nearest point of `grids` to `beat` and its class, the simpler rhythm on a tie.
+fn nearest_point(beat: f64, grids: &[f64]) -> (f64, u8) {
     let mut best = f64::MAX;
     let mut class = OTHER;
+    let mut nearest = beat;
     for &grid in grids {
         let below = (beat * grid).floor() / grid;
         for point in [below, below + 1.0 / grid] {
             let error = (beat - point).abs();
             if error < best - TOLERANCE_BEATS {
-                (best, class) = (error, classify(point));
+                (best, class, nearest) = (error, classify(point), point);
             } else if error <= best + TOLERANCE_BEATS {
-                (best, class) = (best.min(error), class.min(classify(point)));
+                best = best.min(error);
+                if classify(point) < class {
+                    (class, nearest) = (classify(point), point);
+                }
             }
         }
     }
-    class
+    (nearest, class)
 }
 
 /// Class of a chart position: the beat is counted from the last bar line at or before it.

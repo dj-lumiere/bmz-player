@@ -215,6 +215,10 @@ pub struct AssistRuntime {
     pub mine_mode: i64,
     pub scroll_mode: i64,
     pub long_note_mode: i64,
+    /// Melodia note quantize level of this play (0 off, 1 LIGHT, 2 HEAVY).
+    pub note_quantize: u8,
+    /// Melodia lane auto: one bit per lane index.
+    pub lane_auto: u16,
 }
 
 #[derive(Debug, Clone)]

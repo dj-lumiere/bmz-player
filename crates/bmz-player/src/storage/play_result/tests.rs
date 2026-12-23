@@ -64,6 +64,7 @@ fn store_play_result_writes_replay_and_score() {
             gauge_option: String::new(),
             rule_mode: String::new(),
             assist_mask: 0,
+            melodia_assist: None,
             kaleid: Some(evidence.clone()),
             judge_window_rates: None,
             input_excludes_start_margin: false,
@@ -167,6 +168,7 @@ fn store_play_result_skips_autoplay_replay_by_default() {
             gauge_option: String::new(),
             rule_mode: String::new(),
             assist_mask: 0,
+            melodia_assist: None,
             kaleid: None,
             judge_window_rates: None,
             input_excludes_start_margin: false,
@@ -228,6 +230,7 @@ fn manual_replay_request(played_at: i64) -> StorePlayResultRequest {
         gauge_option: String::new(),
         rule_mode: String::new(),
         assist_mask: 0,
+        melodia_assist: None,
         kaleid: None,
         judge_window_rates: None,
         input_excludes_start_margin: false,
@@ -695,6 +698,7 @@ fn store_play_result_saves_failed_replay_for_non_autoplay() {
             gauge_option: String::new(),
             rule_mode: String::new(),
             assist_mask: 0,
+            melodia_assist: None,
             kaleid: None,
             judge_window_rates: None,
             input_excludes_start_margin: false,
@@ -766,6 +770,7 @@ fn store_play_result_course_stage_updates_single_best_with_rounded_clear() {
             gauge_option: String::new(),
             rule_mode: String::new(),
             assist_mask: 0,
+            melodia_assist: None,
             kaleid: None,
             judge_window_rates: None,
             input_excludes_start_margin: false,
@@ -881,6 +886,7 @@ fn store_play_result_keeps_score_and_previous_slot_when_replay_saving_fails() {
         gauge_option: String::new(),
         rule_mode: String::new(),
         assist_mask: 0,
+        melodia_assist: None,
         kaleid: None,
         judge_window_rates: None,
         input_excludes_start_margin: false,
@@ -997,6 +1003,7 @@ fn store_play_result_skips_slots_for_autoplay_when_disabled() {
             gauge_option: String::new(),
             rule_mode: String::new(),
             assist_mask: 0,
+            melodia_assist: None,
             kaleid: None,
             judge_window_rates: None,
             input_excludes_start_margin: false,
@@ -1375,4 +1382,105 @@ fn make_temp_dir(label: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("bmz-player-{label}-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     path
+}
+
+#[test]
+fn a_melodia_assist_play_keeps_its_replay_and_changes_no_best() {
+    let root = make_temp_dir("store-melodia-assist");
+    let paths = ProfilePaths {
+        root_dir: root.clone(),
+        profile_toml: root.join("profile.toml"),
+        collection_db: root.join("collection.db"),
+        score_db: root.join("score.db"),
+        network_db: root.join("network.db"),
+        replay_dir: root.join("replay"),
+    };
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure_connection(&conn).unwrap();
+    run_migrations(&mut conn, SCORE_MIGRATIONS).unwrap();
+    let mut score_db = ScoreDatabase::from_connection(conn);
+    let config = ReplayConfig {
+        auto_save: true,
+        slot_rules: crate::config::profile_config::default_slot_rules(),
+    };
+    let mut result = play_result(false);
+    result.score.melodia_max = 300;
+    let chart = crate::storage::score_db::ScoreKey::with_options(
+        [4; 32],
+        LnScorePolicy::ForceLn,
+        DoubleOptionScoreBucket::Off,
+        bmz_gameplay::rule::RuleMode::Melodia,
+    );
+    let mut splits = bmz_gameplay::splits::MeasureSplits::default();
+    splits.max = vec![300];
+    splits.score = vec![300];
+    splits.judged = vec![300];
+    result.score.splits = Some(Box::new(splits.clone()));
+    let melodia = |played_at| StorePlayResultRequest {
+        rule_mode: "Melodia".to_string(),
+        ..manual_replay_request(played_at)
+    };
+
+    // A normal play first: it is the best and the SUM OF BEST.
+    let normal =
+        store_play_result(&mut score_db, &paths, &config, &result, melodia(1_700_000_000)).unwrap();
+    assert!(normal.sum_of_best.is_some());
+    let best_row = |db: &ScoreDatabase| {
+        let best = db.best_scores_for_charts(&[chart]).unwrap().pop().unwrap();
+        (best.clear_type, best.ex_score, best.max_combo, best.bp)
+    };
+    let before = best_row(&score_db);
+    let sum_before = score_db.melodia_sum_of_best(chart).unwrap();
+    let pb_before = score_db.melodia_pb_measures(chart).unwrap();
+    let max_before = score_db.melodia_chart_max(&[4; 32]).unwrap();
+
+    // Then an assist play with a better lamp, score and measures.
+    splits.score = vec![600];
+    result.score.splits = Some(Box::new(splits));
+    result.score.judges.fast_pgreat = 5;
+    result.score.max_combo = 9;
+    result.score.melodia_max = 900;
+    result.clear_type = ClearType::AssistEasy;
+    let recorded =
+        crate::assist::MelodiaAssistRecord { chord_thinning: true, ..Default::default() };
+    let assisted = store_play_result(
+        &mut score_db,
+        &paths,
+        &config,
+        &result,
+        StorePlayResultRequest {
+            assist_mask: crate::assist::CHORD_THINNING_MASK,
+            melodia_assist: Some(recorded),
+            update_score: false,
+            ..melodia(1_700_000_100)
+        },
+    )
+    .unwrap();
+
+    assert!(assisted.score_history_id > normal.score_history_id);
+    assert!(assisted.sum_of_best.is_none());
+    assert_eq!(assisted.slot_paths, [None, None, None, None]);
+    assert_eq!(best_row(&score_db), before);
+    assert_eq!(score_db.melodia_sum_of_best(chart).unwrap(), sum_before);
+    assert_eq!(score_db.melodia_pb_measures(chart).unwrap(), pb_before);
+    assert_eq!(score_db.melodia_chart_max(&[4; 32]).unwrap(), max_before);
+    let replay = crate::storage::replay::load_replay(&root.join(&assisted.replay_path)).unwrap();
+    assert_eq!(replay.melodia_assist, Some(recorded));
+    // A rescore leaves it alone.
+    assert!(
+        score_db
+            .melodia_replays_without_splits()
+            .unwrap()
+            .iter()
+            .all(|slot| slot.replay_path != assisted.replay_path)
+    );
+    assert!(
+        score_db
+            .old_version_melodia_replays(i32::MAX)
+            .unwrap()
+            .iter()
+            .all(|slot| slot.replay_path != assisted.replay_path)
+    );
+
+    std::fs::remove_dir_all(root).unwrap();
 }

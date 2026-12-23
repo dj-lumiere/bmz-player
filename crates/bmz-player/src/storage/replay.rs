@@ -47,6 +47,9 @@ pub struct ReplayFile {
     pub version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub judge_window_rates: Option<bmz_gameplay::judge::window::JudgeWindowRates>,
+    /// The Melodia assists that acted on the play. The wider judge is in `judge_window_rates`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub melodia_assist: Option<crate::assist::MelodiaAssistRecord>,
     pub chart_sha256: String,
     #[serde(default)]
     pub ln_policy: String,
@@ -164,6 +167,14 @@ impl ReplayFile {
         self
     }
 
+    pub fn with_melodia_assist(
+        mut self,
+        record: Option<crate::assist::MelodiaAssistRecord>,
+    ) -> Self {
+        self.melodia_assist = record;
+        self
+    }
+
     pub fn with_branch_decisions(
         mut self,
         decisions: Option<Vec<bmz_core::replay::BranchDecision>>,
@@ -213,6 +224,7 @@ impl ReplayFile {
             branch_decisions: None,
             version: REPLAY_FILE_VERSION,
             judge_revision: REPLAY_JUDGE_REVISION,
+            melodia_assist: None,
             judge_window_rates: None,
             chart_sha256: hash_to_hex(&chart_sha256),
             ln_policy: ln_policy.as_str().to_string(),

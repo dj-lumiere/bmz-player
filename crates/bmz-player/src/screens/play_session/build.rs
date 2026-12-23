@@ -729,6 +729,9 @@ fn build_rule_session(
     )
     .with_shared_chart_index(chart_index);
     judge.core.window_rates = window_rates;
+    judge.set_melodia_auto_ln_end(
+        options.assist_runtime.effective_mask & crate::assist::AUTO_LN_END_MASK != 0,
+    );
     if let Some(projection) = &replay_lane_projection {
         judge.set_scratch_lane_mask(projection.playback_scratch_lane_mask);
     }

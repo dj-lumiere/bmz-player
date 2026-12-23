@@ -123,12 +123,8 @@ fn ticks(outcome: &JudgeOutcome) -> Vec<(i64, bool)> {
         .collect()
 }
 
-
 fn scratch_press(time: i64, direction: bmz_core::input::ScratchDirection) -> InputEvent {
-    InputEvent {
-        scratch_direction: Some(direction),
-        ..press_lane_at(Lane::Scratch, TimeUs(time))
-    }
+    InputEvent { scratch_direction: Some(direction), ..press_lane_at(Lane::Scratch, TimeUs(time)) }
 }
 
 fn scratch_release(time: i64, direction: bmz_core::input::ScratchDirection) -> InputEvent {
@@ -269,7 +265,6 @@ fn ticks_are_at_least_100ms_apart_at_a_high_bpm() {
     assert_eq!(ticks.len(), 8);
 }
 
-
 #[test]
 fn ranked_and_playback_rate_windows_keep_the_melodia_widths() {
     let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
@@ -324,4 +319,39 @@ fn a_chart_counts_notes_heads_and_ticks_as_300_each_and_leaves_the_end_out() {
     // The head and the end make two scored notes, the end is dropped and 8 ticks are added.
     assert_eq!(crate::score::melodia_note_count(&chart), 1 + 8);
     assert_eq!(crate::score::melodia_max_score(&chart, 9), 300 * 9);
+}
+
+#[test]
+fn auto_ln_end_holds_a_hit_long_note_to_the_end() {
+    let chart = hcn_chart();
+    let mut engine = melodia();
+    engine.set_melodia_auto_ln_end(true);
+    let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
+    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_100_000))));
+    append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
+    assert_eq!(ticks(&outcome).len(), 8);
+    assert!(ticks(&outcome).iter().all(|&(_, held)| held));
+
+    // A missed head holds nothing.
+    let mut engine = melodia();
+    engine.set_melodia_auto_ln_end(true);
+    let mut outcome = engine.process_misses(&chart, TimeUs(1_180_001));
+    append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
+    assert!(ticks(&outcome).iter().all(|&(_, held)| !held));
+}
+
+#[test]
+fn the_wider_judge_is_one_and_a_half_times_as_wide() {
+    let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    let rates = crate::judge::window::JudgeWindowRates { melodia_wide: true, ..Default::default() };
+    for window in [
+        rates.for_rank(base, 100, RuleMode::Melodia, KeyMode::K7).note,
+        rates.for_rank(base, 33, RuleMode::Melodia, KeyMode::K7).scratch,
+    ] {
+        assert_eq!(
+            (window.pgreat_us, window.great_us, window.good_us, window.bad_slow_us),
+            (45_000, 120_000, 195_000, 270_000)
+        );
+        assert_eq!(window.bad_fast_us, 270_000);
+    }
 }

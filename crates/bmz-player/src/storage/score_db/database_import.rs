@@ -91,6 +91,23 @@ impl ScoreDatabase {
         self.insert_score_with_origin(record, mode, false, evidence, Some(privacy))
     }
 
+    /// A Melodia assist play: a history row that no best is built from (no score, lamp or
+    /// replay slot). The player statistics and the last played time still count it.
+    pub(crate) fn insert_assist_play(
+        &mut self,
+        record: &ScoreRecord,
+        course_stage: bool,
+        evidence: Option<&bmz_chart::kaleid::KaleidPlayEvidence>,
+        privacy: &crate::ir::folder_privacy::PlayIrPrivacy,
+    ) -> Result<i64> {
+        let mode = if course_stage {
+            ScoreInsertMode::AssistCourseStage
+        } else {
+            ScoreInsertMode::AssistPlay
+        };
+        self.insert_score_with_origin(record, mode, false, evidence, Some(privacy))
+    }
+
     /// A beatoraja-family score-table snapshot, not an individual attempt.
     pub fn insert_imported_aggregate_score(&mut self, record: &ScoreRecord) -> Result<i64> {
         self.insert_score_with_origin(record, ScoreInsertMode::Full, true, None, None)
@@ -147,11 +164,23 @@ impl ScoreDatabase {
         insert_score_history(tx, record, previous_best.as_ref())?;
         let history_id = tx.last_insert_rowid();
         match mode {
-            ScoreInsertMode::HistoryOnly => {
+            ScoreInsertMode::HistoryOnly
+            | ScoreInsertMode::AssistPlay
+            | ScoreInsertMode::AssistCourseStage => {
                 tx.execute(
                     "UPDATE score_history SET normal_best_eligible = 0 WHERE id = ?1",
                     [history_id],
                 )?;
+                if mode == ScoreInsertMode::AssistCourseStage {
+                    tx.execute(
+                        "INSERT INTO score_history_course_stages (score_history_id) VALUES (?1)",
+                        [history_id],
+                    )?;
+                }
+                if mode != ScoreInsertMode::HistoryOnly {
+                    record_unscored_play(tx, record)?;
+                    update_player_stats(tx, record)?;
+                }
             }
             ScoreInsertMode::CourseStage => {
                 // A later stage can prevent the course from ever being linked.
@@ -173,7 +202,7 @@ impl ScoreDatabase {
         if aggregate {
             mark_score_history_aggregate(tx, history_id)?;
         }
-        if mode != ScoreInsertMode::HistoryOnly {
+        if matches!(mode, ScoreInsertMode::Full | ScoreInsertMode::CourseStage) {
             upsert_score_best(tx, record, history_id)?;
             // Rescored rows are not new plays, so player stats stay as they were.
             if record.source_kind != ScoreSourceKind::Rescored {
@@ -190,22 +219,7 @@ impl ScoreDatabase {
     pub fn update_score_clear_only(&mut self, record: &ScoreRecord) -> Result<()> {
         let tx = self.conn.transaction()?;
         upsert_score_best_clear_only(&tx, record)?;
-        if !record.autoplay && record.played_at > 0 {
-            tx.execute(
-                "INSERT INTO score_unrecorded_plays
-                 (chart_sha256, ln_policy, double_option, rule_mode, played_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT(chart_sha256, ln_policy, double_option, rule_mode)
-                 DO UPDATE SET played_at = MAX(played_at, excluded.played_at)",
-                params![
-                    hash_to_hex(&record.chart_sha256),
-                    record.ln_policy.as_str(),
-                    record.double_option.as_str(),
-                    record_rule_mode(record).as_str(),
-                    record.played_at
-                ],
-            )?;
-        }
+        record_unscored_play(&tx, record)?;
         update_player_stats(&tx, record)?;
         tx.commit()?;
         Ok(())
@@ -549,4 +563,25 @@ impl ScoreDatabase {
         tx.commit()?;
         Ok(ScoreSourceInsertOutcome::Inserted { history_id })
     }
+}
+
+/// Remembers when a chart was last played by a play that changes no best.
+fn record_unscored_play(conn: &rusqlite::Connection, record: &ScoreRecord) -> Result<()> {
+    if !record.autoplay && record.played_at > 0 {
+        conn.execute(
+            "INSERT INTO score_unrecorded_plays
+             (chart_sha256, ln_policy, double_option, rule_mode, played_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(chart_sha256, ln_policy, double_option, rule_mode)
+             DO UPDATE SET played_at = MAX(played_at, excluded.played_at)",
+            params![
+                hash_to_hex(&record.chart_sha256),
+                record.ln_policy.as_str(),
+                record.double_option.as_str(),
+                record_rule_mode(record).as_str(),
+                record.played_at
+            ],
+        )?;
+    }
+    Ok(())
 }

@@ -905,6 +905,51 @@ pub struct AssistOptionConfig {
     /// スクラッチレーンを自動演奏する。
     #[serde(default)]
     pub auto_scratch: bool,
+    /// Melodia: each note's judge time moves to the nearest point of a rhythm grid.
+    #[serde(default)]
+    pub note_quantize: NoteQuantize,
+    /// Melodia: 3 or more notes at one time on one side keep only the outermost two.
+    #[serde(default)]
+    pub chord_thinning: bool,
+    /// Melodia: a hit long note head holds the whole note.
+    #[serde(default)]
+    pub auto_ln_end: bool,
+    /// Melodia: lanes played automatically, one bit per lane index (scratch is bit 0).
+    #[serde(default)]
+    pub lane_auto: u16,
+}
+
+/// The grids of the Melodia note quantize, the ones of the colour quantize.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteQuantize {
+    #[default]
+    Off,
+    Light,
+    Heavy,
+}
+
+impl NoteQuantize {
+    pub const fn grids(self) -> bmz_chart::rhythm::ColorQuantize {
+        use bmz_chart::rhythm::ColorQuantize;
+        match self {
+            Self::Off => ColorQuantize::Off,
+            Self::Light => ColorQuantize::Light,
+            Self::Heavy => ColorQuantize::Heavy,
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        self.grids().label()
+    }
+
+    /// The next or previous level, wrapping around.
+    pub fn step(self, delta: i32) -> Self {
+        const ALL: [NoteQuantize; 3] =
+            [NoteQuantize::Off, NoteQuantize::Light, NoteQuantize::Heavy];
+        let index = ALL.iter().position(|&level| level == self).unwrap_or(0) as i32;
+        ALL[(index + delta.signum()).rem_euclid(3) as usize]
+    }
 }
 
 impl AssistOptionConfig {
@@ -931,6 +976,10 @@ impl AssistOptionConfig {
             || self.long_note_mode != AssistLongNoteMode::Off
             || self.mine_mode != AssistMineMode::Off
             || self.extra_note_depth > 0
+            || self.note_quantize != NoteQuantize::Off
+            || self.chord_thinning
+            || self.auto_ln_end
+            || self.lane_auto != 0
     }
 
     pub fn toggle_beatoraja_button(&mut self, button_id: i32) -> bool {
@@ -990,6 +1039,10 @@ impl Default for AssistOptionConfig {
             extra_note_depth: 0,
             extra_note_scratch: false,
             auto_scratch: false,
+            note_quantize: NoteQuantize::Off,
+            chord_thinning: false,
+            auto_ln_end: false,
+            lane_auto: 0,
         }
     }
 }
@@ -1085,6 +1138,14 @@ struct AssistOptionConfigFields {
     extra_note_scratch: bool,
     #[serde(default)]
     auto_scratch: bool,
+    #[serde(default)]
+    note_quantize: NoteQuantize,
+    #[serde(default)]
+    chord_thinning: bool,
+    #[serde(default)]
+    auto_ln_end: bool,
+    #[serde(default)]
+    lane_auto: u16,
 }
 
 impl<'de> Deserialize<'de> for AssistOptionConfig {
@@ -1131,6 +1192,10 @@ impl<'de> Deserialize<'de> for AssistOptionConfig {
                 extra_note_depth: fields.extra_note_depth.min(EXTRA_NOTE_MAX_DEPTH),
                 extra_note_scratch: fields.extra_note_scratch,
                 auto_scratch: fields.auto_scratch,
+                note_quantize: fields.note_quantize,
+                chord_thinning: fields.chord_thinning,
+                auto_ln_end: fields.auto_ln_end,
+                lane_auto: fields.lane_auto,
             },
         })
     }
@@ -1732,8 +1797,16 @@ impl AssistOptionConfig {
             extra_note_depth,
             extra_note_scratch,
             auto_scratch,
+            note_quantize,
+            chord_thinning,
+            auto_ln_end,
+            lane_auto,
         } = self;
-        *expand_judge == other.expand_judge
+        *note_quantize == other.note_quantize
+            && *chord_thinning == other.chord_thinning
+            && *auto_ln_end == other.auto_ln_end
+            && *lane_auto == other.lane_auto
+            && *expand_judge == other.expand_judge
             && *judge_area == other.judge_area
             && *mark_note == other.mark_note
             && *bpm_guide == other.bpm_guide

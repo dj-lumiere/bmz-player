@@ -339,7 +339,10 @@ fn run_one(ctx: &mut RescoreContext<'_>, replay: &StoredReplay, summary: &mut Re
 
 /// Judges the replay of a current Melodia play again only for its measures, and merges them
 /// into SUM OF BEST. The play's own row stays as it is.
-pub fn fill_splits(ctx: &mut RescoreContext<'_>, slot: &ReplaySlotRecord) -> Result<RescoreOutcome> {
+pub fn fill_splits(
+    ctx: &mut RescoreContext<'_>,
+    slot: &ReplaySlotRecord,
+) -> Result<RescoreOutcome> {
     let path = ctx.paths.root_dir.join(&slot.replay_path);
     let Ok(file) = load_replay_for_chart_policy_and_double_option(
         &path,
@@ -431,7 +434,10 @@ fn judge_course_stage(
     replay_path: &str,
 ) -> Result<RescoreOutcome> {
     // A course can narrow the judge windows (no GOOD, no GREAT). A single-chart play does not.
-    file.judge_window_rates = Some(Default::default());
+    // The wider judge is an assist of the player, not of the course, and stays.
+    let melodia_wide = file.judge_window_rates.is_some_and(|rates| rates.melodia_wide);
+    file.judge_window_rates =
+        Some(bmz_gameplay::judge::window::JudgeWindowRates { melodia_wide, ..Default::default() });
     let slot = ReplaySlotRecord {
         chart_sha256,
         ln_policy: LnScorePolicy::from_str_opt(&file.ln_policy).unwrap_or(ln_policy),
@@ -657,7 +663,12 @@ fn rescore_replay(
             if let Some(played) = &played_measures {
                 let best = ctx.score_db.best_ex_score(score_key)?;
                 let pb = best.is_none_or(|best| result.score.ex_score() >= best);
-                ctx.score_db.merge_melodia_measure_bests(score_key, played, &slot.replay_path, pb)?;
+                ctx.score_db.merge_melodia_measure_bests(
+                    score_key,
+                    played,
+                    &slot.replay_path,
+                    pb,
+                )?;
                 if let Some(own) = ctx.score_db.replay_path_for_history(id)? {
                     ctx.score_db.mark_melodia_split_source(&own)?;
                 }
@@ -681,6 +692,7 @@ fn rescore_replay(
         gauge_option: String::new(),
         rule_mode: RuleMode::Melodia.as_str().to_string(),
         assist_mask: 0,
+        melodia_assist: None,
         replay_events: file.events.clone(),
         ready_holds: file.ready_holds.clone(),
         judge_algorithm: play.session.judge.core.algorithm,

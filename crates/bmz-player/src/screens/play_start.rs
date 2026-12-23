@@ -574,9 +574,8 @@ pub fn start_running_play_session_for_chart_with_audio_runtime_and_input_backend
     // 表示値とFIRST_PLAY判定にはscore保存可否にかかわらず既存履歴が必要。
     let best = score_db.best_scores_for_charts(&[score_key]).ok().and_then(|mut rows| rows.pop());
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
-    running.best_clear_type = best
-        .as_ref()
-        .and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
+    running.best_clear_type =
+        best.as_ref().and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
     let lamp = best
         .as_ref()
         .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))
@@ -650,9 +649,8 @@ pub fn open_prepared_winit_play_session(
     // 表示値とFIRST_PLAY判定にはscore保存可否にかかわらず既存履歴が必要。
     let best = score_db.best_scores_for_charts(&[score_key]).ok().and_then(|mut rows| rows.pop());
     running.best_ex_score = best.as_ref().map(|best| best.ex_score);
-    running.best_clear_type = best
-        .as_ref()
-        .and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
+    running.best_clear_type =
+        best.as_ref().and_then(|best| bmz_core::clear::ClearType::from_label(&best.clear_type));
     let lamp = best
         .as_ref()
         .map(|best| bmz_core::clear::ClearType::lamp_index_from_label(&best.clear_type))
@@ -675,18 +673,19 @@ fn resolve_local_play_target(running: &mut RunningPlaySession) {
     // best_ex_score自体はskin表示とFIRST_PLAY判定のため保持する。
     let target_best = if running.score_save_disabled { None } else { running.best_ex_score };
     let rule_mode = running.score_key.rule_mode;
-    running.effective_target = running.target_option.for_rule(rule_mode).resolve_local_target_for_rule(
-        crate::select_options::TargetOption::score_notes_for_play(
-            running.session.scored_total_notes,
-            rule_mode,
-            bmz_gameplay::score::melodia_max_score(
-                &running.session.chart,
+    running.effective_target =
+        running.target_option.for_rule(rule_mode).resolve_local_target_for_rule(
+            crate::select_options::TargetOption::score_notes_for_play(
                 running.session.scored_total_notes,
+                rule_mode,
+                bmz_gameplay::score::melodia_max_score(
+                    &running.session.chart,
+                    running.session.scored_total_notes,
+                ),
             ),
-        ),
-        target_best,
-        rule_mode,
-    );
+            target_best,
+            rule_mode,
+        );
 }
 
 pub fn start_running_play_session_for_chart_with_winit_input(
@@ -878,6 +877,9 @@ pub(crate) fn apply_replay(options: &mut PlayStartOptions, replay: &ReplayFile) 
     // Course entries start with fresh play options. Keep current overlays,
     // but never let a trainer layout or a new random draw replace the recording.
     options.assist = options.assist.replay_display_options();
+    if let Some(record) = replay.melodia_assist {
+        record.apply(&mut options.assist);
+    }
     options.random_trainer_seed = None;
     options.bms_random_seed = None;
     options.arrange = replay.arrange_option();

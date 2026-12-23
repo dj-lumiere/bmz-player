@@ -56,8 +56,8 @@ pub use database_delete::{
 };
 use reconcile::*;
 pub(super) use rows::player_stats_from_row;
-pub(crate) use rule_version::{current_rule_condition, sync_melodia_bests};
 use rows::*;
+pub(crate) use rule_version::{current_rule_condition, sync_melodia_bests};
 use write::*;
 
 pub struct ScoreDatabase {
@@ -303,6 +303,10 @@ pub enum ScoreInsertMode {
     /// Updates single-chart bests like Full, even when no course attempt is linked later.
     CourseStage,
     HistoryOnly,
+    /// A Melodia assist play: history only, counted in the statistics.
+    AssistPlay,
+    /// An assist play of a course stage.
+    AssistCourseStage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

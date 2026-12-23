@@ -70,7 +70,9 @@ pub fn melodia_long_tick_times(chart: &PlayableChart) -> Vec<(bmz_core::lane::La
         if chart.is_dummy_long(pair) || chart.is_free_zone_inner(pair.start_note_id) {
             continue;
         }
-        out.extend(chart_tick_times(chart, &timing, pair).into_iter().map(|time| (pair.lane, time)));
+        out.extend(
+            chart_tick_times(chart, &timing, pair).into_iter().map(|time| (pair.lane, time)),
+        );
     }
     out
 }
@@ -126,11 +128,13 @@ pub(super) struct MelodiaHcn {
     /// Per lane: no direction, up and down. A turntable counts as held while any is down.
     held: [[bool; 3]; LANE_COUNT],
     pairs: Vec<Pair>,
+    /// AUTO LN END: a hit head holds the whole note.
+    auto_end: bool,
 }
 
 impl Default for MelodiaHcn {
     fn default() -> Self {
-        Self { ready: false, held: [[false; 3]; LANE_COUNT], pairs: Vec::new() }
+        Self { ready: false, held: [[false; 3]; LANE_COUNT], pairs: Vec::new(), auto_end: false }
     }
 }
 
@@ -197,17 +201,28 @@ impl JudgeEngine {
         self.rule_mode() == RuleMode::Melodia
     }
 
+    /// AUTO LN END (a Melodia assist): once the head is hit every tick counts as held.
+    pub fn set_melodia_auto_ln_end(&mut self, enabled: bool) {
+        self.melodia_hcn.auto_end = enabled;
+    }
+
     /// The last 100 ms of a long note in chart time: the playback rate widens it like the other windows.
     fn melodia_grace_us(&self) -> i64 {
         self.core.window_set.long_note_end.fast_bands.map_or(GRACE_US, |bands| bands[0])
     }
 
     /// Whether a press on `lane` at `time` only grabs a running long note again.
-    pub(super) fn melodia_hcn_blocks_press(&mut self, chart: &PlayableChart, lane: Lane, time: TimeUs) -> bool {
+    pub(super) fn melodia_hcn_blocks_press(
+        &mut self,
+        chart: &PlayableChart,
+        lane: Lane,
+        time: TimeUs,
+    ) -> bool {
         self.melodia_hcn.init(chart);
-        self.melodia_hcn.pairs.iter().any(|pair| {
-            pair.lane == lane && pair.running() && time < pair.end_time
-        })
+        self.melodia_hcn
+            .pairs
+            .iter()
+            .any(|pair| pair.lane == lane && pair.running() && time < pair.end_time)
     }
 
     /// Ticks and ends due before `now`, with the key states before `now`.
@@ -221,6 +236,7 @@ impl JudgeEngine {
         let grace = self.melodia_grace_us();
         self.melodia_hcn.init(chart);
         let mut ended = Vec::new();
+        let auto_end = self.melodia_hcn.auto_end;
         for index in 0..self.melodia_hcn.pairs.len() {
             let held_now = self.melodia_hcn.lane_held(self.melodia_hcn.pairs[index].lane);
             let pair = &mut self.melodia_hcn.pairs[index];
@@ -236,7 +252,7 @@ impl JudgeEngine {
                     continue;
                 }
                 let in_grace = pair.released_in_grace && time.0 >= pair.end_time.0 - grace;
-                let held = held_now || in_grace;
+                let held = held_now || in_grace || (auto_end && pair.head == Head::Hit);
                 outcome.hold_ticks.push(hold_event(
                     pair.lane,
                     time,

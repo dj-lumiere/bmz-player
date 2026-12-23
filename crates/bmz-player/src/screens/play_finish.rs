@@ -829,6 +829,9 @@ fn finish_session_snapshot_result(
                     gauge_option: String::new(),
                     rule_mode: snapshot.rule_mode.as_str().to_string(),
                     assist_mask: crate::assist::recorded_mask(snapshot.assist),
+                    melodia_assist: (snapshot.rule_mode == bmz_gameplay::rule::RuleMode::Melodia)
+                        .then(|| crate::assist::MelodiaAssistRecord::of(snapshot.assist))
+                        .flatten(),
                     replay_events: snapshot.replay_events.clone(),
                     ready_holds: snapshot.ready_holds.clone(),
                     judge_algorithm: snapshot.judge_algorithm,

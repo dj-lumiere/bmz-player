@@ -55,6 +55,8 @@ pub struct StorePlayResultRequest {
     pub gauge_option: String,
     pub rule_mode: String,
     pub assist_mask: u32,
+    /// The Melodia assists that acted, kept in the replay.
+    pub melodia_assist: Option<crate::assist::MelodiaAssistRecord>,
     pub replay_events: Vec<ReplayEvent>,
     pub ready_holds: Vec<bmz_core::replay::ReplayReadyHold>,
     pub judge_algorithm: JudgeAlgorithm,
@@ -177,7 +179,10 @@ pub fn store_play_result_as(
     let mut replay_save_failed = false;
     let mut pending = None;
 
-    let keep_replay = request.update_score && !result.autoplay;
+    // A Melodia play without score update is an assist play: it goes into the history and keeps
+    // its replay, and changes no best.
+    let assist_play = rule_mode == bmz_gameplay::rule::RuleMode::Melodia && !request.update_score;
+    let keep_replay = (request.update_score || assist_play) && !result.autoplay;
     let (replay_path, replay_sha256, replay_sizes) = if keep_replay {
         let mut replay = ReplayFile::new_with_policy(
             result.chart_sha256,
@@ -197,6 +202,7 @@ pub fn store_play_result_as(
         )
         .with_branch_decisions(request.branch_decisions)
         .with_judge_window_rates(request.judge_window_rates)
+        .with_melodia_assist(request.melodia_assist)
         .with_randomization(
             request.arrange_seed_2p,
             request.bms_random_choices,
@@ -255,7 +261,11 @@ pub fn store_play_result_as(
     record.clear_type = request.mode.stored_clear_type(result.clear_type);
     record.freq_semitones = Some(freq_semitones);
     // The select screen needs the most the chart scores to rate a Melodia score.
-    if rule_mode == bmz_gameplay::rule::RuleMode::Melodia && result.score.melodia_max > 0 {
+    // An assist can change the chart, so its maximum is not the chart's.
+    if rule_mode == bmz_gameplay::rule::RuleMode::Melodia
+        && !assist_play
+        && result.score.melodia_max > 0
+    {
         score_db.record_melodia_chart_max(
             &result.chart_sha256,
             result.score.melodia_max,
@@ -276,7 +286,14 @@ pub fn store_play_result_as(
     } else {
         None
     };
-    let score_history_id = if request.update_score {
+    let score_history_id = if assist_play {
+        score_db.insert_assist_play(
+            &record,
+            request.mode == StorePlayResultMode::CourseStage,
+            request.kaleid.as_ref(),
+            &request.ir_privacy,
+        )?
+    } else if request.update_score {
         score_db.insert_play_score(
             &record,
             request.mode.score_insert_mode(),
@@ -313,7 +330,12 @@ pub fn store_play_result_as(
             );
             let score = result.score.ex_score();
             let personal_best = melodia_prev_best.is_none_or(|best| score > best);
-            match score_db.merge_melodia_measure_bests(key, &splits.played(), &replay_path, personal_best) {
+            match score_db.merge_melodia_measure_bests(
+                key,
+                &splits.played(),
+                &replay_path,
+                personal_best,
+            ) {
                 Ok(update) => Some(update),
                 Err(error) => {
                     tracing::warn!(%error, "could not store the Melodia measure bests");
@@ -325,7 +347,7 @@ pub fn store_play_result_as(
     };
 
     let mut slot_paths: [Option<String>; 4] = [None, None, None, None];
-    if !replay_path.is_empty() && request.mode.save_replay_slots() {
+    if !replay_path.is_empty() && !assist_play && request.mode.save_replay_slots() {
         // The finished play's file is immutable. A failed slot update leaves
         // the previous row and its replay intact.
         let candidate = candidate_metrics(result);

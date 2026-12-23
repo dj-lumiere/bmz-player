@@ -607,12 +607,7 @@ pub fn preload_play_session_for_chart(
     chart_id: i64,
     options: PlaySessionOptions,
 ) -> Result<PreloadedPlaySession> {
-    preload_play_session_for_chart_with_progress(
-        library_db,
-        chart_id,
-        options,
-        |_, _| {},
-    )
+    preload_play_session_for_chart_with_progress(library_db, chart_id, options, |_, _| {})
 }
 
 pub fn preload_play_session_for_chart_with_progress(
@@ -1626,12 +1621,13 @@ fn transform_chart_for_play(
     let duplicate_primary_for_battle = key_mode_conversion == KeyModeConversionConfig::Off
         && battle_presentation
         && options.battle_opponent.is_none();
-    let second_arrange = if applied_double_option.is_full() || matches!(
-        key_mode_conversion,
-        KeyModeConversionConfig::SevenToNine
-            | KeyModeConversionConfig::SevenToSix
-            | KeyModeConversionConfig::SevenToEight
-    ) {
+    let second_arrange = if applied_double_option.is_full()
+        || matches!(
+            key_mode_conversion,
+            KeyModeConversionConfig::SevenToNine
+                | KeyModeConversionConfig::SevenToSix
+                | KeyModeConversionConfig::SevenToEight
+        ) {
         ArrangeOption::Normal
     } else {
         options.arrange_2p
@@ -1648,16 +1644,16 @@ fn transform_chart_for_play(
         )
     } else {
         apply_arrange_pair(
-        &mut chart,
-        arrange,
-        second_arrange,
-        arrange_seed,
-        options.arrange_seed_2p,
-        options.legacy_arrange_seed,
-        options.s_random_scheme,
-        options.s_random_scheme_2p,
-        options.h_random_threshold_ms,
-        options.arrange_pattern.as_deref(),
+            &mut chart,
+            arrange,
+            second_arrange,
+            arrange_seed,
+            options.arrange_seed_2p,
+            options.legacy_arrange_seed,
+            options.s_random_scheme,
+            options.s_random_scheme_2p,
+            options.h_random_threshold_ms,
+            options.arrange_pattern.as_deref(),
         )
     };
     applied_arrange.source_key_mode = Some(source_key_mode);
@@ -1729,6 +1725,14 @@ fn transform_chart_for_play(
     let conversion_persistence_disabled = applied_arrange.score_persistence_disabled();
     chart.metadata.kaleid.effective = bmz_chart::kaleid::features_for_chart(&chart);
     // Kaleidの実効機能は譜面の内容で決め、自動演奏用のダミー化を含めない。
+    if options.rule_mode == RuleMode::Melodia && !applied_double_option.is_battle() {
+        crate::assist::apply_melodia_play_assists(
+            &mut chart,
+            options.assist,
+            &mut assist_runtime,
+            auto_scratch_lanes,
+        );
+    }
     crate::assist::move_auto_scratch_notes_to_background(&mut chart, auto_scratch_lanes);
     if let Some((total, heads)) = first_player_before_copy {
         // The copy is not the first player's: its count is the one before the copy plus what the
@@ -1774,7 +1778,10 @@ pub(super) fn auto_scratch_chart_lanes(
 ) -> &'static [Lane] {
     if applied_double_option == DoubleOption::BattleAutoScratch {
         mode.auto_scratch_lanes(false)
-    } else if options.assist.auto_scratch && options.replay_player.is_none() {
+    } else if options.assist.auto_scratch
+        // A Melodia replay carries the assists of its play and needs the same chart.
+        && (options.replay_player.is_none() || options.rule_mode == RuleMode::Melodia)
+    {
         mode.auto_scratch_lanes(battle_presentation)
     } else {
         &[]
@@ -2080,13 +2087,11 @@ pub(super) fn load_or_compute_chart_normalization_gain(
     if !archive_source
         && let Some(analysis) = library_db.chart_normalization_analysis_by_chart_id(chart_id)?
     {
-        return Ok(play_normalization_gain_for_analysis(
-            LoudnessAnalysis {
-                loudness_lufs: analysis.loudness_lufs,
-                short_term_lufs: analysis.short_term_lufs,
-                peak_abs: analysis.sample_peak,
-            },
-        ));
+        return Ok(play_normalization_gain_for_analysis(LoudnessAnalysis {
+            loudness_lufs: analysis.loudness_lufs,
+            short_term_lufs: analysis.short_term_lufs,
+            peak_abs: analysis.sample_peak,
+        }));
     }
 
     // Playback mutes display-only opponent lanes. Analyze the same audible
@@ -2117,8 +2122,7 @@ pub(super) fn load_or_compute_chart_normalization_gain(
     if !archive_source {
         library_db.write_chart_normalization_analysis(chart_id, stored)?;
     }
-    let play_gain =
-        play_normalization_gain_for_analysis(analysis);
+    let play_gain = play_normalization_gain_for_analysis(analysis);
     tracing::info!(
         chart_id,
         loudness_lufs = stored.loudness_lufs,

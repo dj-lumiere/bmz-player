@@ -249,11 +249,15 @@ impl JudgeWindowRates {
         }
         if rule_mode == RuleMode::Melodia {
             // The rank moves only the COOL width. The long note end windows stay fixed.
-            let press = self.apply(JudgeWindows {
+            let mut press = self.apply(JudgeWindows {
                 note: melodia_ranked_window(base.note, percent),
                 scratch: melodia_ranked_window(base.scratch, percent),
                 ..base
             });
+            if self.melodia_wide {
+                press.note = melodia_wide_window(press.note);
+                press.scratch = melodia_wide_window(press.scratch);
+            }
             return JudgeWindows {
                 long_note_end: base.long_note_end,
                 long_scratch_end: base.long_scratch_end,
@@ -955,11 +959,14 @@ pub struct JudgeWindowRates {
     pub keys: [u16; 3],
     pub scratch: [u16; 3],
     pub long_note_margin: u16,
+    /// Melodia wider judge: every press window, BAD included, is 1.5 times as wide.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub melodia_wide: bool,
 }
 
 impl Default for JudgeWindowRates {
     fn default() -> Self {
-        Self { keys: [100; 3], scratch: [100; 3], long_note_margin: 100 }
+        Self { keys: [100; 3], scratch: [100; 3], long_note_margin: 100, melodia_wide: false }
     }
 }
 
@@ -1001,6 +1008,20 @@ fn apply_band_rates(window: JudgeWindow, rates: [u16; 3]) -> JudgeWindow {
         great_us: slow[1],
         good_us: slow[2],
         fast_bands: (fast != slow).then_some(fast),
+        ..window
+    }
+}
+
+/// The Melodia wider judge: COOL 45, GREAT 120, GOOD 195, BAD 270 ms from the normal widths.
+fn melodia_wide_window(window: JudgeWindow) -> JudgeWindow {
+    let wide = |us: i64| us * 3 / 2;
+    JudgeWindow {
+        pgreat_us: wide(window.pgreat_us),
+        great_us: wide(window.great_us),
+        good_us: wide(window.good_us),
+        bad_fast_us: wide(window.bad_fast_us),
+        bad_slow_us: wide(window.bad_slow_us),
+        fast_bands: window.fast_bands.map(|bands| bands.map(wide)),
         ..window
     }
 }

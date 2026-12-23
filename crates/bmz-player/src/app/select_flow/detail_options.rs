@@ -1,5 +1,7 @@
 use super::*;
-use crate::select_detail_options::{CATALOG, DetailContext, DetailEffects, DetailOptionDef};
+use crate::select_detail_options::{
+    CATALOG, DetailContext, DetailEffects, DetailOptionDef, MELODIA_ROWS,
+};
 use bmz_render::scene::detail_options::{
     DETAIL_OPTIONS_CLOSE_MS, DetailOptionsClosingSnapshot, DetailOptionsSnapshot, DetailValueKind,
     detail_options_viewport,
@@ -30,7 +32,10 @@ pub(super) struct DetailOptionsState {
 
 #[derive(PartialEq, Eq)]
 struct DetailOptionsCacheKey {
+    /// The select screen's RANDOM, gauge and target, shown by the select rows.
+    select_options: String,
     values: [i64; CATALOG.len()],
+    melodia_values: [i64; MELODIA_ROWS.len()],
     context: DetailContext,
     cursor: usize,
     locale: crate::i18n::AppLocale,
@@ -78,9 +83,17 @@ impl DetailOptionsState {
         let item = self.selected_item().id;
         let preferred = &self.preferred;
         let melodia = self.melodia;
-        let ids = preferred
+        // Under Melodia its own rows come first, even ahead of the skin's order.
+        let ids = MELODIA_ROWS
             .iter()
-            .filter_map(|&id| DetailOptionDef::by_id(id))
+            .copied()
+            .filter(|_| melodia)
+            .chain(
+                preferred
+                    .iter()
+                    .filter(|id| !MELODIA_ROWS.iter().any(|row| row.id == **id))
+                    .filter_map(|&id| DetailOptionDef::by_id(id)),
+            )
             .chain(CATALOG.iter().copied().filter(|item| !preferred.contains(&item.id)))
             .filter(|item| !(melodia && item.hidden_under_melodia()));
         self.order = (!preferred.is_empty() || melodia).then(|| ids.collect());
@@ -537,6 +550,20 @@ impl WinitApp {
     }
 
     fn apply_detail_setting(&mut self, item: DetailOptionDef, edit: DetailValueEdit) -> bool {
+        if item.select_row() {
+            // The select screen's play options step through their own skin events.
+            let DetailValueEdit::Step(direction) = edit else {
+                return false;
+            };
+            let arg = direction.signum();
+            match item.setting {
+                SettingsEntryId::Random => self.cycle_select_arrange(arg),
+                SettingsEntryId::Random2 => self.cycle_select_arrange_2p(arg),
+                SettingsEntryId::Gauge => self.cycle_select_gauge(arg),
+                _ => self.cycle_select_target(arg),
+            }
+            return true;
+        }
         let mode = Some(self.detail_options_mode());
         if item.effects == DetailEffects::GaugeMode {
             self.boot.profile_config.play.gauge_auto_shift = self.select.gauge_auto_shift_option;
@@ -613,7 +640,15 @@ impl WinitApp {
             course,
         };
         let key = DetailOptionsCacheKey {
+            select_options: format!(
+                "{:?} {:?} {:?} {:?}",
+                self.select.arrange_option,
+                self.select.arrange_option_2p,
+                self.select.gauge_option,
+                self.select.target_option
+            ),
             values: std::array::from_fn(|index| CATALOG[index].value(p)),
+            melodia_values: std::array::from_fn(|index| MELODIA_ROWS[index].value(p)),
             context,
             cursor: self.select.detail_options.cursor,
             locale: p.ui.locale(),
@@ -639,7 +674,22 @@ impl WinitApp {
         }
         let text = Localizer::new(p.ui.locale());
         let order = self.select.detail_options.items();
-        let items: Arc<[_]> = order.iter().map(|item| item.row(p, context, &text)).collect();
+        // The select rows show the select screen's options, written into a copy of the profile.
+        let select_profile = order.iter().any(|item| item.select_row()).then(|| {
+            let mut profile = p.clone();
+            profile.play.random = random_config_from_arrange(self.select.arrange_option);
+            profile.play.random2 = random_config_from_arrange(self.select.arrange_option_2p);
+            profile.play.gauge = self.select.gauge_option;
+            profile.play.target = target_config_from_option(self.select.target_option);
+            profile
+        });
+        let items: Arc<[_]> = order
+            .iter()
+            .map(|item| match (&select_profile, item.select_row()) {
+                (Some(profile), true) => item.row(profile, context, &text),
+                _ => item.row(p, context, &text),
+            })
+            .collect();
         let cursor = self.select.detail_options.cursor;
         let selected = &items[cursor];
         let scope_label = if selected.scope == 0 {
@@ -1042,7 +1092,9 @@ mod tests {
         let all = ids(&state);
         state.set_melodia(true);
         let shown = ids(&state);
-        assert_eq!(shown.len(), all.len() - 4);
+        // Its own rows come first, the four unused ones are left out.
+        assert_eq!(shown.len(), all.len() - 4 + MELODIA_ROWS.len());
+        assert_eq!(shown[..MELODIA_ROWS.len()], MELODIA_ROWS.iter().map(|row| row.id).collect::<Vec<_>>()[..]);
         assert!(![301, 302, 303, 401].iter().any(|id| shown.contains(id)));
         // Stepping down from the row before them lands on the next row shown.
         state.cursor = shown.iter().position(|&id| id == 104).unwrap_or(3);

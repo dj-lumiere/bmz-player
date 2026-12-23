@@ -95,6 +95,30 @@ const LANE_COVER_CHOICES: [&str; 8] =
 
 /// Display order. Category IDs are stable: LANE and HI-SPEED share 1 and 3 is retired.
 /// The separate SUDDEN+ / HIDDEN+ / LIFT items (101..103) are retired in favour of 104.
+/// Rows of the select screen's own play options (RANDOM, gauge, target). Their values
+/// live in the select state, so the app reads and steps them, not the profile.
+pub const SELECT_ROW_IDS: std::ops::RangeInclusive<i64> = 801..=804;
+
+
+const fn select_row(id: i64, key: &'static str, setting: SettingsEntryId) -> DetailOptionDef {
+    let mut def = item(id, key, 8, setting, false, 2);
+    def.kind = DetailValueKind::Enum;
+    def.choices = 0;
+    def
+}
+
+/// Rows shown only under the Melodia rule, first in its list. Its option window is this list.
+pub const MELODIA_ROWS: &[DetailOptionDef] = &[
+    select_row(801, "random", SettingsEntryId::Random),
+    select_row(802, "random-2p", SettingsEntryId::Random2),
+    select_row(803, "gauge", SettingsEntryId::Gauge),
+    select_row(804, "target", SettingsEntryId::Target),
+    item(811, "note-quantize", 5, SettingsEntryId::AssistNoteQuantize, false, 3),
+    item(812, "chord-thinning", 5, SettingsEntryId::AssistChordThinning, false, 0),
+    item(813, "auto-scratch", 5, SettingsEntryId::AssistAutoScratch, false, 0),
+    item(814, "auto-ln-end", 5, SettingsEntryId::AssistAutoLnEnd, false, 0),
+];
+
 pub const CATALOG: &[DetailOptionDef] = &[
     item(701, "judge-auto", 7, SettingsEntryId::VisualOffsetAutoAdjust, false, 0),
     number(702, "visual-offset", 7, SettingsEntryId::VisualOffsetMs, true, -500, 500),
@@ -187,6 +211,11 @@ impl DetailOptionDef {
         melodia_unused(self.setting)
     }
 
+    /// A row whose value is the select screen's play option, read and set by the app.
+    pub fn select_row(self) -> bool {
+        SELECT_ROW_IDS.contains(&self.id)
+    }
+
     pub fn guide_key(self, nine_key: bool) -> &'static str {
         match (matches!(self.kind, DetailValueKind::Number { .. }), nine_key) {
             (true, false) => "detail-options-guide-number",
@@ -197,7 +226,7 @@ impl DetailOptionDef {
     }
 
     pub fn by_id(id: i64) -> Option<Self> {
-        CATALOG.iter().find(|item| item.id == id).copied()
+        CATALOG.iter().chain(MELODIA_ROWS).find(|item| item.id == id).copied()
     }
     pub fn for_setting(setting: SettingsEntryId) -> Option<Self> {
         CATALOG.iter().find(|item| item.setting == setting).copied()
@@ -269,6 +298,16 @@ impl DetailOptionDef {
             AssistMarkNote => i64::from(p.play.assist.mark_note),
             AssistBpmGuide => i64::from(p.play.assist.bpm_guide),
             Freq => i64::from(p.play.freq_semitones),
+            // The app shows the select screen's values for these.
+            Random | Random2 | Gauge | Target => 0,
+            AssistNoteQuantize => match p.play.assist.note_quantize {
+                crate::config::profile_config::NoteQuantize::Off => 0,
+                crate::config::profile_config::NoteQuantize::Light => 1,
+                crate::config::profile_config::NoteQuantize::Heavy => 2,
+            },
+            AssistChordThinning => i64::from(p.play.assist.chord_thinning),
+            AssistAutoScratch => i64::from(p.play.assist.auto_scratch),
+            AssistAutoLnEnd => i64::from(p.play.assist.auto_ln_end),
             _ => unreachable!("catalog entry needs a value reader"),
         }
     }
@@ -392,6 +431,7 @@ impl DetailOptionDef {
             SettingsEntryId::LnModePolicy => {
                 crate::ln_policy::LnPolicySetting::ORDER[index].display_label().to_string()
             }
+            SettingsEntryId::AssistNoteQuantize => ["OFF", "LIGHT", "HEAVY"][index].into(),
             SettingsEntryId::AssistScrollMode
             | SettingsEntryId::AssistLongNoteMode
             | SettingsEntryId::AssistMineMode => {
@@ -491,7 +531,11 @@ impl DetailOptionDef {
             ),
             _ => String::new(),
         };
-        let reason = if editable && self.kind == DetailValueKind::Enum && value >= self.choices {
+        let reason = if editable
+            && self.kind == DetailValueKind::Enum
+            && value >= self.choices
+            && !self.select_row()
+        {
             text.text("detail-options-external-value")
         } else {
             match reason_key {

@@ -320,11 +320,61 @@ impl TableResponse {
     }
 }
 
+/// The file a table URL names on this computer: a `file://` URL or a plain path.
+/// `file:///D:/tables/ai7/header.json`, `D:/tables/ai7/header.json` and `/home/me/ai7/header.json`
+/// are local, `http://` and `https://` URLs are not.
+fn local_table_path(url: &str) -> Option<std::path::PathBuf> {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        return None;
+    }
+    let path = match url.strip_prefix("file://") {
+        // file:///D:/x keeps the drive letter, file:///home/x keeps the leading slash
+        Some(rest) => {
+            let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+            let bytes = rest.as_bytes();
+            if bytes.len() > 2 && bytes[0] == b'/' && bytes[2] == b':' { &rest[1..] } else { rest }
+        }
+        None => url,
+    };
+    Some(std::path::PathBuf::from(percent_decode(path)))
+}
+
+/// Decodes `%XX` escapes of a file URL, so a path with spaces or non-ASCII names reads back.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(value) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
+                out.push(value);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 async fn fetch_table_response(
     client: &reqwest::Client,
     url: &str,
     stage: &'static str,
 ) -> Result<TableResponse> {
+    if let Some(path) = local_table_path(url) {
+        let body = std::fs::read(&path)
+            .with_context(|| format!("difficulty table file read failed: stage={stage} path={}", path.display()))?;
+        return Ok(TableResponse {
+            stage,
+            requested_url: url.to_string(),
+            final_url: url.to_string(),
+            status: reqwest::StatusCode::OK,
+            content_type: "local file".to_string(),
+            body: String::from_utf8_lossy(&body).into_owned(),
+        });
+    }
     let response = client
         .get(url)
         .send()
@@ -497,11 +547,12 @@ fn extract_attr(tag: &str, attr: &str) -> Option<String> {
 }
 
 fn resolve_url(base: &str, path: &str) -> String {
-    if path.starts_with("http://") || path.starts_with("https://") {
+    if path.starts_with("http://") || path.starts_with("https://") || path.starts_with("file://") {
         return path.to_string();
     }
     let path = path.strip_prefix("./").unwrap_or(path);
-    let base_dir = base.rfind('/').map(|i| &base[..=i]).unwrap_or(base);
+    // a Windows path of a local table may use backslashes
+    let base_dir = base.rfind(['/', '\\']).map(|i| &base[..=i]).unwrap_or(base);
     format!("{base_dir}{path}")
 }
 
@@ -587,6 +638,54 @@ mod tests {
         }
         assert!(!error.contains("SECRET_TAIL"));
         assert!(!error.contains('\n'));
+    }
+
+    #[test]
+    fn local_table_paths_read_file_urls_and_plain_paths() {
+        assert_eq!(local_table_path("https://example.org/t.html"), None);
+        assert_eq!(
+            local_table_path("file:///D:/tables/ai%207/header.json"),
+            Some(std::path::PathBuf::from("D:/tables/ai 7/header.json"))
+        );
+        assert_eq!(
+            local_table_path("file:///home/me/ai7/index.html"),
+            Some(std::path::PathBuf::from("/home/me/ai7/index.html"))
+        );
+        assert_eq!(
+            local_table_path("D:\\tables\\ai7\\index.html"),
+            Some(std::path::PathBuf::from("D:\\tables\\ai7\\index.html"))
+        );
+        assert_eq!(
+            resolve_url("D:\\tables\\ai7\\index.html", "header.json"),
+            "D:\\tables\\ai7\\header.json"
+        );
+        assert_eq!(resolve_url("file:///D:/t/ai7/", "data.json"), "file:///D:/t/ai7/data.json");
+    }
+
+    #[tokio::test]
+    async fn a_local_table_folder_loads_without_http() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("index.html"),
+            r#"<html><head><meta name="bmstable" content="header.json"></head></html>"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("header.json"),
+            r#"{"name":"AI 7K","symbol":"ai7","data_url":"data.json","level_order":["sl1"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("data.json"),
+            r#"[{"md5":"0123456789abcdef0123456789abcdef","level":"sl1","title":"T"}]"#,
+        )
+        .unwrap();
+        let client = build_difficulty_table_client().unwrap();
+        let url = dir.path().join("index.html").to_string_lossy().replace('\\', "/");
+        let table = fetch_difficulty_table_with_client(&client, &url, 0).await.unwrap();
+        assert_eq!(table.name, "AI 7K");
+        assert_eq!(table.entries.len(), 1);
+        assert_eq!(table.entries[0].level, "sl1");
     }
 
     #[test]

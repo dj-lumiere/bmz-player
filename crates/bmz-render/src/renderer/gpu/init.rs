@@ -86,13 +86,15 @@ impl WgpuRenderer {
         };
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("bmz-render device"),
-            required_features: wgpu::Features::empty(),
+            // timestamp queries only feed the debug GPU time log
+            required_features: adapter.features() & GpuTimer::features(),
             required_limits,
             experimental_features: wgpu::ExperimentalFeatures::default(),
             memory_hints: wgpu::MemoryHints::default(),
             trace: wgpu::Trace::Off,
         }))
         .context("failed to request wgpu device")?;
+        let gpu_timer = GpuTimer::new(&device, &queue);
         let device_loss = std::sync::Arc::new(DeviceLoss::default());
         let callback_state = std::sync::Arc::clone(&device_loss);
         device.set_device_lost_callback(move |reason, message| {
@@ -248,6 +250,7 @@ impl WgpuRenderer {
             adapter_info,
             surface_recovery: surface.as_ref().map(|_| SurfaceRecovery::new(&config)),
             pre_acquired: None,
+            gpu_timer,
             config,
             #[cfg(test)]
             surface_test: None,

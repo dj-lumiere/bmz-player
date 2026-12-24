@@ -10,6 +10,8 @@ pub(super) struct WgpuRenderer {
     pub(super) surface_recovery: Option<SurfaceRecovery>,
     /// A surface image taken at the start of the frame (see `pre_acquire_surface`), used by the next render.
     pub(super) pre_acquired: Option<wgpu::CurrentSurfaceTexture>,
+    /// GPU time per frame, when the adapter has timestamp queries.
+    pub(super) gpu_timer: Option<super::gpu::GpuTimer>,
     #[cfg(test)]
     pub(super) surface_test: Option<surface::SurfaceTest>,
     pub(super) present_modes: Vec<wgpu::PresentMode>,

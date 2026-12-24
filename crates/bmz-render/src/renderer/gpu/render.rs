@@ -256,6 +256,9 @@ impl WgpuRenderer {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("bmz-render clear encoder"),
         });
+        if let Some(timer) = self.gpu_timer.as_mut() {
+            timer.begin(&self.device, &mut encoder);
+        }
         self.texture_uploads.encode(&mut encoder);
         self.encode_video_conversions(&mut encoder);
         self.encode_ambient(&mut encoder);
@@ -383,6 +386,9 @@ impl WgpuRenderer {
             capture.copy_from_texture(&mut encoder, source);
             (request.clone(), capture)
         });
+        if let Some(timer) = self.gpu_timer.as_mut() {
+            timer.end(&mut encoder);
+        }
         let command_buffer = encoder.finish();
         timings.encode_us = encode_start.elapsed().as_micros();
         let queue_start = Instant::now();
@@ -390,6 +396,9 @@ impl WgpuRenderer {
             return Ok((RenderSurfaceStatus::Recovering, timings));
         }
         self.queue.submit(egui_staging.into_iter().chain(std::iter::once(command_buffer)));
+        if let Some(timer) = self.gpu_timer.as_mut() {
+            timer.submitted();
+        }
         self.texture_uploads.submitted();
         timings.queue_us = queue_start.elapsed().as_micros();
         if let Some((request, capture)) = screenshot {

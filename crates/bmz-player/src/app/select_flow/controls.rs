@@ -450,6 +450,10 @@ impl WinitApp {
             return None;
         }
         let device = self.input.last_controller_press?;
+        // A controller in a slot gets its side, so swapping 1P and 2P moves its buttons.
+        if let Some(player) = self.input.gamepad_slots.player_for_device(device) {
+            return Some(crate::input::gamepad::side_gamepad_device(player));
+        }
         let pads = self.gamepad.as_ref()?.connected_gamepads();
         let pad = pads.iter().find(|pad| pad.device_id == device && pad.is_connected)?;
         Some(crate::input::gamepad::named_gamepad_device(&pad.stable_id))

@@ -356,6 +356,7 @@ pub fn controller_number(input: &ProfileInputConfig, stable_id: &str) -> Option<
         .bindings
         .iter()
         .chain(input.play.values().flat_map(|mode| mode.bindings.iter()))
+        .filter(|entry| crate::input::gamepad::side_gamepad_player(&entry.device).is_none())
         .filter_map(|entry| crate::input::gamepad::named_gamepad_stable_id(&entry.device))
         .collect();
     ids.sort_unstable();
@@ -366,6 +367,9 @@ pub fn controller_number(input: &ProfileInputConfig, stable_id: &str) -> Option<
 /// `control`, with the side of its controller (1P, 2P) when the device names one, else
 /// the number of that controller.
 pub fn label_with_controller(input: &ProfileInputConfig, device: &str, control: &str) -> String {
+    if let Some(player) = crate::input::gamepad::side_gamepad_player(device) {
+        return format!("{control} @ {player}P");
+    }
     let Some(stable_id) = crate::input::gamepad::named_gamepad_stable_id(device) else {
         return control.to_string();
     };

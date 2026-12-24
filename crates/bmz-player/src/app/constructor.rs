@@ -31,6 +31,15 @@ impl WinitApp {
             }));
         }
         let mut boot = boot;
+        if super::app_support::bind_slotted_pads_to_sides(
+            &mut boot.profile_config.input,
+            &boot.app_config.input,
+        ) && let Err(error) = crate::config::save::save_profile_config(
+            &boot.profile_paths.profile_toml,
+            &boot.profile_config,
+        ) {
+            tracing::warn!(%error, "failed to save controller sides");
+        }
         // Melodia scores need the chart's maximum on the select screen.
         crate::rescore::spawn_melodia_max_backfill(
             boot.app_paths.library_db.clone(),

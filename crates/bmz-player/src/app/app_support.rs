@@ -507,6 +507,38 @@ pub(super) fn resolve_gamepad_runtime_slots(
     )
 }
 
+/// Rewrites buttons tied to a controller that sits in the 1P or 2P slot so they are tied to
+/// that side instead. Returns whether anything changed.
+pub(super) fn bind_slotted_pads_to_sides(
+    profile: &mut crate::config::profile_config::ProfileInputConfig,
+    config: &GlobalInputConfig,
+) -> bool {
+    let mut changed = false;
+    let entries = profile
+        .ui
+        .bindings
+        .iter_mut()
+        .chain(profile.play.values_mut().flat_map(|mode| mode.bindings.iter_mut()));
+    for entry in entries {
+        if crate::input::gamepad::side_gamepad_player(&entry.device).is_some() {
+            continue;
+        }
+        let Some(stable_id) = crate::input::gamepad::named_gamepad_stable_id(&entry.device) else {
+            continue;
+        };
+        let Some(index) = config
+            .gamepad_slot_device_ids
+            .iter()
+            .position(|slot| slot.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(stable_id)))
+        else {
+            continue;
+        };
+        entry.device = crate::input::gamepad::side_gamepad_device(index as u32 + 1);
+        changed = true;
+    }
+    changed
+}
+
 /// The slot map with the connected controllers, so a binding that names one can be matched.
 pub(super) fn resolve_gamepad_slot_map(
     config: &GlobalInputConfig,

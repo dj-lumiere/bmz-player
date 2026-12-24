@@ -46,6 +46,11 @@ pub(super) enum ConfigDeviceResolution {
 }
 
 pub(super) fn resolve_config_device(device: &str, slots: GamepadSlotMap) -> ConfigDeviceResolution {
+    if let Some(player) = crate::input::gamepad::side_gamepad_player(device) {
+        return slots
+            .device_id_for_player(player)
+            .map_or(ConfigDeviceResolution::Unresolved, ConfigDeviceResolution::Device);
+    }
     if let Some(stable_id) = crate::input::gamepad::named_gamepad_stable_id(device) {
         // A binding that names a controller works only while that controller is connected.
         return slots

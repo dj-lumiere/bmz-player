@@ -67,6 +67,21 @@ pub fn player_for_stable_id(stable_id: &str) -> Option<u32> {
         .map(|index| index as u32 + 1)
 }
 
+/// The player side of a `device = "gamepad:1P"` or `"gamepad:2P"` binding. Such a button
+/// belongs to whichever controller sits in that slot, so swapping the sides moves it.
+pub fn side_gamepad_player(device: &str) -> Option<u32> {
+    match named_gamepad_stable_id(device)? {
+        id if id.eq_ignore_ascii_case("1P") => Some(1),
+        id if id.eq_ignore_ascii_case("2P") => Some(2),
+        _ => None,
+    }
+}
+
+/// The config `device` of a binding tied to one player side.
+pub fn side_gamepad_device(player: u32) -> String {
+    format!("gamepad:{player}P")
+}
+
 /// The config `device` of a binding that names this controller.
 pub fn named_gamepad_device(stable_id: &str) -> String {
     format!("gamepad:{stable_id}")
@@ -907,6 +922,20 @@ fn compute_analog_diff(old_value: f32, new_value: f32, tick_max_size: f32) -> i3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn side_binding_follows_the_slot_not_the_pad() {
+        assert_eq!(side_gamepad_player("gamepad:1P"), Some(1));
+        assert_eq!(side_gamepad_player(&side_gamepad_device(2)), Some(2));
+        assert_eq!(side_gamepad_player("gamepad:gilrs:0"), None);
+        assert_eq!(side_gamepad_player("gamepad1"), None);
+        let first = gamepad_device_id_from_backend_index(0);
+        let second = gamepad_device_id_from_backend_index(1);
+        let slots = GamepadSlotMap::from_device_ids([Some(first), Some(second)]);
+        let swapped = GamepadSlotMap::from_device_ids([Some(second), Some(first)]);
+        assert_eq!(slots.device_id_for_player(2), Some(second));
+        assert_eq!(swapped.device_id_for_player(2), Some(first));
+    }
 
     #[test]
     fn analog_rotation_keeps_fractional_steps_and_wraps_both_ways() {

@@ -100,6 +100,9 @@ impl BindingDevice {
 
     /// The device of an action binding: a named controller stays tied to that controller.
     pub(super) fn from_action_config(device: &str) -> Option<Self> {
+        if let Some(player) = crate::input::gamepad::side_gamepad_player(device) {
+            return PlayerSide::from_player_index(player).map(Self::ControllerSlot);
+        }
         match crate::input::gamepad::named_gamepad_stable_id(device.trim()) {
             Some(stable_id) => {
                 Some(Self::NamedController(crate::input::gamepad::gamepad_stable_id_hash(stable_id)))

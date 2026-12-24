@@ -577,14 +577,14 @@ fn half(x: f64) -> String {
 /// The label of a value in the key mode's table system, as `predict.py` writes it.
 pub fn level_label(mode: KeyMode, v: f64) -> Option<String> {
     Some(match mode {
-        // the Stellaverse scale: New Starlight sr1-12 = 1-12, Satellite sl0-12 = 13-25, Stella st n = 24.5 + n
+        // the Stellaverse scale: New Starlight sr1-12 = 1-12, Satellite sl0-12 = 13-25, Stella st n = 26 + n
         KeyMode::K7 => {
             if v < 12.75 {
                 format!("sr{}", half(v.max(1.0)))
-            } else if v < 25.25 {
+            } else if v < 25.75 {
                 format!("sl{}", half(v - 13.0))
             } else {
-                format!("st{}", half((v - 24.5).max(0.0)))
+                format!("st{}", half((v - 26.0).max(0.0)))
             }
         }
         // δ1-11, ★1-10, then ★★ from 1 with no upper end (11 and 21 on the scale are δ11 and ★10)
@@ -704,7 +704,9 @@ mod tests {
         assert_eq!(level_label(KeyMode::K7, 3.2).as_deref(), Some("sr3"));
         assert_eq!(level_label(KeyMode::K7, 13.0).as_deref(), Some("sl0"));
         assert_eq!(level_label(KeyMode::K7, 20.3).as_deref(), Some("sl7.5"));
-        assert_eq!(level_label(KeyMode::K7, 26.0).as_deref(), Some("st1.5"));
+        assert_eq!(level_label(KeyMode::K7, 25.5).as_deref(), Some("sl12.5"));
+        assert_eq!(level_label(KeyMode::K7, 26.0).as_deref(), Some("st0"));
+        assert_eq!(level_label(KeyMode::K7, 26.6).as_deref(), Some("st0.5"));
         assert_eq!(level_label(KeyMode::K14, 16.26).as_deref(), Some("★5.5"));
         assert_eq!(level_label(KeyMode::K14, 11.5).as_deref(), Some("δ11"));
         assert_eq!(level_label(KeyMode::K14, 11.9).as_deref(), Some("★1"));

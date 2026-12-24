@@ -21,10 +21,10 @@ from sklearn.model_selection import GroupKFold
 
 SCALE = {
     # 7K is the Stellaverse scale: New Starlight sr1-12 -> 1-12, Satellite sl0-12 -> 13-25 (sl0 right after sr12,
-    # stellabms.xyz/introduce), Stella st n -> 24.5 + n (its rules: sl11-12 becomes st0, st0-1 becomes sl12)
+    # stellabms.xyz/introduce), Stella st n -> 26 + n (st0 right after sl12, as Lumi wants it)
     "newstarlight": ("7", lambda v: v),
     "satellite": ("7", lambda v: 13 + v),
-    "stella": ("7", lambda v: 24.5 + v),
+    "stella": ("7", lambda v: 26 + v),
     "delta": ("14", lambda v: v),
     "dpinsane": ("14", lambda v: 11 + v if v <= 10 else {11: 23.0, 12: 26.5, 13: 28.5}.get(v, 21 + v)),
     "dpoverjoy": ("14", lambda v: 21 + v),

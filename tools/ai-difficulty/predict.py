@@ -33,9 +33,9 @@ def label_7(v):
     """The Stellaverse scale back to New Starlight (sr1-12), Satellite (sl0-12) and Stella (st), 0.5 steps."""
     if v < 12.75:
         return f"sr{half(max(1.0, v))}"
-    if v < 25.25:
+    if v < 25.75:
         return f"sl{half(v - 13)}"
-    return f"st{half(max(0.0, v - 24.5))}"
+    return f"st{half(max(0.0, v - 26))}"
 
 
 def label_14(v):

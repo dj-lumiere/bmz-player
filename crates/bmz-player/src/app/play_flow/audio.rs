@@ -20,7 +20,13 @@ impl WinitApp {
 
         let audio_open_started_at = Instant::now();
         match AudioRuntime::open(&self.boot.app_config.audio).and_then(|runtime| {
+            let opened_ms = audio_open_started_at.elapsed().as_millis();
             runtime.play()?;
+            tracing::info!(
+                opened_ms,
+                playing_ms = audio_open_started_at.elapsed().as_millis(),
+                "audio output open and play timing"
+            );
             Ok(runtime)
         }) {
             Ok(runtime) => {

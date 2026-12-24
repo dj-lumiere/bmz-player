@@ -15,6 +15,9 @@ impl CpalBackend {
     pub fn open_shared(config: CpalOutputConfig) -> Result<CpalSharedOutput, CpalBackendError> {
         static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
         let stream_id = NEXT_STREAM.fetch_add(1, Ordering::Relaxed);
+        // Time of each opening step, logged once the stream is built. A slow step here holds the
+        // window thread and can stall the endpoint for every other program on it.
+        let open_started_at = Instant::now();
         let requested_host = config.host;
         let requested_device = config.output_device_name.clone();
         #[cfg(all(target_os = "macos", feature = "experimental-coreaudio-ioproc"))]
@@ -30,7 +33,9 @@ impl CpalBackend {
             }
             None => auto_host()?,
         };
+        let host_ms = open_started_at.elapsed().as_millis();
         let device = output_device(&host, config.output_device_name.as_deref())?;
+        let device_ms = open_started_at.elapsed().as_millis();
         let requested_sample_rate = config.sample_rate;
         let requested_buffer_size = config.buffer_size;
         let requested_low_latency_shared = config.low_latency_shared;
@@ -119,6 +124,7 @@ impl CpalBackend {
 
         let supported_config =
             device.default_output_config().map_err(CpalBackendError::DefaultOutputConfig)?;
+        let default_config_ms = open_started_at.elapsed().as_millis();
         let sample_format = supported_config.sample_format();
         let default_sample_rate = supported_config.sample_rate();
         let supported_buffer_size = *supported_config.buffer_size();
@@ -138,6 +144,7 @@ impl CpalBackend {
         } else {
             None
         };
+        let period_guard_ms = open_started_at.elapsed().as_millis();
         #[cfg(windows)]
         if let Some(guard) = low_latency_guard.as_ref() {
             resolved_buffer_size = ::cpal::BufferSize::Fixed(guard.info().client_period_frames);
@@ -261,6 +268,14 @@ impl CpalBackend {
         };
         #[cfg(not(windows))]
         let stream = stream_result?;
+        tracing::info!(
+            host_ms,
+            device_ms,
+            default_config_ms,
+            period_guard_ms,
+            build_stream_ms = open_started_at.elapsed().as_millis(),
+            "cpal output open timing (milliseconds since the open started)",
+        );
 
         Ok(CpalSharedOutput {
             inner: Rc::new(CpalSharedOutputInner {

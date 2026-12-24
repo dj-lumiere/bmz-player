@@ -358,6 +358,7 @@ pub(crate) fn bootstrap_with_paths_mode(
         scan_ms = scan_started_at.elapsed().as_millis(),
         "startup song scan complete"
     );
+    load_ai_difficulty(&app_paths.data_dir);
     let boot = BootstrappedApp {
         app_config,
         profile_config: profile.config,
@@ -744,4 +745,13 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(root);
     }
+}
+
+/// Loads the Melodia AI difficulty predictions (`ai_difficulty.json` in the data folder), if present.
+fn load_ai_difficulty(data_dir: &std::path::Path) {
+    let path = data_dir.join("ai_difficulty.json");
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let predictions = bmz_render::ai_difficulty::parse(&text);
+    tracing::info!(charts = predictions.len(), path = %path.display(), "loaded AI difficulty predictions");
+    bmz_render::ai_difficulty::install(predictions);
 }

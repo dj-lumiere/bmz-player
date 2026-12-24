@@ -165,10 +165,12 @@ pub(in crate::app) enum SelectSort {
     Clear,
     Score,
     Bp,
+    /// The Melodia AI predicted difficulty, charts without a prediction last.
+    AiLevel,
 }
 
 impl SelectSort {
-    pub(in crate::app) const ORDER: [Self; 8] = [
+    pub(in crate::app) const ORDER: [Self; 9] = [
         Self::Title,
         Self::Artist,
         Self::Bpm,
@@ -177,6 +179,7 @@ impl SelectSort {
         Self::Clear,
         Self::Score,
         Self::Bp,
+        Self::AiLevel,
     ];
 
     pub(in crate::app) fn next(self) -> Self {
@@ -197,6 +200,7 @@ impl SelectSort {
             Self::Clear => "CLEAR",
             Self::Score => "SCORE",
             Self::Bp => "BPCOUNT",
+            Self::AiLevel => "AI LEVEL",
         }
     }
 

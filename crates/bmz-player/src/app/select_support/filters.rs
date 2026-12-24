@@ -282,12 +282,18 @@ pub(in crate::app) fn compare_select_chart_rows(
         SelectSort::Clear => clear_sort_key(a).cmp(&clear_sort_key(b)),
         SelectSort::Score => ex_score_percent(a).total_cmp(&ex_score_percent(b)),
         SelectSort::Bp => bp(a).cmp(&bp(b)),
+        SelectSort::AiLevel => ai_level(a).total_cmp(&ai_level(b)),
     };
     // 未所持譜面は、どのソートでも所持譜面より後ろへ送る。
     b.in_library()
         .cmp(&a.in_library())
         .then(ordering)
         .then_with(|| compare_case_insensitive(a.display_title(), b.display_title()))
+}
+
+/// The AI predicted difficulty of a row, infinity without one so those rows go last.
+fn ai_level(row: &crate::screens::select_model::SelectChartRow) -> f32 {
+    row.score_md5().and_then(|md5| bmz_render::ai_difficulty::value(&md5)).unwrap_or(f32::INFINITY)
 }
 
 pub(in crate::app) fn compare_case_insensitive(a: &str, b: &str) -> std::cmp::Ordering {

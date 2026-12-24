@@ -388,6 +388,12 @@ fn skin_text_with_window(
         }
         1021 => state.ir_ranking.user_name.as_str().to_string(),
         1030 => skin_chart_hash_text(state.chart_md5),
+        // Melodia AI prediction of the chart: its level (sl7, ★5.3) and the same with "AI " in front
+        40440 | 40441 => state
+            .chart_md5
+            .and_then(crate::ai_difficulty::get)
+            .map(|ai| if ref_id == 40440 { ai.level } else { format!("AI {}", ai.level) })
+            .unwrap_or_default(),
         1031 => skin_chart_hash_text(state.chart_sha256),
         200..=209 => select_target_name_by_offset_for_rule(state.target, ref_id - 210, melodia_rule(draw_state)),
         210..=219 => select_target_name_by_offset_for_rule(state.target, ref_id - 209, melodia_rule(draw_state)),
@@ -514,6 +520,7 @@ pub(super) fn lua_main_state_text_values(
     ];
     refs.extend(120..=129);
     refs.extend(40600..=40602);
+    refs.extend(40440..=40441);
     refs.extend(SKIN_TEXT_BMZ_DIFFICULTY_TABLES_TEXT..=SKIN_TEXT_BMZ_DIFFICULTY_TABLE_10);
     refs.extend(SKIN_TEXT_BMZ_SELECT_BATTLE_NAME..=SKIN_TEXT_BMZ_SELECT_BATTLE_DOUBLE);
     refs.extend(SKIN_REF_BMZ_BEST_SCORE_ARRANGE_1P..=SKIN_REF_BMZ_BEST_SCORE_DOUBLE_OPTION);

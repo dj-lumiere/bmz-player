@@ -402,6 +402,8 @@ pub(super) fn select_sort_index(sort: &str) -> usize {
         "CLEAR" => 5,
         "SCORE" => 6,
         "BPCOUNT" => 7,
+        // skins have no image for it, the LEVEL one is the closest
+        "AI LEVEL" => 4,
         _ => 0,
     }
 }

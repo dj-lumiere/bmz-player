@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.linear_model import HuberRegressor
 from sklearn.model_selection import GroupKFold
 
-from train import MODE_OF, build_labels
+from train import MODE_OF, build_labels, load_features
 
 LINEAR = ["ergo_mean_max", "ergo_mean_avg", "ergo_d2_p90_max", "awk_frac_max"]
 
@@ -67,14 +67,12 @@ def level_order(group, values):
 
 
 def main():
-    index = json.load(open("dataset_index.json", encoding="utf-8"))
+    index = json.load(open("dataset_index2.json", encoding="utf-8"))
     pindex = json.load(open("predict_index.json", encoding="utf-8"))
-    feats = pd.concat([pd.read_pickle("features.pkl"), pd.read_pickle("pfeatures.pkl")], ignore_index=True)
-    feats["md5"] = feats["file"].str.extract(r"([0-9a-f]{32})")
-    feats = feats.drop_duplicates("md5")
+    feats = load_features()
     labels = build_labels(index)
     import sqlite3
-    db = sqlite3.connect("file:library.db?mode=ro", uri=True)
+    db = sqlite3.connect("file:lib2/library.db?mode=ro", uri=True)
     meta = {m: (t, a) for m, t, a in db.execute("select lower(md5), title || case when subtitle='' then '' else ' ' || subtitle end, artist from charts")}
     os.makedirs("out", exist_ok=True)
     result = {}

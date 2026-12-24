@@ -456,6 +456,15 @@ pub fn chart_features(chart: &PlayableChart) -> Features {
         }
         _ => {}
     }
+    // gauge TOTAL per note (as the library computes it) and judge rank. TOTAL outside 0.15-0.40 is clamped:
+    // such charts are exceptions, rated as if their TOTAL were at the edge of the usual range.
+    let gauge_notes = crate::ln_policy::ChartLnCounts::from_chart(chart).canonical_total_notes(chart.total_notes);
+    let gauge_total =
+        bmz_gameplay::gauge::gauge_total_for_key_mode(chart.metadata.key_mode, chart.metadata.total, gauge_notes);
+    f.insert("total_per_note".into(), (gauge_total / chart.total_notes.max(1) as f64).clamp(0.15, 0.40));
+    if let Some(rank) = chart.metadata.judge_rank {
+        f.insert("judge_rank".into(), rank as f64);
+    }
     // the ergonomic scores over both sides: the larger one and the mean (sides without chords count 0)
     let sides: Vec<&str> =
         ["p1_", "p2_", "pms_"].into_iter().filter(|k| f.contains_key(&format!("{k}ergo_mean"))).collect();

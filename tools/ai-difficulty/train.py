@@ -35,14 +35,35 @@ SCALE = {
     "pmsdb": ("9", lambda v: v),
     "pmsdb_insane": ("9", lambda v: 46 + v),  # ●0 right after Lv45+ (45.5)
 }
-# 7K tables placed on the Stellaverse scale through the charts they share with it: each level takes the
+# Tables placed on a mode's scale through the charts they share with the main tables: each level takes the
 # median scale value of those charts, made non-decreasing, and levels without shared charts are interpolated
-SECONDARY_7 = ["stardust", "starlight", "insane1", "nginsane", "overjoy"]
+SECONDARY = {
+    "7": ["stardust", "starlight", "insane1", "nginsane", "overjoy", "ngnormal", "normal1", "supernova", "solar",
+          "solomon", "dystopia", "scramble", "lnmocha", "luminous"],
+    "14": ["dpwhite", "dpblack", "dpyaminabe", "dpshokan"],
+    "9": ["pastoral_insane", "pastoral"],
+}
+# Experiments: DIFFEST_DROP lists tables to leave out, DIFFEST_CLEAR sets CLEAR_WEIGHT
+_DROP = set(filter(None, os.environ.get("DIFFEST_DROP", "").split(",")))
+SECONDARY = {g: [t for t in ts if t not in _DROP] for g, ts in SECONDARY.items()}
+SECONDARY_GROUP = {t: g for g, ts in SECONDARY.items() for t in ts}
+# Gauge TOTAL per note outside this range makes a chart much easier or harder to clear than its notes say.
+# Such charts are left out of training (Lumi: treat them as exceptions). Pop'n gauges work differently.
+TOTAL_PER_NOTE = (0.15, 0.40)
+TOTAL_GROUPS = ("7", "14")
+# Clear-data estimates (walkure 7K EASY, ereter DP EC) mapped onto the scale and mixed into the label
+CLEAR_WEIGHT = float(os.environ.get("DIFFEST_CLEAR", "0.7"))
 MODE_OF = {"7": "K7", "14": "K14", "9": "K9"}
 
 def level_value(table, level):
     if table == "pmsdb" and level == "45+":
         return 45.5
+    level = str(level).strip()
+    if level.upper().startswith("LEVEL "):
+        level = level[6:]
+    for suffix, step in (("弱", -1 / 3), ("中", 0.0), ("強", 1 / 3), ("+", 1 / 3), ("-", -1 / 3)):
+        if level.endswith(suffix) and level[:-1].lstrip("-").replace(".", "", 1).isdigit():
+            return float(level[:-1]) + step
     try:
         v = float(level)
     except ValueError:
@@ -53,17 +74,18 @@ def level_value(table, level):
 
 
 def fit_secondary(index):
-    """Level -> Stellaverse value for each secondary 7K table (see SECONDARY_7)."""
-    shared = {t: {} for t in SECONDARY_7}
+    """Level -> scale value for each secondary table (see SECONDARY), from the charts it shares with the main tables."""
+    shared = {t: {} for t in SECONDARY_GROUP}
     for v in index.values():
-        primary = [SCALE[t][1](lv) for t, l in v["labels"]
-                   if t in SCALE and SCALE[t][0] == "7" and (lv := level_value(t, l)) is not None]
-        if not primary:
-            continue
-        target = float(np.mean(primary))
+        primary = {}
         for t, l in v["labels"]:
-            if t in shared and (lv := level_value(t, l)) is not None:
-                shared[t].setdefault(lv, []).append(target)
+            if t in SCALE and (lv := level_value(t, l)) is not None:
+                group, fn = SCALE[t]
+                primary.setdefault(group, []).append(fn(lv))
+        for t, l in v["labels"]:
+            group = SECONDARY_GROUP.get(t)
+            if group in primary and (lv := level_value(t, l)) is not None:
+                shared[t].setdefault(lv, []).append(float(np.mean(primary[group])))
     maps = {}
     for t, by_level in shared.items():
         levels = sorted(k for k, xs in by_level.items() if len(xs) >= 3)
@@ -76,47 +98,108 @@ def fit_secondary(index):
 
 def secondary_value(maps, table, lv):
     levels, values = maps[table]
-    return float(np.interp(lv, levels, values, left=None, right=None)) if levels[0] <= lv <= levels[-1] else None
+    return float(np.interp(lv, levels, values)) if levels[0] <= lv <= levels[-1] else None
+
+
+def total_ok(v):
+    total, notes = v.get("gauge_total"), v.get("notes")
+    if not total or not notes:
+        return True
+    return TOTAL_PER_NOTE[0] <= total / notes <= TOTAL_PER_NOTE[1]
+
+
+def clear_estimates():
+    """md5 -> (group, clear difficulty) from walkure (7K EASY) and ereter (DP EC), on their own scales."""
+    out = {}
+    if os.path.exists("web/walkure_bms.json"):
+        for v in json.load(open("web/walkure_bms.json", encoding="utf-8")).values():
+            if v.get("type") == "bms" and v["hoshi"].get("easy") is not None:
+                out[v["md5hash"]] = ("7", v["hoshi"]["easy"])
+    if os.path.exists("web/ereter_dp.json"):
+        for r in json.load(open("web/ereter_dp.json", encoding="utf-8")):
+            if r.get("md5") and r.get("ec") is not None:
+                out[r["md5"]] = ("14", r["ec"])
+    return out
+
+
+def monotone_map(x, y, bins=25):
+    o = np.argsort(x)
+    xs, ys = np.asarray(x)[o], np.asarray(y)[o]
+    parts = np.array_split(np.arange(len(xs)), min(bins, max(len(xs) // 10, 2)))
+    bx = [xs[p].mean() for p in parts]
+    by = np.maximum.accumulate([np.median(ys[p]) for p in parts])
+    return lambda v: float(np.interp(v, bx, by))
 
 
 def build_labels(index):
     maps = fit_secondary(index)
     json.dump({t: {"levels": l, "values": v} for t, (l, v) in maps.items()},
-              open("secondary_7.json", "w"), indent=1)
+              open("secondary.json", "w"), indent=1)
     rows = []
     for md5, v in index.items():
         vals = {}
         for table, level in v["labels"]:
-            if table not in SCALE:
-                continue
             lv = level_value(table, level)
             if lv is None:
                 continue
-            group, fn = SCALE[table]
-            vals.setdefault(group, []).append(fn(lv))
-        if "7" not in vals:
-            mapped = [x for table, level in v["labels"] if table in maps
-                      and (lv := level_value(table, level)) is not None
-                      and (x := secondary_value(maps, table, lv)) is not None]
-            if mapped:
-                vals["7"] = mapped
-        folder = os.path.dirname(v["path"])
+            if table in SCALE:
+                group, fn = SCALE[table]
+                vals.setdefault(group, []).append(fn(lv))
+        for table, level in v["labels"]:
+            group = SECONDARY_GROUP.get(table)
+            if group and group not in vals and table in maps and (lv := level_value(table, level)) is not None:
+                if (x := secondary_value(maps, table, lv)) is not None:
+                    vals.setdefault("s" + group, []).append(x)
+        for key in list(vals):
+            if key.startswith("s"):
+                vals[key[1:]] = vals.pop(key)
+        folder = os.path.dirname(v["path"].split("!")[0] if "!" in v["path"] else v["path"])
         for group, xs in vals.items():
+            if group in TOTAL_GROUPS and not total_ok(v):
+                continue
             rows.append({"md5": md5, "group": group, "y": float(np.mean(xs)), "folder": folder})
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    clear = clear_estimates()
+    for group in ("7", "14"):
+        sel = df.index[(df.group == group) & df.md5.map(lambda m: m in clear and clear[m][0] == group)]
+        if len(sel) < 50:
+            continue
+        cx = np.array([clear[m][1] for m in df.loc[sel, "md5"]])
+        f = monotone_map(cx, df.loc[sel, "y"].values)
+        mapped = np.array([f(x) for x in cx])
+        df.loc[sel, "y"] = (1 - CLEAR_WEIGHT) * df.loc[sel, "y"].values + CLEAR_WEIGHT * mapped
+        print(group, "clear-data labels", len(sel), file=sys.stderr)
+    return df
+
+
+def load_features():
+    """Note features of every chart (features.py), with gauge TOTAL per note and judge rank from the library
+    (gauge.pkl: TOTAL per note clamped to 0.15-0.40, as BMZ computes it)."""
+    feats = pd.concat([pd.read_pickle(f) for f in ("features.pkl", "pfeatures.pkl", "features4.pkl") if os.path.exists(f)],
+                      ignore_index=True)
+    feats["md5"] = feats["file"].str.extract(r"([0-9a-f]{32})")
+    feats = feats.drop_duplicates("md5")
+    if os.path.exists("gauge.pkl"):
+        feats = feats.merge(pd.read_pickle("gauge.pkl"), on="md5", how="left")
+    return feats
 
 
 def main():
-    index = json.load(open("dataset_index.json", encoding="utf-8"))
-    feats = pd.concat([pd.read_pickle("features.pkl"), pd.read_pickle("pfeatures.pkl")], ignore_index=True)
-    feats["md5"] = feats["file"].str.extract(r"([0-9a-f]{32})")
-    feats = feats.drop_duplicates("md5")
+    index = json.load(open("dataset_index2.json", encoding="utf-8"))
+    feats = load_features()
+    # hand features from hands.py (the placement solver), when DIFFEST_HANDS is set
+    if os.environ.get("DIFFEST_HANDS"):
+        hf = pd.concat([pd.read_pickle(f) for f in ("h_notes.pkl", "h_pnotes.pkl", "h_notes4.pkl") if os.path.exists(f)],
+                       ignore_index=True)
+        hf["md5"] = hf["file"].str.extract(r"([0-9a-f]{32})")
+        hf = hf.drop(columns=["file"]).drop_duplicates("md5")
+        feats = feats.merge(hf, on="md5", how="left")
     labels = build_labels(index)
     data = labels.merge(feats, on="md5")
     report = {}
-    for group in ("7", "14", "9"):
+    for group in os.environ.get("DIFFEST_GROUPS", "7,14,9").split(","):
         d = data[(data.group == group) & (data["mode"] == MODE_OF[group])].reset_index(drop=True)
-        X = d.drop(columns=["md5", "group", "y", "folder", "file", "mode"]).astype(float)
+        X = d.drop(columns=["md5", "group", "y", "folder", "file", "mode"]).apply(pd.to_numeric, errors="coerce").astype(float)
         X = X.loc[:, X.notna().mean() > 0.05]
         y = d["y"].values
         pred = np.zeros(len(d))

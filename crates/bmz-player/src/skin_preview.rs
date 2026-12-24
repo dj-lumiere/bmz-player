@@ -681,6 +681,65 @@ mod tests {
         }
     }
 
+    /// Times the per-frame plan of a real skin over its sample scene, without a GPU.
+    /// BMZ_PLAN_BENCH_SKIN is the .luaskin path, BMZ_PLAN_BENCH_KIND select, decide, play or result.
+    #[test]
+    #[ignore = "bench: needs BMZ_PLAN_BENCH_SKIN"]
+    fn bench_skin_plan() {
+        let Ok(path) = std::env::var("BMZ_PLAN_BENCH_SKIN") else { return };
+        let kind = match std::env::var("BMZ_PLAN_BENCH_KIND").as_deref() {
+            Ok("play") => SkinKind::Play,
+            Ok("decide") => SkinKind::Decide,
+            Ok("result") => SkinKind::Result,
+            _ => SkinKind::Select,
+        };
+        let frames: u32 =
+            std::env::var("BMZ_PLAN_BENCH_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(600);
+        let path = PathBuf::from(path);
+        let root = path.parent().and_then(|p| p.parent()).unwrap().to_path_buf();
+        let mut renderer = Renderer::default();
+        let state = crate::app::preview_skin_load_state(kind, KeyMode::K7, "Bench", &[]);
+        let options = crate::app::preview_skin_options(kind, &BTreeMap::new());
+        let decoded =
+            skin_loader::decode_beatoraja_skin_request(skin_loader::BeatorajaSkinDecodeRequest {
+                pinned_sources: None,
+                skin_path: &path,
+                kind,
+                options: &options,
+                files: &BTreeMap::new(),
+                runtime_state: &state,
+                library_roots: &[root],
+                document_cache: None,
+                source_cache: None,
+                texture_cache: None,
+                font_cache: None,
+                installed_fonts: None,
+            })
+            .expect("decode");
+        skin_loader::install_decoded_skin(&mut renderer, decoded, SkinManifest::default())
+            .expect("install");
+        let offsets = SkinOffsetValues::default();
+        let mut total = Duration::ZERO;
+        let mut worst = Duration::ZERO;
+        for frame in 0..frames {
+            let elapsed = Duration::from_micros(u64::from(frame) * 8_333);
+            let scene = preview_scene(kind, KeyMode::K7, elapsed, &offsets, [3840, 2160]);
+            let started = Instant::now();
+            renderer.prepare_scene(scene);
+            let took = started.elapsed();
+            if frame >= 30 {
+                total += took;
+                worst = worst.max(took);
+            }
+        }
+        let counted = frames.saturating_sub(30).max(1);
+        eprintln!(
+            "plan bench {kind:?}: mean {:.3} ms, worst {:.3} ms over {counted} frames",
+            total.as_secs_f64() * 1000.0 / f64::from(counted),
+            worst.as_secs_f64() * 1000.0
+        );
+    }
+
     #[test]
     fn every_screen_has_a_sample_scene() {
         let offsets = SkinOffsetValues::default();

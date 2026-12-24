@@ -28,6 +28,20 @@ pub fn install(predictions: HashMap<[u8; 16], AiDifficulty>) {
     }
 }
 
+/// Adds or replaces predictions, keeping the others.
+pub fn insert_many(predictions: impl IntoIterator<Item = ([u8; 16], AiDifficulty)>) {
+    if let Ok(mut current) = table().write() {
+        let mut next = HashMap::clone(&current);
+        next.extend(predictions);
+        *current = Arc::new(next);
+    }
+}
+
+/// Every prediction, for saving.
+pub fn snapshot() -> Arc<HashMap<[u8; 16], AiDifficulty>> {
+    table().read().map(|table| Arc::clone(&table)).unwrap_or_default()
+}
+
 /// The prediction of one chart.
 pub fn get(md5: &[u8; 16]) -> Option<AiDifficulty> {
     table().read().ok()?.get(md5).cloned()

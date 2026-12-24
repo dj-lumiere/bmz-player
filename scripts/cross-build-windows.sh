@@ -364,6 +364,7 @@ if [[ -n "${BMZ_EXTRA_SKINS:-}" ]]; then
     done
 fi
 copy_tree data/songs/sample-playable "$resources/songs/sample-playable"
+copy_tree data/ai_models "$resources/ai_models"
 cp docs/skins-README.txt "$resources/skins/README.txt"
 cp data/fonts/noto-cjk/NotoSansCJK-Regular.ttc "$resources/fonts/noto-cjk/"
 cp LICENSE "$licenses/BMZ-GPL-3.0-only.txt"

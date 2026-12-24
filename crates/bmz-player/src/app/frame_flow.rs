@@ -89,7 +89,9 @@ impl WinitApp {
     }
 
     fn current_frame_pacing_state(&self) -> FramePacingState {
-        let configured_limit = if self.ui.focused {
+        // A play keeps its frame rate without focus: a controller still plays while another window,
+        // such as a screen share, has the focus.
+        let configured_limit = if self.ui.focused || self.play.active_play.is_some() {
             self.boot.app_config.video.target_fps
         } else {
             self.boot.app_config.video.frame_limit_in_background

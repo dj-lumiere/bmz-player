@@ -359,6 +359,7 @@ pub(crate) fn bootstrap_with_paths_mode(
         "startup song scan complete"
     );
     load_ai_difficulty(&app_paths.data_dir);
+    spawn_ai_difficulty_fill(&app_paths);
     let boot = BootstrappedApp {
         app_config,
         profile_config: profile.config,
@@ -754,4 +755,107 @@ fn load_ai_difficulty(data_dir: &std::path::Path) {
     let predictions = bmz_render::ai_difficulty::parse(&text);
     tracing::info!(charts = predictions.len(), path = %path.display(), "loaded AI difficulty predictions");
     bmz_render::ai_difficulty::install(predictions);
+}
+
+/// Predicts, on a background thread, the 7K, 14K and 9K charts of the library that have no AI difficulty
+/// yet (new charts), with the models in `ai_models` of the resources (or of the data folder), and saves
+/// the predictions with the others to `ai_difficulty.json`.
+fn spawn_ai_difficulty_fill(app_paths: &AppPaths) {
+    let model_dir = [app_paths.resource_dir.join("ai_models"), app_paths.data_dir.join("ai_models")]
+        .into_iter()
+        .find(|dir| dir.join("model_7.txt").exists());
+    let Some(model_dir) = model_dir else { return };
+    let library_db = app_paths.library_db.clone();
+    let output = app_paths.data_dir.join("ai_difficulty.json");
+    let spawned = std::thread::Builder::new().name("ai-difficulty".into()).spawn(move || {
+        let predictor = crate::ai_difficulty_model::AiPredictor::load(&model_dir);
+        if predictor.is_empty() {
+            return;
+        }
+        match fill_ai_difficulty(&predictor, &library_db, &output) {
+            Ok(count) if count > 0 => tracing::info!(count, "predicted AI difficulty of new charts"),
+            Ok(_) => {}
+            Err(error) => tracing::warn!(%error, "AI difficulty prediction of new charts failed"),
+        }
+    });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "could not start the AI difficulty thread");
+    }
+}
+
+fn fill_ai_difficulty(
+    predictor: &crate::ai_difficulty_model::AiPredictor,
+    library_db: &std::path::Path,
+    output: &std::path::Path,
+) -> anyhow::Result<usize> {
+    use bmz_chart::import::{AssetLookup, BmsRandomSource, import_chart_with_assets};
+    let db = rusqlite::Connection::open_with_flags(library_db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut statement = db.prepare(
+        "SELECT c.md5, f.path FROM charts c JOIN chart_file_links k ON k.chart_id = c.id \
+         JOIN chart_files f ON f.id = k.chart_file_id WHERE c.mode IN ('7K', '14K', '9K')",
+    )?;
+    let rows: Vec<(String, String)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .filter_map(Result::ok)
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut batch = Vec::new();
+    let mut count = 0;
+    for (md5_text, path) in rows {
+        let Some(md5) = parse_md5_hex(&md5_text) else { continue };
+        if !seen.insert(md5) || bmz_render::ai_difficulty::value(&md5).is_some() {
+            continue;
+        }
+        let path = std::path::Path::new(&path);
+        // charts inside archives have no file of their own here
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(result) = import_chart_with_assets(path, BmsRandomSource::Seed(Some(0)), AssetLookup::Declared) else {
+            continue;
+        };
+        if let Some(prediction) = predictor.predict(&result.chart) {
+            batch.push((md5, prediction));
+            count += 1;
+        }
+        if batch.len() >= 200 {
+            bmz_render::ai_difficulty::insert_many(std::mem::take(&mut batch));
+        }
+    }
+    bmz_render::ai_difficulty::insert_many(batch);
+    if count > 0 {
+        save_ai_difficulty(output)?;
+    }
+    Ok(count)
+}
+
+fn parse_md5_hex(text: &str) -> Option<[u8; 16]> {
+    if text.len() != 32 {
+        return None;
+    }
+    let mut out = [0u8; 16];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(text.get(i * 2..i * 2 + 2)?, 16).ok()?;
+    }
+    Some(out)
+}
+
+/// Writes every prediction to `ai_difficulty.json` through a temporary file.
+fn save_ai_difficulty(output: &std::path::Path) -> anyhow::Result<()> {
+    use std::fmt::Write as _;
+    let table = bmz_render::ai_difficulty::snapshot();
+    let mut json = String::from("{");
+    for (index, (md5, entry)) in table.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let hex: String = md5.iter().map(|byte| format!("{byte:02x}")).collect();
+        let level = serde_json::to_string(&entry.level)?;
+        let _ = write!(json, "\"{hex}\":{{\"value\":{:.3},\"level\":{level}}}", entry.value);
+    }
+    json.push('}');
+    let temporary = output.with_extension("json.tmp");
+    std::fs::write(&temporary, json)?;
+    std::fs::rename(&temporary, output)?;
+    Ok(())
 }

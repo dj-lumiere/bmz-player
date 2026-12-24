@@ -18,6 +18,7 @@ macro_rules! eprintln {
     };
 }
 
+pub mod ai_difficulty_model;
 pub mod animated_bga;
 pub mod app;
 pub mod archive_resources;

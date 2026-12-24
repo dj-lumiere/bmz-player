@@ -39,19 +39,20 @@ def label_7(v):
 
 
 def label_14(v):
-    """δ1-11, ★1-10, then ★★ from 1 with no upper end (11 and 21 on the scale are δ11 and ★10), 0.5 steps."""
+    """δ1-11.5, ★1-10.5, then ★★ from 1 with no upper end (11, 12, 21 and 22 on the scale are δ11, ★1, ★10
+    and ★★1), 0.5 steps."""
     if v < 11.75:
-        return f"δ{half(max(1.0, min(v, 11.0)))}"
+        return f"δ{half(max(1.0, v))}"
     if v < 21.75:
-        return f"★{half(max(1.0, min(v - 11, 10.0)))}"
-    return f"★★{half(max(1.0, v - 21))}"
+        return f"★{half(v - 11)}"
+    return f"★★{half(v - 21)}"
 
 
 def label_9(v):
-    """PMS database Lv1-45, then the insane database from 0, 0.5 steps."""
+    """PMS database Lv1-45.5 (45+), then the insane database from ●0 (46 on the scale), 0.5 steps."""
     if v < 45.75:
         return f"Lv{half(max(1.0, v))}"
-    return f"●{half(max(0.0, v - 45))}"
+    return f"●{half(max(0.0, v - 46))}"
 
 
 LABEL = {"7": label_7, "14": label_14, "9": label_9}

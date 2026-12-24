@@ -587,18 +587,20 @@ pub fn level_label(mode: KeyMode, v: f64) -> Option<String> {
                 format!("st{}", half((v - 26.0).max(0.0)))
             }
         }
-        // δ1-11, ★1-10, then ★★ from 1 with no upper end (11 and 21 on the scale are δ11 and ★10)
+        // δ1-11.5, ★1-10.5, then ★★ from 1 with no upper end (11, 12, 21 and 22 on the scale are δ11, ★1,
+        // ★10 and ★★1)
         KeyMode::K14 => {
             if v < 11.75 {
-                format!("δ{}", half(v.clamp(1.0, 11.0)))
+                format!("δ{}", half(v.max(1.0)))
             } else if v < 21.75 {
-                format!("★{}", half((v - 11.0).clamp(1.0, 10.0)))
+                format!("★{}", half(v - 11.0))
             } else {
-                format!("★★{}", half((v - 21.0).max(1.0)))
+                format!("★★{}", half(v - 21.0))
             }
         }
+        // PMS database Lv1-45.5 (45+), then the insane database from ●0 (46 on the scale)
         KeyMode::K9 => {
-            if v < 45.75 { format!("Lv{}", half(v.max(1.0))) } else { format!("●{}", half((v - 45.0).max(0.0))) }
+            if v < 45.75 { format!("Lv{}", half(v.max(1.0))) } else { format!("●{}", half((v - 46.0).max(0.0))) }
         }
         _ => return None,
     })
@@ -708,10 +710,12 @@ mod tests {
         assert_eq!(level_label(KeyMode::K7, 26.0).as_deref(), Some("st0"));
         assert_eq!(level_label(KeyMode::K7, 26.6).as_deref(), Some("st0.5"));
         assert_eq!(level_label(KeyMode::K14, 16.26).as_deref(), Some("★5.5"));
-        assert_eq!(level_label(KeyMode::K14, 11.5).as_deref(), Some("δ11"));
+        assert_eq!(level_label(KeyMode::K14, 11.5).as_deref(), Some("δ11.5"));
         assert_eq!(level_label(KeyMode::K14, 11.9).as_deref(), Some("★1"));
         assert_eq!(level_label(KeyMode::K14, 24.0).as_deref(), Some("★★3"));
-        assert_eq!(level_label(KeyMode::K9, 50.0).as_deref(), Some("●5"));
+        assert_eq!(level_label(KeyMode::K9, 50.0).as_deref(), Some("●4"));
+        assert_eq!(level_label(KeyMode::K9, 46.0).as_deref(), Some("●0"));
+        assert_eq!(level_label(KeyMode::K14, 21.5).as_deref(), Some("★10.5"));
         assert_eq!(level_label(KeyMode::K5, 3.0), None);
     }
 

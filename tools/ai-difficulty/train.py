@@ -7,7 +7,7 @@ One continuous scale per mode joins the tables:
        1.6 a level (the insane tables end at ★25, so they cannot place Stella)
   14K: δ1-11 -> 1-11, ★1-10 -> 12-21, ★★1-14 -> 22-35. DP insane ★11, ★12, ★13 sit at ★★2, ★★5.5, ★★7.5
        (the charts both tables share)
-  9K:  PMS DB 1-45 -> 1-45 (45+ = 45.5), PMS DB insane n -> 45 + n
+  9K:  PMS DB 1-45 -> 1-45 (45+ = 45.5), PMS DB insane n -> 46 + n
 Folds group charts by song folder, so one song never sits on both sides.
 """
 import json
@@ -33,7 +33,7 @@ SCALE = {
     "dpsatellite": ("14", lambda v: 11 + v),
     "dpstella": ("14", lambda v: {0: 22.5, 1: 24.5}.get(v, 24 + v)),
     "pmsdb": ("9", lambda v: v),
-    "pmsdb_insane": ("9", lambda v: 45 + v),
+    "pmsdb_insane": ("9", lambda v: 46 + v),  # ●0 right after Lv45+ (45.5)
 }
 # 7K tables placed on the Stellaverse scale through the charts they share with it: each level takes the
 # median scale value of those charts, made non-decreasing, and levels without shared charts are interpolated

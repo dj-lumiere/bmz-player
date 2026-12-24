@@ -97,6 +97,8 @@ pub struct GameplayClient {
     projection_clock: ProjectionClock,
     snapshot_diagnostics: Box<SnapshotDiagnostics>,
     pub result: Option<Arc<RuntimeResult>>,
+    /// The instant the next rendered frame stands for, aligned to the display refresh, if known.
+    render_instant: Option<Instant>,
 }
 
 impl GameplayClient {
@@ -116,6 +118,7 @@ impl GameplayClient {
             projection_clock: ProjectionClock::default(),
             snapshot_diagnostics: Box::default(),
             result: None,
+            render_instant: None,
         }
     }
 
@@ -303,6 +306,11 @@ impl GameplayClient {
         Some(frame)
     }
 
+    /// Sets the instant the next polls project the notes to. `None` projects to the current time.
+    pub fn set_render_instant(&mut self, instant: Option<Instant>) {
+        self.render_instant = instant;
+    }
+
     pub fn poll(&mut self) -> Option<FrameOutput<RenderSnapshot>> {
         let worker = self.worker.as_ref()?;
         worker.snapshot_requested.store(true, Ordering::Release);
@@ -323,7 +331,10 @@ impl GameplayClient {
         }
         let mut frame = self.latest_frame.as_deref()?.clone();
         let published_time = frame.render_snapshot.time;
-        let now = self.session.audio_clock.now();
+        let now = match self.render_instant {
+            Some(instant) => self.session.audio_clock.now_at(instant),
+            None => self.session.audio_clock.now(),
+        };
         self.projection.as_ref()?.project(
             &mut frame.render_snapshot,
             now,

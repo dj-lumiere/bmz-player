@@ -51,6 +51,10 @@ impl WinitApp {
                 play.running.gameplay.request_snapshot();
             }
             self.renderer.pre_acquire_surface();
+            let aligned = self.display_aligned_render_instant();
+            if let Some(play) = &mut self.play.active_play {
+                play.running.gameplay.set_render_instant(aligned);
+            }
         }
         let snapshot_start = Instant::now();
         let mut scene = self.scene_snapshot();
@@ -442,4 +446,51 @@ fn note_motion_probe(snapshot: &bmz_render::snapshot::RenderSnapshot) {
             probe.started = Some(now);
         }
     });
+}
+
+impl WinitApp {
+    /// With VSync the frames reach the display one refresh apart, but the moment the frame samples the
+    /// clock wanders by a fraction of a millisecond. Project the notes to a timeline of whole refresh
+    /// periods instead, so each displayed frame moves them the same distance. A frame that missed a
+    /// refresh advances by whole periods, and a timeline more than half a period from the clock restarts.
+    fn display_aligned_render_instant(&mut self) -> Option<Instant> {
+        use std::cell::Cell;
+        thread_local! {
+            static TIMELINE: Cell<Option<Instant>> = const { Cell::new(None) };
+        }
+        let now = Instant::now();
+        let fifo = self
+            .renderer
+            .surface_presentation_status()
+            .is_some_and(|status| matches!(status.effective_mode, "Fifo" | "FifoRelaxed"));
+        let rate = self.frame.display_timing.refresh_rate(self.window.as_deref()).0;
+        let period = rate
+            .filter(|rate| rate.numerator > 0 && rate.denominator > 0)
+            .map(|rate| std::time::Duration::from_secs_f64(f64::from(rate.denominator) / f64::from(rate.numerator)));
+        let (true, Some(period)) = (fifo, period) else {
+            TIMELINE.with(|timeline| timeline.set(None));
+            return None;
+        };
+        let aligned = TIMELINE.with(|timeline| {
+            let next = match timeline.get() {
+                Some(previous) if now > previous => {
+                    let periods = (now.duration_since(previous).as_secs_f64() / period.as_secs_f64()).round().max(1.0);
+                    let candidate = previous + period.mul_f64(periods);
+                    let drift = if candidate > now { candidate - now } else { now - candidate };
+                    if drift > period / 2 {
+                        now
+                    } else if candidate > now {
+                        // pull gently toward the clock, so a slightly wrong refresh rate never builds up
+                        candidate - drift / 32
+                    } else {
+                        candidate + drift / 32
+                    }
+                }
+                _ => now,
+            };
+            timeline.set(Some(next));
+            next
+        });
+        Some(aligned)
+    }
 }

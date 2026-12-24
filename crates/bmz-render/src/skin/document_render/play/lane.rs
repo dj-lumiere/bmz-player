@@ -111,6 +111,7 @@ macro_rules! skin_document_render_play_lane_methods {
                 else {
                     continue;
                 };
+                let mut scroll_px = 0.0f32;
                 if self.note.as_ref().is_some_and(|note| note.lr2_horizontal) {
                     let distance = (1.0 - area.x).max(0.0) * self.w.max(1) as f32;
                     let lift = (state.offset_lift_px as f32).clamp(0.0, distance);
@@ -119,7 +120,8 @@ macro_rules! skin_document_render_play_lane_methods {
                     let distance = lr2_visible_scroll_distance(area.height, state) * canvas_h;
                     frame.y += (note_y.clamp(0.0, 1.0) * distance).round() as i32;
                 } else {
-                    frame.y += (timeline_bottom_px - judge_bottom_px).round() as i32;
+                    // the bar line moves by a fraction of a pixel like the notes, see below
+                    scroll_px = timeline_bottom_px - judge_bottom_px;
                 }
                 apply_bar_line_skin_offsets_to_frame(destination, &mut frame, state);
                 let Some(image) = images.get(destination.id.as_str()) else {
@@ -137,7 +139,7 @@ macro_rules! skin_document_render_play_lane_methods {
                 ) else {
                     continue;
                 };
-                let (rect, uv) = stretch_skin_image_geometry(
+                let (mut rect, uv) = stretch_skin_image_geometry(
                     destination.stretch,
                     normalize_skin_frame_rect(frame, self.w, self.h),
                     uv,
@@ -145,6 +147,8 @@ macro_rules! skin_document_render_play_lane_methods {
                     self.w,
                     self.h,
                 );
+                // skin y grows upward, the rect's downward
+                rect.y -= scroll_px / canvas_h;
                 let item = skin_image_item_for_frame(
                     source.texture,
                     rect,

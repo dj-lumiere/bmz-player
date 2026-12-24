@@ -31,6 +31,9 @@ pub(super) struct OptionPanelSession {
     pub panel: u8,
     /// Under Melodia E1 opens the option list at once and E2 moves in it.
     pub melodia: bool,
+    /// Under Melodia with a skin of its own panels, each E1 press opens the next panel
+    /// (1, 2, 3) and the fourth closes them.
+    pub cycle: u8,
     pinned: bool,
     e1: bool,
     e2: bool,
@@ -204,7 +207,8 @@ impl WinitApp {
         self.boot.profile_config.play.rule_mode == bmz_gameplay::rule::RuleMode::Melodia
     }
 
-    /// The Melodia select keys. With the option list closed E2 cycles the key mode,
+    /// The Melodia select keys. With a skin that draws its own panels each E1 press opens
+    /// the next panel and the fourth closes them. With the option list closed E2 cycles the key mode,
     /// E3 the sort and E4 opens the BMZ menu. With it open E2 moves to the next row and
     /// E3 / E4 change the speed. E4 also closes the BMZ menu. Returns whether it was used.
     pub(super) fn route_melodia_select_keys(&mut self, input: &ResolvedInput) -> bool {
@@ -217,6 +221,21 @@ impl WinitApp {
         let Some(action) = input.scene().e_action() else {
             return false;
         };
+        if action == InputActionConfig::E1
+            && !self.detail_options_enabled()
+            && !self.ui.egui.as_ref().is_some_and(|ui| ui.blocks_game_input(false))
+        {
+            if !self.detail_options_available() {
+                return false;
+            }
+            if input.pressed() && !input.repeat() {
+                let session = &mut self.select.option_session;
+                session.cycle = (session.cycle + 1) % 4;
+                self.update_select_option_panel();
+                self.play_system_sound(crate::system_sound::SoundType::OptionChange);
+            }
+            return true;
+        }
         if !matches!(
             action,
             InputActionConfig::E2 | InputActionConfig::E3 | InputActionConfig::E4

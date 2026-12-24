@@ -157,6 +157,8 @@ impl WinitApp {
             0
         } else if self.detail_options_enabled() {
             self.select.option_session.panel
+        } else if self.melodia_rule() {
+            self.select.option_session.cycle
         } else if self.lr2_select_active() || self.owned_key_filter_active() {
             self.select
                 .option_session

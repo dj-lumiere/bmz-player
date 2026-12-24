@@ -363,11 +363,16 @@ pub fn controller_number(input: &ProfileInputConfig, stable_id: &str) -> Option<
     ids.iter().position(|id| *id == stable_id).map(|index| index + 1)
 }
 
-/// `control`, with the number of its controller when the device names one.
+/// `control`, with the side of its controller (1P, 2P) when the device names one, else
+/// the number of that controller.
 pub fn label_with_controller(input: &ProfileInputConfig, device: &str, control: &str) -> String {
-    match crate::input::gamepad::named_gamepad_stable_id(device)
-        .and_then(|stable_id| controller_number(input, stable_id))
-    {
+    let Some(stable_id) = crate::input::gamepad::named_gamepad_stable_id(device) else {
+        return control.to_string();
+    };
+    if let Some(player) = crate::input::gamepad::player_for_stable_id(stable_id) {
+        return format!("{control} @ {player}P");
+    }
+    match controller_number(input, stable_id) {
         Some(number) => format!("{control} @ PAD {number}"),
         None => control.to_string(),
     }

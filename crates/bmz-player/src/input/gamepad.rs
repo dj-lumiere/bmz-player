@@ -48,6 +48,25 @@ pub fn named_gamepad_stable_id(device: &str) -> Option<&str> {
     (prefix.eq_ignore_ascii_case("gamepad:") && !id.is_empty()).then_some(id)
 }
 
+static SLOT_STABLE_IDS: std::sync::RwLock<[Option<String>; 2]> =
+    std::sync::RwLock::new([None, None]);
+
+/// Remembers which controller sits in the 1P and 2P slots, for labels.
+pub fn set_slot_stable_ids(ids: [Option<&str>; 2]) {
+    if let Ok(mut slots) = SLOT_STABLE_IDS.write() {
+        *slots = ids.map(|id| id.map(str::to_string));
+    }
+}
+
+/// The player side (1 or 2) of the controller with this stable id, if it sits in a slot.
+pub fn player_for_stable_id(stable_id: &str) -> Option<u32> {
+    let slots = SLOT_STABLE_IDS.read().ok()?;
+    slots
+        .iter()
+        .position(|slot| slot.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(stable_id)))
+        .map(|index| index as u32 + 1)
+}
+
 /// The config `device` of a binding that names this controller.
 pub fn named_gamepad_device(stable_id: &str) -> String {
     format!("gamepad:{stable_id}")

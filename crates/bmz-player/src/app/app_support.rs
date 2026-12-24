@@ -495,6 +495,9 @@ pub(super) fn resolve_gamepad_runtime_slots(
         .flat_map(crate::input::capture::InputCapture::connected_gamepads)
         .collect::<Vec<_>>();
     let using_gilrs = backend.is_some_and(crate::input::capture::InputCapture::is_gilrs);
+    crate::input::gamepad::set_slot_stable_ids(
+        config.gamepad_slot_device_ids.each_ref().map(Option::as_deref),
+    );
     crate::input::gamepad::resolve_gamepad_slot_assignments(
         config.gamepad_slot_device_ids.each_ref().map(Option::as_deref),
         config.gamepad_slot_gilrs_ids,

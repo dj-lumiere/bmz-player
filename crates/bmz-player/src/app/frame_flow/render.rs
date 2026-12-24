@@ -47,6 +47,9 @@ impl WinitApp {
         // Play: wait for the surface image first, then sample the clock. The notes then move the same
         // distance every displayed frame, whatever the wait for the image was.
         if play_view {
+            if let Some(play) = &self.play.active_play {
+                play.running.gameplay.request_snapshot();
+            }
             self.renderer.pre_acquire_surface();
         }
         let snapshot_start = Instant::now();
@@ -84,6 +87,9 @@ impl WinitApp {
             snapshot.stagefile_override = self.draw_play_presentation(
                 snapshot.ready_elapsed_time.is_some() || snapshot.seamless_play_entry,
             );
+        }
+        if let AppSceneSnapshot::Play(snapshot) = &scene {
+            note_motion_probe(snapshot);
         }
         let snapshot_us = snapshot_start.elapsed().as_micros();
         let scene_kind = scene_kind(&scene);
@@ -359,4 +365,81 @@ mod presentation_tests {
             assert_eq!(wayland_frame_callback_required(wayland, mode), expected);
         }
     }
+}
+
+/// Measures how evenly the notes move between frames: the progress of one followed note per frame,
+/// divided by the wall time between the frames (the note speed), logged every 2 seconds at debug level
+/// as its spread. Even motion gives a narrow spread whatever the frame rate.
+fn note_motion_probe(snapshot: &bmz_render::snapshot::RenderSnapshot) {
+    use std::cell::RefCell;
+    struct Probe {
+        followed: Option<(usize, i64, f32, Instant)>,
+        speeds: Vec<f64>,
+        steps: Vec<f64>,
+        intervals: Vec<f64>,
+        repeats: u32,
+        started: Option<Instant>,
+    }
+    thread_local! {
+        static PROBE: RefCell<Probe> = const { RefCell::new(Probe {
+            followed: None, speeds: Vec::new(), steps: Vec::new(), intervals: Vec::new(), repeats: 0, started: None,
+        }) };
+    }
+    if !tracing::enabled!(target: "bmz_player::note_motion", tracing::Level::DEBUG) {
+        return;
+    }
+    let now = Instant::now();
+    PROBE.with(|probe| {
+        let mut probe = probe.borrow_mut();
+        let started = *probe.started.get_or_insert(now);
+        // the followed note: the lowest note above the judge line
+        let lowest = snapshot
+            .visible_notes
+            .iter()
+            .enumerate()
+            .flat_map(|(lane, notes)| notes.iter().map(move |note| (lane, note)))
+            .filter(|(_, note)| note.y > 0.02 && note.y < 0.9)
+            .min_by(|a, b| a.1.y.total_cmp(&b.1.y));
+        if let (Some((lane, time, y, at)), Some(current)) = (probe.followed, lowest) {
+            if current.0 == lane && current.1.time.0 == time {
+                let step = f64::from(y - current.1.y);
+                let interval = now.duration_since(at).as_secs_f64();
+                if step == 0.0 {
+                    probe.repeats += 1;
+                } else if interval > 0.0 {
+                    probe.speeds.push(step / interval);
+                    probe.steps.push(step);
+                    probe.intervals.push(interval * 1000.0);
+                }
+            }
+        }
+        probe.followed = lowest.map(|(lane, note)| (lane, note.time.0, note.y, now));
+        if now.duration_since(started).as_secs_f64() >= 2.0 && probe.speeds.len() >= 20 {
+            let stats = |values: &mut Vec<f64>| {
+                values.sort_by(f64::total_cmp);
+                let mean = values.iter().sum::<f64>() / values.len() as f64;
+                let pick = |q: f64| values[((values.len() - 1) as f64 * q).round() as usize];
+                (mean, pick(0.05), pick(0.5), pick(0.95))
+            };
+            let (speed_mean, speed_p5, _, speed_p95) = stats(&mut probe.speeds);
+            let (_, step_p5, step_p50, step_p95) = stats(&mut probe.steps);
+            let (interval_mean, interval_p5, _, interval_p95) = stats(&mut probe.intervals);
+            tracing::debug!(
+                target: "bmz_player::note_motion",
+                samples = probe.speeds.len(),
+                repeats = probe.repeats,
+                speed_spread = format!("{:.3}", (speed_p95 - speed_p5) / speed_mean.max(1e-9)),
+                step_p5 = format!("{step_p5:.5}"),
+                step_p50 = format!("{step_p50:.5}"),
+                step_p95 = format!("{step_p95:.5}"),
+                interval_ms = format!("{interval_mean:.2} p5 {interval_p5:.2} p95 {interval_p95:.2}"),
+                "note motion"
+            );
+            probe.speeds.clear();
+            probe.steps.clear();
+            probe.intervals.clear();
+            probe.repeats = 0;
+            probe.started = Some(now);
+        }
+    });
 }

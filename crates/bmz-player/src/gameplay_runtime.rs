@@ -183,6 +183,16 @@ impl GameplayClient {
         self.worker.as_ref().is_some_and(|worker| worker.play_end.is_pending_or_accepted())
     }
 
+    /// Asks the gameplay thread for a fresh publication now and wakes it. The renderer calls this
+    /// before it waits for the next surface image, so the state it then draws is made during that wait
+    /// instead of one frame before.
+    pub fn request_snapshot(&self) {
+        if let Some(worker) = &self.worker {
+            worker.snapshot_requested.store(true, Ordering::Release);
+            worker.thread.thread().unpark();
+        }
+    }
+
     /// Latest render-only setting wins even when the session command queue is full.
     pub fn set_hispeed_transition_ms(&self, duration_ms: u32) {
         let duration_ms = duration_ms.min(1000);
@@ -559,6 +569,9 @@ fn run(
             }
             terminal_result = true;
         }
+        // an input, a judgement or a skin event is published at once, so key beams and judgements
+        // reach the next frame without waiting for the renderer's request
+        let reacted = !frame.skin_events.is_empty() || !frame.judgements.is_empty();
         for event in frame.skin_events.drain(..) {
             if history.len() == PRESENTATION_HISTORY_CAPACITY {
                 history.pop_front();
@@ -574,6 +587,7 @@ fn run(
             history.pop_front();
         }
         let publish = snapshot_requested.swap(false, Ordering::AcqRel)
+            || reacted
             || last_publication.elapsed() >= Duration::from_millis(8)
             || previous_state != frame.state;
         if !publish {

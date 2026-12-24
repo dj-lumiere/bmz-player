@@ -44,6 +44,11 @@ impl WinitApp {
         }
         self.sync_select_row_banners(select_view && !self.viewer_waiting);
         self.start_scene_timers_before_snapshot(select_view, result_view);
+        // Play: wait for the surface image first, then sample the clock. The notes then move the same
+        // distance every displayed frame, whatever the wait for the image was.
+        if play_view {
+            self.renderer.pre_acquire_surface();
+        }
         let snapshot_start = Instant::now();
         let mut scene = self.scene_snapshot();
         let overlay = self.build_overlay_snapshot(song_scan_status);

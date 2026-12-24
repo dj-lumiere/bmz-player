@@ -8,6 +8,8 @@ pub(super) struct WgpuRenderer {
     pub(super) adapter_info: wgpu::AdapterInfo,
     pub(super) config: wgpu::SurfaceConfiguration,
     pub(super) surface_recovery: Option<SurfaceRecovery>,
+    /// A surface image taken at the start of the frame (see `pre_acquire_surface`), used by the next render.
+    pub(super) pre_acquired: Option<wgpu::CurrentSurfaceTexture>,
     #[cfg(test)]
     pub(super) surface_test: Option<surface::SurfaceTest>,
     pub(super) present_modes: Vec<wgpu::PresentMode>,

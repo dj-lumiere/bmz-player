@@ -1134,6 +1134,14 @@ impl Renderer {
         }
     }
 
+    /// Waits for and holds the next surface image before the frame samples its clock. See
+    /// `WgpuRenderer::pre_acquire_surface`.
+    pub fn pre_acquire_surface(&mut self) {
+        if let Some(gpu) = &mut self.gpu {
+            gpu.pre_acquire_surface();
+        }
+    }
+
     pub fn render_last_plan(&mut self) -> Result<RenderSurfaceStatus> {
         self.render_last_plan_with_pre_present_notify(|| {})
     }

@@ -17,6 +17,8 @@ fn blit_quad_bytes(rect: &Rect, aspect: f32) -> Vec<u8> {
 
 impl WgpuRenderer {
     pub(in crate::renderer) fn resize(&mut self, size: SurfaceSize) -> Result<()> {
+        // a held image must be released before the surface is configured again
+        self.pre_acquired = None;
         anyhow::ensure!(
             self.surface_recovery.is_some() || !size.is_drawable() || self.surface_size() == size,
             "offscreen target dimensions are fixed; attach a new target to resize"
@@ -37,6 +39,7 @@ impl WgpuRenderer {
     }
 
     pub(in crate::renderer) fn invalidate_surface(&mut self, reason: SurfaceConfigureReason) {
+        self.pre_acquired = None;
         if let Some(recovery) = &mut self.surface_recovery {
             if reason == SurfaceConfigureReason::Lost {
                 recovery.fail(
@@ -76,6 +79,7 @@ impl WgpuRenderer {
     }
 
     pub(in crate::renderer) fn retry_surface(&mut self, now: Instant) -> bool {
+        self.pre_acquired = None;
         if self.check_device_loss().unwrap_or(true) {
             return false;
         }
@@ -118,6 +122,7 @@ impl WgpuRenderer {
         frame_latency_mode: WgpuFrameLatencyMode,
         reason: SurfaceConfigureReason,
     ) {
+        self.pre_acquired = None;
         let Some(recovery) = &mut self.surface_recovery else { return };
         let was_available = recovery.blocked_status().is_none();
         let mut desired = recovery.desired.clone();

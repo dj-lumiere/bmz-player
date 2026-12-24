@@ -247,6 +247,7 @@ impl WgpuRenderer {
             queue,
             adapter_info,
             surface_recovery: surface.as_ref().map(|_| SurfaceRecovery::new(&config)),
+            pre_acquired: None,
             config,
             #[cfg(test)]
             surface_test: None,

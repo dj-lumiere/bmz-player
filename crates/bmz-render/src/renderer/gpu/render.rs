@@ -447,6 +447,22 @@ impl WgpuRenderer {
         {
             return Some(status);
         }
+        if let Some(acquired) = self.pre_acquired.take() {
+            return Some(acquired);
+        }
         self.surface.as_ref().map(wgpu::Surface::get_current_texture)
+    }
+
+    /// Takes the next surface image now, so the wait for it (the display or compositor releasing an
+    /// image) happens before the frame samples its time. The frame then shows the scene at the time it
+    /// was built, a fixed distance before it appears, instead of a distance that varies with the wait.
+    pub(in crate::renderer) fn pre_acquire_surface(&mut self) {
+        if self.pre_acquired.is_some() || self.surface_blocked_status().is_some() {
+            return;
+        }
+        if self.check_device_loss().unwrap_or(true) {
+            return;
+        }
+        self.pre_acquired = self.surface.as_ref().map(wgpu::Surface::get_current_texture);
     }
 }

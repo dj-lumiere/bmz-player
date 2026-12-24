@@ -180,7 +180,33 @@ def shape_features(prefix, t, keys, top):
         if any(b >= a + 3 for a in starts for b in starts):
             pairs += 1
     n = len(chords)
+    # ergonomic score of a chord: adjacent pressed pairs (fingers of both rows squeezed together) times
+    # free keys inside it (fingers held up between them). 2356 scores 2 x 1, 1357 and 1234567 score 0.
+    scores, score_t = [], []
+    changes, transitions = 0, 0
+    prev = None
+    for x, ks in chords:
+        adj = sum(1 for k in ks if k + 1 in ks)
+        holes = (ks[-1] - ks[0] + 1) - len(ks)
+        scores.append(adj * holes)
+        score_t.append(x)
+        if len(ks) >= 3:
+            if prev is not None and x - prev[0] < 0.2:
+                transitions += 1
+                if ks != prev[1]:
+                    changes += 1
+            prev = (x, ks)
+    sc = np.array(scores, dtype=float)
+    st = np.array(score_t)
     f_ = {}
+    f_[prefix + "ergo_mean"] = float(sc.mean())
+    f_[prefix + "ergo_p90"] = float(np.percentile(sc, 90))
+    j = np.searchsorted(st, st + 2.0, side="left")
+    csum = np.concatenate([[0.0], np.cumsum(sc)])
+    win = csum[j] - csum[np.arange(len(st))]
+    f_[prefix + "ergo_d2_p90"] = float(np.percentile(win, 90))
+    f_[prefix + "ergo_d2_max"] = float(win.max())
+    f_[prefix + "shape_change_fast"] = changes / transitions if transitions else 0.0
     f_[prefix + "awk_frac"] = awk / n
     f_[prefix + "pairs_frac"] = pairs / n
     f_[prefix + "gap_mean_chord"] = gaps / n
@@ -261,6 +287,13 @@ def chart_features(rec):
         sf = shape_features("pms_", t[m], lanes[m], {2, 4, 6, 8})
         if sf:
             f.update(sf)
+    # the ergonomic scores over both sides: the larger one and the mean (sides without chords count 0)
+    sides = [k for k in ("p1_", "p2_", "pms_") if k + "ergo_mean" in f] or []
+    if sides:
+        for name in ("ergo_mean", "ergo_d2_p90", "awk_frac"):
+            vals = [f.get(k + name, 0.0) for k in sides]
+            f[name + "_max"] = float(max(vals))
+            f[name + "_avg"] = float(sum(vals) / len(vals))
     return f
 
 

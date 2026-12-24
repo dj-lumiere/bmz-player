@@ -225,6 +225,49 @@ fn shape_features(prefix: &str, t: &[f64], keys: &[i64], top: &[i64], f: &mut Fe
         }
     }
     let n = chords.len() as f64;
+    // ergonomic score of a chord: adjacent pressed pairs (fingers of both rows squeezed together) times
+    // free keys inside it (fingers held up between them). 2356 scores 2 x 1, 1357 and 1234567 score 0.
+    let mut scores = Vec::with_capacity(chords.len());
+    let (mut changes, mut transitions) = (0usize, 0usize);
+    let mut prev: Option<(f64, &Vec<i64>)> = None;
+    for (x, ks) in &chords {
+        let adj = ks.iter().filter(|k| ks.contains(&(**k + 1))).count() as f64;
+        let holes = ((ks[ks.len() - 1] - ks[0] + 1) as usize - ks.len()) as f64;
+        scores.push(adj * holes);
+        if ks.len() >= 3 {
+            if let Some((px, pks)) = prev {
+                if x - px < 0.2 {
+                    transitions += 1;
+                    if ks != pks {
+                        changes += 1;
+                    }
+                }
+            }
+            prev = Some((*x, ks));
+        }
+    }
+    f.insert(format!("{prefix}ergo_mean"), scores.iter().sum::<f64>() / n);
+    f.insert(format!("{prefix}ergo_p90"), percentile(&sorted(scores.clone()), 90.0));
+    // the scores of the chords inside a 2 second window starting at every chord
+    let times: Vec<f64> = chords.iter().map(|(x, _)| *x).collect();
+    let mut windows = Vec::with_capacity(times.len());
+    let mut j = 0;
+    let mut sum = 0.0;
+    for i in 0..times.len() {
+        while j < times.len() && times[j] < times[i] + 2.0 {
+            sum += scores[j];
+            j += 1;
+        }
+        windows.push(sum);
+        sum -= scores[i];
+    }
+    let windows = sorted(windows);
+    f.insert(format!("{prefix}ergo_d2_p90"), percentile(&windows, 90.0));
+    f.insert(format!("{prefix}ergo_d2_max"), percentile(&windows, 100.0));
+    f.insert(
+        format!("{prefix}shape_change_fast"),
+        if transitions > 0 { changes as f64 / transitions as f64 } else { 0.0 },
+    );
     f.insert(format!("{prefix}awk_frac"), awk as f64 / n);
     f.insert(format!("{prefix}pairs_frac"), pairs as f64 / n);
     f.insert(format!("{prefix}gap_mean_chord"), gaps / n);
@@ -413,6 +456,18 @@ pub fn chart_features(chart: &PlayableChart) -> Features {
         }
         _ => {}
     }
+    // the ergonomic scores over both sides: the larger one and the mean (sides without chords count 0)
+    let sides: Vec<&str> =
+        ["p1_", "p2_", "pms_"].into_iter().filter(|k| f.contains_key(&format!("{k}ergo_mean"))).collect();
+    if !sides.is_empty() {
+        for name in ["ergo_mean", "ergo_d2_p90", "awk_frac"] {
+            let vals: Vec<f64> =
+                sides.iter().map(|k| f.get(&format!("{k}{name}")).copied().unwrap_or(0.0)).collect();
+            let max = vals.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            f.insert(format!("{name}_max"), max);
+            f.insert(format!("{name}_avg"), vals.iter().sum::<f64>() / vals.len() as f64);
+        }
+    }
     f
 }
 
@@ -553,17 +608,46 @@ pub fn level_label(mode: KeyMode, v: f64) -> Option<String> {
 /// The three key mode models.
 #[derive(Debug, Clone, Default)]
 pub struct AiPredictor {
-    models: HashMap<KeyMode, GbdtModel>,
+    models: HashMap<KeyMode, (GbdtModel, Option<LinearCorrection>)>,
+}
+
+/// A line added to the tree prediction (`correction_7.json` and so on): trees stop at the most awkward
+/// chart they saw, the line keeps rising past it. Missing features count 0.
+#[derive(Debug, Clone, serde::Deserialize)]
+struct LinearCorrection {
+    features: Vec<String>,
+    coef: Vec<f64>,
+    intercept: f64,
+}
+
+impl LinearCorrection {
+    fn value(&self, features: &Features) -> f64 {
+        let sum: f64 = self
+            .features
+            .iter()
+            .zip(&self.coef)
+            .map(|(name, coef)| coef * features.get(name).copied().filter(|v| !v.is_nan()).unwrap_or(0.0))
+            .sum();
+        self.intercept + sum
+    }
 }
 
 impl AiPredictor {
-    /// Reads `model_7.txt`, `model_14.txt` and `model_9.txt` from `dir`. Missing files leave that mode out.
+    /// Reads `model_7.txt`, `model_14.txt` and `model_9.txt` (and their `correction_*.json`) from `dir`.
+    /// A missing model leaves that mode out.
     pub fn load(dir: &Path) -> Self {
         let mut models = HashMap::new();
-        for (mode, file) in [(KeyMode::K7, "model_7.txt"), (KeyMode::K14, "model_14.txt"), (KeyMode::K9, "model_9.txt")] {
-            if let Some(model) = std::fs::read_to_string(dir.join(file)).ok().and_then(|text| GbdtModel::parse(&text)) {
-                models.insert(mode, model);
-            }
+        for (mode, name) in [(KeyMode::K7, "7"), (KeyMode::K14, "14"), (KeyMode::K9, "9")] {
+            let Some(model) = std::fs::read_to_string(dir.join(format!("model_{name}.txt")))
+                .ok()
+                .and_then(|text| GbdtModel::parse(&text))
+            else {
+                continue;
+            };
+            let correction = std::fs::read_to_string(dir.join(format!("correction_{name}.json")))
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok());
+            models.insert(mode, (model, correction));
         }
         Self { models }
     }
@@ -574,8 +658,9 @@ impl AiPredictor {
 
     pub fn predict(&self, chart: &PlayableChart) -> Option<AiDifficulty> {
         let mode = chart.metadata.key_mode;
-        let model = self.models.get(&mode)?;
-        let value = model.predict(&chart_features(chart));
+        let (model, correction) = self.models.get(&mode)?;
+        let features = chart_features(chart);
+        let value = model.predict(&features) + correction.as_ref().map_or(0.0, |c| c.value(&features));
         Some(AiDifficulty { value: value as f32, level: level_label(mode, value)? })
     }
 }

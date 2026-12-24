@@ -12,7 +12,12 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from sklearn.linear_model import HuberRegressor
+from sklearn.model_selection import GroupKFold
+
 from train import MODE_OF, build_labels
+
+LINEAR = ["ergo_mean_max", "ergo_mean_avg", "ergo_d2_p90_max", "awk_frac_max"]
 
 PARAMS = dict(objective="regression_l1", learning_rate=0.03, num_leaves=31, min_data_in_leaf=20,
               feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1)
@@ -80,10 +85,23 @@ def main():
         lab = lab[lab["mode"] == mode]
         cols = lab.drop(columns=["md5", "group", "y", "folder", "file", "mode"]).astype(float)
         cols = cols.loc[:, cols.notna().mean() > 0.05].columns
-        model = lgb.train(PARAMS, lgb.Dataset(lab[cols].astype(float), lab["y"].values), num_boost_round=1500)
+        X = lab[cols].astype(float).reset_index(drop=True)
+        y = lab["y"].values
+        model = lgb.train(PARAMS, lgb.Dataset(X, y), num_boost_round=1500)
         model.save_model(f"out/model_{group}.txt")
+        # linear correction on the ergonomic scores, fitted on the out-of-fold residual: trees stop at the
+        # most awkward chart they saw, a line keeps rising past it
+        oof = np.zeros(len(X))
+        for tr, te in GroupKFold(n_splits=5).split(X, y, lab["folder"].values):
+            m = lgb.train(PARAMS, lgb.Dataset(X.iloc[tr], y[tr]), num_boost_round=1500)
+            oof[te] = m.predict(X.iloc[te])
+        E = lab.reindex(columns=LINEAR).astype(float).fillna(0).values
+        h = HuberRegressor(max_iter=1000).fit(E, y - oof)
+        correction = {"features": LINEAR, "coef": [float(c) for c in h.coef_], "intercept": float(h.intercept_)}
+        json.dump(correction, open(f"out/correction_{group}.json", "w"), indent=1)
         allf = feats[feats["mode"] == mode]
         pred = model.predict(allf[cols].astype(float))
+        pred = pred + h.predict(allf.reindex(columns=LINEAR).astype(float).fillna(0).values)
         entries = []
         for md5, v in zip(allf["md5"], pred):
             level = LABEL[group](v)

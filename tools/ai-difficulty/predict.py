@@ -30,18 +30,16 @@ def half(x):
 
 
 def label_7(v):
-    """Stardust 1-13, Starlight 0-13, Satellite 0-12, Stella 0- (continuous scale of train.py), 0.5 steps."""
+    """The Stellaverse scale back to New Starlight (sr1-12), Satellite (sl0-12) and Stella (st), 0.5 steps."""
     if v < 12.75:
-        return f"ξ{half(max(1.0, v))}"
-    if v < 24.75:
-        return f"sr{half(v - 12)}"
-    if v < 36.75:
-        return f"sl{half(v - 24)}"
-    return f"st{half(max(0.0, v - 37))}"
+        return f"sr{half(max(1.0, v))}"
+    if v < 25.25:
+        return f"sl{half(v - 13)}"
+    return f"st{half(max(0.0, v - 24.5))}"
 
 
 def label_14(v):
-    """δ1-11, ★1-10, ★★1-12 (11, 21 and 33 on the scale are δ11, ★10 and ★★12), 0.5 steps."""
+    """δ1-11, ★1-10, then ★★ from 1 with no upper end (11 and 21 on the scale are δ11 and ★10), 0.5 steps."""
     if v < 11.75:
         return f"δ{half(max(1.0, min(v, 11.0)))}"
     if v < 21.75:

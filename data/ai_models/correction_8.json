@@ -1,0 +1,15 @@
+{
+ "features": [
+  "ergo_mean_max",
+  "ergo_mean_avg",
+  "ergo_d2_p90_max",
+  "awk_frac_max"
+ ],
+ "coef": [
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "intercept": 0.01128629180043917
+}

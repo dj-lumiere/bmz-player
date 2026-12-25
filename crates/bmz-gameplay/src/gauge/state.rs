@@ -82,8 +82,59 @@ pub(super) fn gauge_closes_play_on_zero(gauge_type: GaugeType) -> bool {
     )
 }
 
+/// `units` scaled by `scale`, rounded to whole units (exact for the halves Melodia uses).
+fn scale_units(units: i64, scale: f64) -> i64 {
+    if scale == 1.0 { units } else { (units as f64 * scale).round() as i64 }
+}
+
 impl SingleGaugeState {
+    /// Sets the starting value (a course carries the gauge between charts), clamped to the gauge's range.
+    pub(super) fn set_start_value(&mut self, value: f32) {
+        self.value = value.clamp(self.definition.min, self.definition.max);
+        if self.legacy_hp.is_some() {
+            self.legacy_hp = Some(f64::from(self.value));
+        }
+        if self.melodia_hp.is_some() {
+            self.melodia_hp = Some(melodia_units(f64::from(self.value)));
+        }
+    }
+
+    /// Melodia: the damage scale of the first guts line the gauge is below, if any.
+    fn melodia_guts_scale(&self, hp: i64) -> f64 {
+        self.definition
+            .guts
+            .iter()
+            .find(|(line, _)| hp < melodia_units(f64::from(*line)))
+            .map_or(1.0, |(_, scale)| f64::from(*scale))
+    }
+
+    /// Melodia: stores the gauge clamped to its range, with the death line applied, and mirrors it in `value`.
+    fn set_melodia_hp(&mut self, hp: i64) {
+        let min = melodia_units(f64::from(self.definition.min));
+        let max = melodia_units(f64::from(self.definition.max));
+        let death = melodia_units(f64::from(self.definition.death));
+        let mut hp = hp.clamp(min, max);
+        if hp > min && hp < death {
+            hp = min;
+        }
+        self.melodia_hp = Some(hp);
+        self.value = (hp as f64 / (MELODIA_GAUGE_FULL / 100) as f64) as f32;
+    }
+
     pub fn apply(&mut self, index: GaugeJudgeIndex, rate: f32) {
+        if let Some(hp) = self.melodia_hp {
+            let mut delta = scale_units(
+                melodia_units(f64::from(self.definition.values[index as usize])),
+                f64::from(rate),
+            );
+            if delta < 0 {
+                delta = scale_units(delta, self.melodia_guts_scale(hp));
+            }
+            if hp > 0 {
+                self.set_melodia_hp(hp + delta);
+            }
+            return;
+        }
         if let (Some(rule), Some(hp)) = (self.definition.legacy, self.legacy_hp) {
             // ApplyJudgeNote: the 0.6 scale and the death lock both use the HP
             // before this judgement, truncated and floored to an even integer.
@@ -130,6 +181,9 @@ impl SingleGaugeState {
     }
 
     pub fn is_qualified(&self) -> bool {
+        if let Some(hp) = self.melodia_hp {
+            return hp > 0 && hp >= melodia_units(f64::from(self.definition.border));
+        }
         if let Some(hp) = self.legacy_hp {
             return self.value > 0.0 && hp >= f64::from(self.definition.border);
         }
@@ -145,6 +199,14 @@ impl SingleGaugeState {
 
     /// A Melodia mine, or a missed tick or end: half the gauge's BAD damage, halved again below the half damage line.
     pub(super) fn apply_melodia_mine(&mut self) {
+        if let Some(hp) = self.melodia_hp {
+            let bad = melodia_units(f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]));
+            let damage = scale_units(scale_units(-bad, 0.5), self.melodia_guts_scale(hp));
+            if hp > 0 {
+                self.set_melodia_hp(hp - damage);
+            }
+            return;
+        }
         let damage = -f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]) / 2.0;
         let scale = self
             .definition
@@ -170,6 +232,12 @@ impl SingleGaugeState {
             self.set_legacy_hp(rule, next);
             return;
         }
+        if let Some(hp) = self.melodia_hp {
+            if hp > 0 {
+                self.set_melodia_hp(hp - melodia_units(damage));
+            }
+            return;
+        }
         if self.value <= 0.0 {
             return;
         }
@@ -184,6 +252,10 @@ impl SingleGaugeState {
         // LR2 judges from the exact HP, so a recovery must reach it too.
         if let (Some(rule), Some(hp)) = (self.definition.legacy, self.legacy_hp) {
             self.set_legacy_hp(rule, (hp + recovery).clamp(0.0, 100.0));
+            return;
+        }
+        if let Some(hp) = self.melodia_hp {
+            self.set_melodia_hp(hp + melodia_units(recovery));
             return;
         }
         self.value = (self.value + recovery as f32).clamp(self.definition.min, self.definition.max);

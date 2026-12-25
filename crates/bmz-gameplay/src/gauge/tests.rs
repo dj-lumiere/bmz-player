@@ -1387,9 +1387,7 @@ fn melodia_gas_lamp_follows_the_gauge_that_finished() {
 
 fn gauge_at(kind: GaugeType, value: f32) -> GaugeState {
     let mut state = melodia_gauge(kind, 500);
-    for gauge in &mut state.gauges {
-        gauge.value = value;
-    }
+    state.set_initial_value(value);
     state
 }
 
@@ -1467,4 +1465,25 @@ fn melodia_gauges_are_the_same_on_9k_as_on_7k() {
     seven.apply_melodia_mine_at(None);
     nine.apply_melodia_mine_at(None);
     assert_eq!(seven, nine);
+}
+
+#[test]
+fn melodia_gauge_counts_whole_units_without_drift() {
+    let mut state = melodia_gauge(GaugeType::Easy, 3000);
+    state.set_initial_value(50.0);
+    // 100 GREATs of 0.16% give exactly 16%, where adding 0.16 in f32 100 times would not
+    for _ in 0..100 {
+        state.apply_judge(Judge::Great, 1.0);
+    }
+    let easy = state.gauges.iter().find(|g| g.definition.gauge_type == GaugeType::Easy).unwrap();
+    assert_eq!(easy.melodia_hp, Some(660_000));
+    assert_eq!(easy.value, 66.0);
+    // a POOR takes 2.5%, then below 30% half of it
+    state.set_initial_value(31.0);
+    state.apply_judge(Judge::Poor, 1.0);
+    let easy = state.gauges.iter().find(|g| g.definition.gauge_type == GaugeType::Easy).unwrap();
+    assert_eq!(easy.melodia_hp, Some(285_000));
+    state.apply_judge(Judge::Poor, 1.0);
+    let easy = state.gauges.iter().find(|g| g.definition.gauge_type == GaugeType::Easy).unwrap();
+    assert_eq!(easy.melodia_hp, Some(272_500));
 }

@@ -563,6 +563,7 @@ mod tests {
                 },
                 value,
                 legacy_hp: None,
+                melodia_hp: None,
             }],
         }
     }

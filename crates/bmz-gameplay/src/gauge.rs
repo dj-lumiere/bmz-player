@@ -137,6 +137,19 @@ pub struct SingleGaugeState {
     /// LR2 only: the exact OpenLR2 HP. `value` mirrors it for display, and
     /// is 0 once a closing gauge falls below 2 (where LR2 stops play).
     pub legacy_hp: Option<f64>,
+    /// Melodia only: the exact gauge as an integer, 100% = [`MELODIA_GAUGE_FULL`]. `value` mirrors it
+    /// for display. Every Melodia gain and damage is a whole number of these units, so the gauge never
+    /// drifts the way repeated f32 additions of 0.16 would.
+    pub melodia_hp: Option<i64>,
+}
+
+/// Melodia gauge units for 100%: one unit is 0.0001%.
+pub const MELODIA_GAUGE_FULL: i64 = 1_000_000;
+const MELODIA_UNITS_PER_PERCENT: f64 = (MELODIA_GAUGE_FULL / 100) as f64;
+
+/// A gauge percentage (as the definitions write it) in Melodia units.
+pub fn melodia_units(percent: f64) -> i64 {
+    (percent * MELODIA_UNITS_PER_PERCENT).round() as i64
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -214,6 +227,7 @@ impl GaugeState {
                 SingleGaugeState {
                     value: definition.init,
                     legacy_hp: definition.legacy.map(|_| f64::from(definition.init)),
+                    melodia_hp: definition.melodia.then(|| melodia_units(f64::from(definition.init))),
                     definition,
                     death_point: None,
                 }
@@ -335,10 +349,7 @@ impl GaugeState {
     /// course (beatoraja keeps the gauge between songs).
     pub fn set_initial_value(&mut self, value: f32) {
         for gauge in &mut self.gauges {
-            gauge.value = value.clamp(gauge.definition.min, gauge.definition.max);
-            if gauge.legacy_hp.is_some() {
-                gauge.legacy_hp = Some(f64::from(gauge.value));
-            }
+            gauge.set_start_value(value);
         }
     }
 
@@ -357,10 +368,7 @@ impl GaugeState {
             if let Some(gauge) =
                 self.gauges.iter_mut().find(|gauge| gauge.definition.gauge_type == value.gauge_type)
             {
-                gauge.value = value.value.clamp(gauge.definition.min, gauge.definition.max);
-                if gauge.legacy_hp.is_some() {
-                    gauge.legacy_hp = Some(f64::from(gauge.value));
-                }
+                gauge.set_start_value(value.value);
             }
         }
         self.auto_shift_if_needed();

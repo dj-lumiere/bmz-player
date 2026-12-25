@@ -3,6 +3,8 @@
 //! Usage: `cargo run --release -p bmz-chart --example dump_notes -- <chart>... > notes.jsonl`
 //! Each line holds the file, key mode, bar line times (ms) and the notes as
 //! `[time_ms, lane, kind]` with kind 0 tap, 1 long note start, 2 long note end, 3 mine.
+//! `bpm0` is the starting BPM and `timing` lists `[time_ms, kind, value]` with kind 0 BPM change (BPM),
+//! 1 stop (ms), 2 negative BPM, 3 scroll (factor) and 4 speed (factor).
 //! A `#RANDOM` chart is read with a fixed seed.
 
 use std::fmt::Write as _;
@@ -10,7 +12,7 @@ use std::io::Write as _;
 use std::path::Path;
 
 use bmz_chart::import::{AssetLookup, BmsRandomSource, import_chart_with_assets};
-use bmz_chart::model::NoteKind;
+use bmz_chart::model::{NoteKind, TimingEventKind};
 
 fn main() {
     let stdout = std::io::stdout();
@@ -63,6 +65,25 @@ fn main() {
                 line.push(',');
             }
             let _ = write!(line, "[{:.3},{lane},{kind}]", *time as f64 / 1000.0);
+        }
+        let mut timing: Vec<(i64, u8, f64)> = Vec::new();
+        for event in &chart.timing_events {
+            let (kind, value) = match event.kind {
+                TimingEventKind::BpmChange { bpm } => (0, bpm),
+                TimingEventKind::Stop { duration_us } => (1, duration_us as f64 / 1000.0),
+                TimingEventKind::BpmReflection => (2, 0.0),
+            };
+            timing.push((event.time.0, kind, value));
+        }
+        timing.extend(chart.scroll_events.iter().map(|e| (e.time.0, 3, e.factor)));
+        timing.extend(chart.speed_events.iter().map(|e| (e.time.0, 4, e.factor)));
+        timing.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        let _ = write!(line, "],\"bpm0\":{},\"timing\":[", chart.metadata.initial_bpm);
+        for (index, (time, kind, value)) in timing.iter().enumerate() {
+            if index > 0 {
+                line.push(',');
+            }
+            let _ = write!(line, "[{:.3},{kind},{value}]", *time as f64 / 1000.0);
         }
         line.push_str("]}\n");
         let _ = out.write_all(line.as_bytes());

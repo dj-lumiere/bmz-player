@@ -20,7 +20,7 @@ from train import MODE_OF, build_labels, load_features
 LINEAR = ["ergo_mean_max", "ergo_mean_avg", "ergo_d2_p90_max", "awk_frac_max"]
 
 PARAMS = dict(objective="regression_l1", learning_rate=0.03, num_leaves=31, min_data_in_leaf=20,
-              feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1)
+              feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=int(os.environ.get("DIFFEST_THREADS", "4")))
 
 
 def half(x):
@@ -96,7 +96,8 @@ def main():
         h = HuberRegressor(max_iter=1000).fit(E, y - oof)
         correction = {"features": LINEAR, "coef": [float(c) for c in h.coef_], "intercept": float(h.intercept_)}
         json.dump(correction, open(f"out/correction_{group}.json", "w"), indent=1)
-        allf = feats[feats["mode"] == mode]
+        # every chart is rated as if its TOTAL were the default one for its note count (Lumi)
+        allf = feats[feats["mode"] == mode].assign(total_ratio=1.0)
         pred = model.predict(allf[cols].astype(float))
         pred = pred + h.predict(allf.reindex(columns=LINEAR).astype(float).fillna(0).values)
         entries = []

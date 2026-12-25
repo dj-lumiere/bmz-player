@@ -47,10 +47,15 @@ SECONDARY = {
 _DROP = set(filter(None, os.environ.get("DIFFEST_DROP", "").split(",")))
 SECONDARY = {g: [t for t in ts if t not in _DROP] for g, ts in SECONDARY.items()}
 SECONDARY_GROUP = {t: g for g, ts in SECONDARY.items() for t in ts}
-# Gauge TOTAL per note outside this range makes a chart much easier or harder to clear than its notes say.
-# Such charts are left out of training (Lumi: treat them as exceptions). Pop'n gauges work differently.
-TOTAL_PER_NOTE = (0.15, 0.40)
-TOTAL_GROUPS = ("7", "14")
+# Gauge TOTAL against the default TOTAL for the note count (beatoraja's formula). Charts with any TOTAL are
+# trained on, with this ratio as a feature, and every chart is predicted with the ratio set to 1: the level a
+# chart would have with a normal TOTAL (Lumi). TOTAL_RATIO is the normal range, used only to score against
+# clear data, which does depend on the real TOTAL.
+TOTAL_RATIO = (0.55, 1.45)
+
+
+def default_total(notes):
+    return max(260.0, 7.605 * notes / (0.01 * notes + 6.5))
 # Clear-data estimates (walkure 7K EASY, ereter DP EC) mapped onto the scale and mixed into the label
 CLEAR_WEIGHT = float(os.environ.get("DIFFEST_CLEAR", "0.7"))
 MODE_OF = {"7": "K7", "14": "K14", "9": "K9"}
@@ -105,7 +110,7 @@ def total_ok(v):
     total, notes = v.get("gauge_total"), v.get("notes")
     if not total or not notes:
         return True
-    return TOTAL_PER_NOTE[0] <= total / notes <= TOTAL_PER_NOTE[1]
+    return TOTAL_RATIO[0] <= total / default_total(notes) <= TOTAL_RATIO[1]
 
 
 def clear_estimates():
@@ -155,8 +160,6 @@ def build_labels(index):
                 vals[key[1:]] = vals.pop(key)
         folder = os.path.dirname(v["path"].split("!")[0] if "!" in v["path"] else v["path"])
         for group, xs in vals.items():
-            if group in TOTAL_GROUPS and not total_ok(v):
-                continue
             rows.append({"md5": md5, "group": group, "y": float(np.mean(xs)), "folder": folder})
     df = pd.DataFrame(rows)
     clear = clear_estimates()
@@ -173,12 +176,18 @@ def build_labels(index):
 
 
 def load_features():
-    """Note features of every chart (features.py), with gauge TOTAL per note and judge rank from the library
-    (gauge.pkl: TOTAL per note clamped to 0.15-0.40, as BMZ computes it)."""
+    """Note features of every chart (features.py), with gauge TOTAL ratio and judge rank from the library
+    (gauge.pkl: TOTAL over the default TOTAL for the note count)."""
     feats = pd.concat([pd.read_pickle(f) for f in ("features.pkl", "pfeatures.pkl", "features4.pkl") if os.path.exists(f)],
                       ignore_index=True)
     feats["md5"] = feats["file"].str.extract(r"([0-9a-f]{32})")
     feats = feats.drop_duplicates("md5")
+    # reading features from timing.py (BPM, stops, scroll), when DIFFEST_TIMING is set
+    if os.environ.get("DIFFEST_TIMING"):
+        tf = pd.concat([pd.read_pickle(f) for f in ("tf_notes.pkl", "tf_pnotes.pkl", "tf_notes4.pkl") if os.path.exists(f)],
+                       ignore_index=True)
+        tf["md5"] = tf["file"].str.extract(r"([0-9a-f]{32})")
+        feats = feats.merge(tf.drop(columns=["file"]).drop_duplicates("md5"), on="md5", how="left")
     if os.path.exists("gauge.pkl"):
         feats = feats.merge(pd.read_pickle("gauge.pkl"), on="md5", how="left")
     return feats
@@ -204,7 +213,7 @@ def main():
         y = d["y"].values
         pred = np.zeros(len(d))
         params = dict(objective="regression_l1", learning_rate=0.03, num_leaves=31, min_data_in_leaf=20,
-                      feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1)
+                      feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=int(os.environ.get("DIFFEST_THREADS", "4")))
         for tr, te in GroupKFold(n_splits=5).split(X, y, d["folder"]):
             m = lgb.train(params, lgb.Dataset(X.iloc[tr], y[tr]), num_boost_round=1500)
             pred[te] = m.predict(X.iloc[te])

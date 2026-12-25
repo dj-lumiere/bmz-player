@@ -801,25 +801,63 @@ fn fill_ai_difficulty(
     let mut seen = std::collections::HashSet::new();
     let mut batch = Vec::new();
     let mut count = 0;
+    // charts inside song archives, by archive: one pass over an archive reads all of its charts
+    let mut archived: std::collections::BTreeMap<std::path::PathBuf, Vec<(String, [u8; 16], String)>> =
+        std::collections::BTreeMap::new();
+    let mut add = |md5: [u8; 16], chart: &bmz_chart::model::PlayableChart, batch: &mut Vec<_>| {
+        if let Some(prediction) = predictor.predict(chart) {
+            batch.push((md5, prediction));
+            count += 1;
+        }
+        if batch.len() >= 200 {
+            bmz_render::ai_difficulty::insert_many(std::mem::take(batch));
+        }
+    };
     for (md5_text, path) in rows {
         let Some(md5) = parse_md5_hex(&md5_text) else { continue };
         if !seen.insert(md5) || bmz_render::ai_difficulty::value(&md5).is_some() {
             continue;
         }
-        let path = std::path::Path::new(&path);
-        // charts inside archives have no file of their own here
-        if !path.is_file() {
+        let file = std::path::Path::new(&path);
+        match bmz_song_resource::SongPath::parse(file) {
+            bmz_song_resource::SongPath::Archive { container, entry } => {
+                archived.entry(container).or_default().push((entry, md5, path));
+                continue;
+            }
+            bmz_song_resource::SongPath::Invalid => continue,
+            bmz_song_resource::SongPath::File => {}
+        }
+        if !file.is_file() {
             continue;
         }
-        let Ok(result) = import_chart_with_assets(path, BmsRandomSource::Seed(Some(0)), AssetLookup::Declared) else {
+        let Ok(result) = import_chart_with_assets(file, BmsRandomSource::Seed(Some(0)), AssetLookup::Declared) else {
             continue;
         };
-        if let Some(prediction) = predictor.predict(&result.chart) {
-            batch.push((md5, prediction));
-            count += 1;
-        }
-        if batch.len() >= 200 {
-            bmz_render::ai_difficulty::insert_many(std::mem::take(&mut batch));
+        add(md5, &result.chart, &mut batch);
+    }
+    for (container, charts) in archived {
+        let wanted: std::collections::HashSet<&str> = charts.iter().map(|(entry, _, _)| entry.as_str()).collect();
+        let pick = |entry: &crate::song_archive::ArchiveEntry| wanted.contains(entry.name.as_str());
+        let control = crate::song_archive::ArchiveControl::default();
+        let entries = match crate::song_archive::read_entries(&container, None, &control, &pick) {
+            Ok((_, entries)) => entries,
+            Err(error) => {
+                tracing::debug!(%error, container = %container.display(), "AI difficulty: archive not readable");
+                continue;
+            }
+        };
+        let bytes: std::collections::HashMap<String, Vec<u8>> = entries.into_iter().collect();
+        for (entry, md5, path) in &charts {
+            let Some(data) = bytes.get(entry) else { continue };
+            let Ok(result) = bmz_chart::import::import_chart_bytes_with_assets(
+                std::path::Path::new(path),
+                data,
+                BmsRandomSource::Seed(Some(0)),
+                AssetLookup::Declared,
+            ) else {
+                continue;
+            };
+            add(*md5, &result.chart, &mut batch);
         }
     }
     bmz_render::ai_difficulty::insert_many(batch);

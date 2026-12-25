@@ -232,7 +232,6 @@ impl JudgeEngine {
         now: TimeUs,
         outcome: &mut JudgeOutcome,
     ) {
-        let bad = self.core.window_set.note.bad_slow_us;
         let grace = self.melodia_grace_us();
         self.melodia_hcn.init(chart);
         let mut ended = Vec::new();
@@ -260,10 +259,11 @@ impl JudgeEngine {
                     MelodiaHold::Tick { held },
                 ));
             }
-            // The end gives no judgement. It is marked done once its head can no longer be hit,
-            // so that the chart is exhausted and the lane is free.
-            let last = pair.end_time.0.max(pair.start_time.0 + bad);
-            if pair.head != Head::Waiting && now.0 > last && pair.next_tick >= pair.ticks.len() {
+            // The end gives no judgement. Once the head is judged the pair is done at its end, so
+            // that the chart is exhausted and the lane is free. Waiting for the head's BAD window
+            // here kept a long note shorter than that window running past its end, and the press of
+            // the next long note on the lane went to it (its head was then never judged).
+            if pair.head != Head::Waiting && now.0 > pair.end_time.0 && pair.next_tick >= pair.ticks.len() {
                 pair.done = true;
                 ended.push((pair.lane, pair.end_note));
             }

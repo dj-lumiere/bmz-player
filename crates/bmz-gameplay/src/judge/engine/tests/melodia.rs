@@ -355,3 +355,35 @@ fn the_wider_judge_is_one_and_a_half_times_as_wide() {
         assert_eq!(window.bad_fast_us, 270_000);
     }
 }
+
+/// Two long notes on one lane, each shorter than the BAD window, 80 ms apart (a 1/16 at 185 BPM).
+/// The first is done at its end, so the press of the second is its head and nothing is missed.
+#[test]
+fn a_long_note_shorter_than_the_bad_window_leaves_the_lane_at_its_end() {
+    let mut chart = chart_with_lane_long_start(Lane::Key1, TimeUs(1_000_000), TimeUs(1_080_000));
+    chart.metadata.long_note_mode = LongNoteMode::Hcn;
+    let mut second = chart.lane_notes[Lane::Key1.index()].clone();
+    for (note, (id, time)) in second.iter_mut().zip([(3, 1_160_000), (4, 1_240_000)]) {
+        note.id = NoteId(id);
+        note.time = TimeUs(time);
+    }
+    chart.lane_notes[Lane::Key1.index()].extend(second);
+    let mut pair = chart.long_notes[0].clone();
+    pair.start_note_id = NoteId(3);
+    pair.end_note_id = NoteId(4);
+    pair.start_time = TimeUs(1_160_000);
+    pair.end_time = TimeUs(1_240_000);
+    chart.long_notes.push(pair);
+    let mut engine = melodia();
+    let mut all = Vec::new();
+    for (time, press) in [(1_000_000, true), (1_080_000, false), (1_160_000, true), (1_240_000, false)] {
+        for now in (time - 60_000..=time).step_by(16_000) {
+            all.extend(engine.process_misses(&chart, TimeUs(now)).events);
+        }
+        let input = if press { press_at(TimeUs(time)) } else { release_lane_at(Lane::Key1, TimeUs(time)) };
+        all.extend(engine.process_input(&chart, input).events);
+    }
+    all.extend(engine.process_misses(&chart, TimeUs(2_000_000)).events);
+    let heads: Vec<_> = all.iter().filter(|e| e.affects_score).map(|e| (e.note_id, e.judge)).collect();
+    assert_eq!(heads, vec![(Some(NoteId(1)), Judge::PGreat), (Some(NoteId(3)), Judge::PGreat)]);
+}

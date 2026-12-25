@@ -195,7 +195,7 @@ fn a_replay_scores_under_the_melodia_windows_and_gauges() {
 #[test]
 fn a_rescored_good_adds_to_the_combo_as_in_live_play() {
     use bmz_core::judge::{Judge, TimingSide};
-    assert_eq!(MELODIA_RULE_VERSION, 4);
+    assert_eq!(MELODIA_RULE_VERSION, 5);
     let mut fixture = Fixture::new(CHART);
     // COOL, GOOD, GOOD, COOL.
     let slot = fixture.replay("goods", &[Some(0), Some(-100), Some(100), Some(0)]);

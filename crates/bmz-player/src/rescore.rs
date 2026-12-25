@@ -198,7 +198,7 @@ pub fn spawn_melodia_max_backfill(
 
 /// The Melodia rule version a rescored row is judged under. Bump it when the rule changes, and
 /// the next rescore drops the rows of the older version and judges their replays again.
-pub const MELODIA_RULE_VERSION: i32 = 4;
+pub const MELODIA_RULE_VERSION: i32 = 5;
 
 /// Removes the replay files that nothing references any more.
 fn remove_unreferenced_files(ctx: &RescoreContext<'_>, relative: &[String]) {

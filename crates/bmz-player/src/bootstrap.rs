@@ -757,28 +757,48 @@ fn load_ai_difficulty(data_dir: &std::path::Path) {
     bmz_render::ai_difficulty::install(predictions);
 }
 
+/// Set while an AI difficulty fill runs, and asked again when another one is wanted meanwhile.
+static AI_FILL_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static AI_FILL_AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Predicts, on a background thread, the 7K, 14K, 9K, 4K, 5K, 6K and 8K charts of the library that have no AI difficulty
 /// yet (new charts), with the models in `ai_models` of the resources (or of the data folder), and saves
-/// the predictions with the others to `ai_difficulty.json`.
-fn spawn_ai_difficulty_fill(app_paths: &AppPaths) {
+/// the predictions with the others to `ai_difficulty.json`. Runs at startup and after every song scan that
+/// imported charts. A call while a fill runs makes that fill go round once more instead of starting a second one.
+pub(crate) fn spawn_ai_difficulty_fill(app_paths: &AppPaths) {
+    use std::sync::atomic::Ordering;
+    if AI_FILL_RUNNING.swap(true, Ordering::SeqCst) {
+        AI_FILL_AGAIN.store(true, Ordering::SeqCst);
+        return;
+    }
     let model_dir = [app_paths.resource_dir.join("ai_models"), app_paths.data_dir.join("ai_models")]
         .into_iter()
         .find(|dir| dir.join("model_7.txt").exists());
-    let Some(model_dir) = model_dir else { return };
+    let Some(model_dir) = model_dir else {
+        AI_FILL_RUNNING.store(false, Ordering::SeqCst);
+        return;
+    };
     let library_db = app_paths.library_db.clone();
     let output = app_paths.data_dir.join("ai_difficulty.json");
     let spawned = std::thread::Builder::new().name("ai-difficulty".into()).spawn(move || {
         let predictor = crate::ai_difficulty_model::AiPredictor::load(&model_dir);
-        if predictor.is_empty() {
-            return;
+        if !predictor.is_empty() {
+            loop {
+                AI_FILL_AGAIN.store(false, Ordering::SeqCst);
+                match fill_ai_difficulty(&predictor, &library_db, &output) {
+                    Ok(count) if count > 0 => tracing::info!(count, "predicted AI difficulty of new charts"),
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(%error, "AI difficulty prediction of new charts failed"),
+                }
+                if !AI_FILL_AGAIN.load(Ordering::SeqCst) {
+                    break;
+                }
+            }
         }
-        match fill_ai_difficulty(&predictor, &library_db, &output) {
-            Ok(count) if count > 0 => tracing::info!(count, "predicted AI difficulty of new charts"),
-            Ok(_) => {}
-            Err(error) => tracing::warn!(%error, "AI difficulty prediction of new charts failed"),
-        }
+        AI_FILL_RUNNING.store(false, Ordering::SeqCst);
     });
     if let Err(error) = spawned {
+        AI_FILL_RUNNING.store(false, Ordering::SeqCst);
         tracing::warn!(%error, "could not start the AI difficulty thread");
     }
 }

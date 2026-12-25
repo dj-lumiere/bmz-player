@@ -415,6 +415,10 @@ impl WinitApp {
                         "song scan complete with skipped paths"
                     );
                 }
+                if report.summary.imported > 0 {
+                    // new charts get their AI difficulty now instead of at the next start
+                    crate::bootstrap::spawn_ai_difficulty_fill(&self.boot.app_paths);
+                }
                 if !roots_reconciled
                     || !startup_scan_left_library_unchanged(pending.scope, &report.summary)
                 {

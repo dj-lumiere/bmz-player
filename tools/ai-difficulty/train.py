@@ -60,10 +60,21 @@ def default_total(notes):
 CLEAR_WEIGHT = float(os.environ.get("DIFFEST_CLEAR", "0.7"))
 MODE_OF = {"7": "K7", "14": "K14", "9": "K9"}
 
+# The top level of these tables holds everything above it (DPBMSと諸感 12 is ★1 and up alike), so it says
+# too little to be a label
+OPEN_TOP = {"dpshokan": "12"}
+
+
 def level_value(table, level):
     if table == "pmsdb" and level == "45+":
         return 45.5
     level = str(level).strip()
+    if OPEN_TOP.get(table) == level:
+        return None
+    # 14key闇鍋 writes ★1-10 as 1-10 and ★★1 and up as ★1 and up (the charts it shares with the other DP
+    # tables place them so): ★★n is put after 10, and the shared charts map it onto the scale
+    if table == "dpyaminabe" and level.startswith("★") and level[1:].isdigit():
+        return 10 + float(level[1:])
     if level.upper().startswith("LEVEL "):
         level = level[6:]
     for suffix, step in (("弱", -1 / 3), ("中", 0.0), ("強", 1 / 3), ("+", 1 / 3), ("-", -1 / 3)):
@@ -175,6 +186,17 @@ def build_labels(index):
     return df
 
 
+# Charts with much scratch are few, so the trees barely learn them: they weigh more (DIFFEST_SCRW, 0 = off)
+SCRATCH_WEIGHT = float(os.environ.get("DIFFEST_SCRW", "0"))
+
+
+def sample_weights(d):
+    if SCRATCH_WEIGHT <= 0 or "scratch_frac" not in d:
+        return np.ones(len(d))
+    s = d["scratch_frac"].astype(float).fillna(0).values
+    return 1.0 + SCRATCH_WEIGHT * np.clip(s - 0.1, 0, None)
+
+
 def load_features():
     """Note features of every chart (features.py), with gauge TOTAL ratio and judge rank from the library
     (gauge.pkl: TOTAL over the default TOTAL for the note count)."""
@@ -212,10 +234,11 @@ def main():
         X = X.loc[:, X.notna().mean() > 0.05]
         y = d["y"].values
         pred = np.zeros(len(d))
+        w = sample_weights(d)
         params = dict(objective="regression_l1", learning_rate=0.03, num_leaves=31, min_data_in_leaf=20,
                       feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=int(os.environ.get("DIFFEST_THREADS", "4")))
         for tr, te in GroupKFold(n_splits=5).split(X, y, d["folder"]):
-            m = lgb.train(params, lgb.Dataset(X.iloc[tr], y[tr]), num_boost_round=1500)
+            m = lgb.train(params, lgb.Dataset(X.iloc[tr], y[tr], weight=w[tr]), num_boost_round=1500)
             pred[te] = m.predict(X.iloc[te])
         err = np.abs(pred - y)
         report[group] = dict(n=len(d), mae=float(err.mean()), within1=float(np.mean(err <= 1.0)),

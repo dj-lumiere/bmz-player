@@ -1169,3 +1169,42 @@ fn melodia_splits_put_each_tick_in_the_measure_of_its_time() {
     assert_eq!(splits.score.iter().sum::<u32>(), session.score.melodia_score());
     assert_eq!(splits.max_possible(false), 900);
 }
+
+/// A 4K chart keeps a long note on a 7K lane the key mode does not play: it is never judged, so
+/// its head and ticks must not count in any measure.
+#[test]
+fn melodia_splits_leave_out_lanes_the_key_mode_does_not_play() {
+    let mut chart = chart_with_hcn_long_note();
+    chart.metadata.melodia_long_ticks = Some(
+        [(NoteId(1), [200_000, 400_000, 600_000, 800_000].map(TimeUs).to_vec())]
+            .into_iter()
+            .collect(),
+    );
+    chart.bar_lines = [0, 500_000]
+        .into_iter()
+        .enumerate()
+        .map(|(measure, time)| bmz_chart::model::BarLine {
+            measure: measure as u32,
+            tick: ChartTick(0),
+            sub_tick: 0,
+            time: TimeUs(time),
+        })
+        .collect();
+    chart.metadata.key_mode = KeyMode::K7;
+    let all = crate::splits::MeasureSplits::for_chart(&chart, &[false; bmz_core::lane::LANE_COUNT]);
+    assert_eq!(all.max, vec![900, 600]);
+    // the same long note moved to Key6, a lane 4K does not have
+    let notes = std::mem::take(&mut chart.lane_notes[Lane::Key1.index()]);
+    chart.lane_notes[Lane::Key6.index()] = notes
+        .into_iter()
+        .map(|mut note| {
+            note.lane = Lane::Key6;
+            note
+        })
+        .collect();
+    chart.long_notes[0].lane = Lane::Key6;
+    chart.metadata.key_mode = KeyMode::K4;
+    let k4 = crate::splits::MeasureSplits::for_chart(&chart, &[false; bmz_core::lane::LANE_COUNT]);
+    assert_eq!(k4.max, vec![0, 0]);
+    assert_eq!(k4.played(), vec![0, 0]);
+}

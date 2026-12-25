@@ -42,8 +42,17 @@ pub struct MeasureSplits {
 
 impl MeasureSplits {
     /// The measures of a chart and what each gives: 300 for every scored note, long note head and
-    /// tick in it. A tick counts for the measure of its time. Lanes in `excluded` are left out.
+    /// tick in it. A tick counts for the measure of its time. Lanes in `excluded` are left out, and so
+    /// are lanes the chart's key mode does not play (a 4K chart may carry notes on a 7K lane that are
+    /// never judged, and counting them would leave their measures unfinished in every play).
     pub fn for_chart(chart: &PlayableChart, excluded: &[bool; LANE_COUNT]) -> Self {
+        let mut excluded = *excluded;
+        let active = chart.metadata.key_mode.active_lanes();
+        for (lane, skip) in excluded.iter_mut().enumerate() {
+            if !active.iter().any(|a| a.index() == lane) {
+                *skip = true;
+            }
+        }
         let mut bars: Vec<i64> = chart.bar_lines.iter().map(|bar| bar.time.0).collect();
         bars.sort_unstable();
         bars.dedup();

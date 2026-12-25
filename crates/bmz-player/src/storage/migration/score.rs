@@ -1556,4 +1556,11 @@ pub const SCORE_MIGRATIONS: &[Migration] = &[
         version: 59,
         statements: &["ALTER TABLE score_history ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;"],
     },
+    // SUM OF BEST counted notes on lanes the key mode does not play, so their measures never
+    // finished. The measure bests are rebuilt from the replays (the backfill judges every replay
+    // not listed as merged).
+    Migration {
+        version: 60,
+        statements: &["DELETE FROM melodia_measure_best;", "DELETE FROM melodia_split_sources;"],
+    },
 ];

@@ -757,7 +757,7 @@ fn load_ai_difficulty(data_dir: &std::path::Path) {
     bmz_render::ai_difficulty::install(predictions);
 }
 
-/// Predicts, on a background thread, the 7K, 14K and 9K charts of the library that have no AI difficulty
+/// Predicts, on a background thread, the 7K, 14K, 9K, 4K, 5K, 6K and 8K charts of the library that have no AI difficulty
 /// yet (new charts), with the models in `ai_models` of the resources (or of the data folder), and saves
 /// the predictions with the others to `ai_difficulty.json`.
 fn spawn_ai_difficulty_fill(app_paths: &AppPaths) {
@@ -792,7 +792,7 @@ fn fill_ai_difficulty(
     let db = rusqlite::Connection::open_with_flags(library_db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut statement = db.prepare(
         "SELECT c.md5, f.path FROM charts c JOIN chart_file_links k ON k.chart_id = c.id \
-         JOIN chart_files f ON f.id = k.chart_file_id WHERE c.mode IN ('7K', '14K', '9K')",
+         JOIN chart_files f ON f.id = k.chart_file_id WHERE c.mode IN ('7K', '14K', '9K', '4K', '5K', '6K', '8K')",
     )?;
     let rows: Vec<(String, String)> = statement
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?

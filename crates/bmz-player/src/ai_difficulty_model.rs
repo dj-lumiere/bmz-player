@@ -604,6 +604,11 @@ pub fn level_label(mode: KeyMode, v: f64) -> Option<String> {
                 format!("★★{}", half(v - 21.0))
             }
         }
+        // one table each, on its own scale: 4UE, 5KEYS AERY (symbol ⑤), 6UE, 8UE
+        KeyMode::K4 => format!("4UE {}", half(v.max(1.0))),
+        KeyMode::K5 => format!("⑤{}", half(v.max(1.0))),
+        KeyMode::K6 => format!("6UE {}", half(v.max(1.0))),
+        KeyMode::K8 => format!("8UE {}", half(v.max(1.0))),
         // PMS database Lv1-45.5 (45+), then the insane database from ●0 (46 on the scale)
         KeyMode::K9 => {
             if v < 45.75 { format!("Lv{}", half(v.max(1.0))) } else { format!("●{}", half((v - 46.0).max(0.0))) }
@@ -640,11 +645,20 @@ impl LinearCorrection {
 }
 
 impl AiPredictor {
-    /// Reads `model_7.txt`, `model_14.txt` and `model_9.txt` (and their `correction_*.json`) from `dir`.
+    /// Reads `model_7.txt`, `model_14.txt`, `model_9.txt`, `model_4.txt`, `model_5.txt`, `model_6.txt` and
+    /// `model_8.txt` (and their `correction_*.json`) from `dir`.
     /// A missing model leaves that mode out.
     pub fn load(dir: &Path) -> Self {
         let mut models = HashMap::new();
-        for (mode, name) in [(KeyMode::K7, "7"), (KeyMode::K14, "14"), (KeyMode::K9, "9")] {
+        for (mode, name) in [
+            (KeyMode::K7, "7"),
+            (KeyMode::K14, "14"),
+            (KeyMode::K9, "9"),
+            (KeyMode::K4, "4"),
+            (KeyMode::K5, "5"),
+            (KeyMode::K6, "6"),
+            (KeyMode::K8, "8"),
+        ] {
             let Some(model) = std::fs::read_to_string(dir.join(format!("model_{name}.txt")))
                 .ok()
                 .and_then(|text| GbdtModel::parse(&text))
@@ -722,7 +736,9 @@ mod tests {
         assert_eq!(level_label(KeyMode::K9, 50.0).as_deref(), Some("●4"));
         assert_eq!(level_label(KeyMode::K9, 46.0).as_deref(), Some("●0"));
         assert_eq!(level_label(KeyMode::K14, 21.5).as_deref(), Some("★10.5"));
-        assert_eq!(level_label(KeyMode::K5, 3.0), None);
+        assert_eq!(level_label(KeyMode::K5, 3.0).as_deref(), Some("⑤3"));
+        assert_eq!(level_label(KeyMode::K4, 19.6).as_deref(), Some("4UE 19.5"));
+        assert_eq!(level_label(KeyMode::K10, 3.0), None);
     }
 
     #[test]

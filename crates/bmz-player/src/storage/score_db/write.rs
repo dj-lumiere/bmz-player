@@ -223,7 +223,7 @@ pub(super) fn insert_score_history(
         && conn.prepare_cached("SELECT melodia_rule_version FROM score_history LIMIT 0").is_ok()
     {
         conn.prepare_cached("UPDATE score_history SET melodia_rule_version = ?1 WHERE id = ?2")?
-            .execute(params![crate::rescore::MELODIA_RULE_VERSION, id])?;
+            .execute(params![crate::rescore::melodia_rule_version(), id])?;
     }
     // Only imports carry independent source evidence. Leave ordinary histories
     // at the nullable column's default, without changing their computed BP.

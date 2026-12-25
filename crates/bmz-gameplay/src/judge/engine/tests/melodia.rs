@@ -171,17 +171,18 @@ fn release_and_regrab_miss_the_ticks_in_between_and_the_end_stays_cool() {
 }
 
 #[test]
-fn an_end_not_held_is_a_miss_and_the_last_100ms_count_as_held() {
+fn an_end_not_held_is_a_miss_and_the_grace_counts_as_held() {
     let chart = hcn_chart();
     let mut engine = melodia();
     let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
-    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_899_999))));
+    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_819_999))));
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
     assert!(engine.is_exhausted(&chart));
+    assert!(ticks(&outcome).contains(&(1_875_000, false)));
 
     let mut engine = melodia();
     let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
-    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_900_000))));
+    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_820_000))));
     append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
     // The last tick is in the grace span too.
     assert!(ticks(&outcome).iter().all(|&(_, held)| held));
@@ -376,14 +377,33 @@ fn a_long_note_shorter_than_the_bad_window_leaves_the_lane_at_its_end() {
     chart.long_notes.push(pair);
     let mut engine = melodia();
     let mut all = Vec::new();
-    for (time, press) in [(1_000_000, true), (1_080_000, false), (1_160_000, true), (1_240_000, false)] {
+    for (time, press) in
+        [(1_000_000, true), (1_080_000, false), (1_160_000, true), (1_240_000, false)]
+    {
         for now in (time - 60_000..=time).step_by(16_000) {
             all.extend(engine.process_misses(&chart, TimeUs(now)).events);
         }
-        let input = if press { press_at(TimeUs(time)) } else { release_lane_at(Lane::Key1, TimeUs(time)) };
+        let input =
+            if press { press_at(TimeUs(time)) } else { release_lane_at(Lane::Key1, TimeUs(time)) };
         all.extend(engine.process_input(&chart, input).events);
     }
     all.extend(engine.process_misses(&chart, TimeUs(2_000_000)).events);
-    let heads: Vec<_> = all.iter().filter(|e| e.affects_score).map(|e| (e.note_id, e.judge)).collect();
+    let heads: Vec<_> =
+        all.iter().filter(|e| e.affects_score).map(|e| (e.note_id, e.judge)).collect();
     assert_eq!(heads, vec![(Some(NoteId(1)), Judge::PGreat), (Some(NoteId(3)), Judge::PGreat)]);
+}
+
+#[test]
+fn the_grace_comes_from_the_rule_and_a_release_150ms_before_the_end_is_held() {
+    let grace = i64::from(crate::rule::melodia_rule().long_note_end_grace_ms) * 1_000;
+    assert_eq!(grace, 180_000);
+    let windows = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
+    assert_eq!(windows.long_note_end.fast_bands, Some([grace; 3]));
+    let chart = hcn_chart();
+    let mut engine = melodia();
+    let mut outcome = engine.process_input(&chart, press_at(TimeUs(1_000_000)));
+    append_outcome(&mut outcome, engine.process_input(&chart, release_at(TimeUs(1_850_000))));
+    append_outcome(&mut outcome, engine.process_misses(&chart, TimeUs(2_000_001)));
+    assert!(ticks(&outcome).contains(&(1_875_000, true)));
+    assert!(ticks(&outcome).iter().all(|&(_, held)| held));
 }

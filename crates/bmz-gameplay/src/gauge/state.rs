@@ -197,11 +197,13 @@ impl SingleGaugeState {
         self.value = if !rule.floor_two && hp < 2.0 { self.definition.min } else { hp as f32 };
     }
 
-    /// A Melodia mine, or a missed tick or end: half the gauge's BAD damage, halved again below the half damage line.
+    /// A Melodia mine, or a missed tick or end: a part (by default half) of the gauge's BAD damage,
+    /// scaled again below the half damage line.
     pub(super) fn apply_melodia_mine(&mut self) {
         if let Some(hp) = self.melodia_hp {
             let bad = melodia_units(f64::from(self.definition.values[GaugeJudgeIndex::Bd as usize]));
-            let damage = scale_units(scale_units(-bad, 0.5), self.melodia_guts_scale(hp));
+            let part = crate::rule::melodia_rule().gauge.mine_damage_scale;
+            let damage = scale_units(scale_units(-bad, part), self.melodia_guts_scale(hp));
             if hp > 0 {
                 self.set_melodia_hp(hp - damage);
             }

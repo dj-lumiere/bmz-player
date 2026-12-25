@@ -358,11 +358,11 @@ impl TargetOption {
     }
 
     /// The note count the rank targets are measured over. The ranks are fractions of the best
-    /// score, 2 a note in the EX score and 300 a note in the Melodia rule, which is 150 times
-    /// the EX note count of 2.
+    /// score, 2 a note in the EX score and a COOL a note in the Melodia rule, so the count is
+    /// scaled by half a COOL.
     pub fn score_notes_for_rule(total_notes: u32, rule_mode: bmz_gameplay::rule::RuleMode) -> u32 {
         if rule_mode == bmz_gameplay::rule::RuleMode::Melodia {
-            total_notes.saturating_mul(150)
+            total_notes.saturating_mul(bmz_gameplay::grade::cool_score() / 2)
         } else {
             total_notes
         }
@@ -386,7 +386,7 @@ impl TargetOption {
     }
 
     /// `target_ex_score` for a rule. `total_notes` is the count the rule scores over, so the most
-    /// a chart gives is 2 a note, or 300 a note under Melodia (see `score_notes_for_rule`).
+    /// a chart gives is 2 a note, or a COOL a note under Melodia (see `score_notes_for_rule`).
     pub fn target_ex_score_for_rule(
         self,
         total_notes: u32,

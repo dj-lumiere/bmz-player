@@ -166,7 +166,7 @@ pub(super) fn course_result_skin_snapshot(
     let mut stages =
         [CourseStageResultSkinSnapshot::default(); bmz_render::skin::SKIN_BMZ_COURSE_STAGE_COUNT];
     for (slot, summary) in stages.iter_mut().zip(&course.entry_summaries) {
-        let per_note = if course.rule_mode == bmz_gameplay::rule::RuleMode::Melodia { 300 } else { 2 };
+        let per_note = if course.rule_mode == bmz_gameplay::rule::RuleMode::Melodia { bmz_gameplay::grade::cool_score() } else { 2 };
         let max_ex_score = summary.total_notes.saturating_mul(per_note);
         *slot = CourseStageResultSkinSnapshot {
             ex_score: summary.ex_score,

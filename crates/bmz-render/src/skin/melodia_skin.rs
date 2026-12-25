@@ -5,19 +5,21 @@ use bmz_gameplay::grade::MelodiaGrade;
 
 use super::*;
 
-/// `SkinDrawState::score_per_note` of a Melodia play.
-pub(in crate::skin) const MELODIA_SCORE_PER_NOTE: u32 = 300;
+/// `SkinDrawState::score_per_note` of a Melodia play: the score of a COOL.
+pub(in crate::skin) fn melodia_score_per_note() -> u32 {
+    bmz_gameplay::grade::cool_score()
+}
 
 pub(in crate::skin) fn melodia_on(state: &SkinDrawState) -> bool {
-    state.score_per_note == MELODIA_SCORE_PER_NOTE && !state.select_screen
+    state.score_per_note == melodia_score_per_note() && !state.select_screen
 }
 
 fn max_score_of(notes: u32) -> u32 {
-    notes.saturating_mul(MELODIA_SCORE_PER_NOTE)
+    notes.saturating_mul(melodia_score_per_note())
 }
 
-/// The most the whole chart scores: the exact maximum when the play knows it (long note ends and
-/// ticks are worth 100), else 300 a note.
+/// The most the whole chart scores: the exact maximum when the play knows it (long note ticks
+/// count as notes), else a COOL a note.
 fn max_total(state: &SkinDrawState) -> u32 {
     if state.melodia_max_score > 0 {
         state.melodia_max_score
@@ -131,7 +133,7 @@ pub(in crate::skin) fn melodia_lamp_number(ref_id: i32, state: &SkinDrawState) -
     if let Some(lamp) = melodia_play_lamp(ref_id, state) {
         return Some(lamp);
     }
-    let melodia = state.score_per_note == MELODIA_SCORE_PER_NOTE;
+    let melodia = state.score_per_note == melodia_score_per_note();
     if melodia && hazard {
         return Some(HAZARD_CLEAR_LAMP_INDEX);
     }
@@ -354,7 +356,7 @@ pub(in crate::skin) fn melodia_assist_index(event_id: i32, state: &SkinDrawState
 /// Melodia is on in play and result, and on the select screen the row score is a Melodia one only
 /// when the select rule says so.
 fn melodia_on_or_select(state: &SkinDrawState) -> bool {
-    state.score_per_note == MELODIA_SCORE_PER_NOTE
+    state.score_per_note == melodia_score_per_note()
 }
 
 /// Melodia option ids: the key modes 40004-40008, the gauges 40100-40105, the grades 40200-40203

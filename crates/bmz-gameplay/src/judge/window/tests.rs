@@ -534,15 +534,17 @@ fn melodia_has_one_judge_for_every_rank() {
     use bmz_chart::model::{JudgeRankKind, JudgeRankSpec};
     let base = judge_windows_for_keymode_and_rule_mode(KeyMode::K7, RuleMode::Melodia);
     // Every rank percent gives the same COOL 30 ms.
-    for (percent, cool) in
-        [(0, 30_000), (33, 30_000), (67, 30_000), (100, 30_000), (133, 30_000), (167, 30_000), (400, 30_000)]
-    {
-        let ranked = judge_windows_for_rule_mode_and_keymode(
-            base,
-            percent,
-            RuleMode::Melodia,
-            KeyMode::K7,
-        );
+    for (percent, cool) in [
+        (0, 30_000),
+        (33, 30_000),
+        (67, 30_000),
+        (100, 30_000),
+        (133, 30_000),
+        (167, 30_000),
+        (400, 30_000),
+    ] {
+        let ranked =
+            judge_windows_for_rule_mode_and_keymode(base, percent, RuleMode::Melodia, KeyMode::K7);
         for window in [ranked.note, ranked.scratch] {
             assert_eq!(window.pgreat_us, cool, "percent {percent}");
             assert_eq!(window.great_us, 80_000);

@@ -1,7 +1,7 @@
 //! Melodia SUM OF BEST: the best score of each measure of a chart, per score key and rule version.
 
 use super::*;
-use crate::rescore::MELODIA_RULE_VERSION;
+use crate::rescore::melodia_rule_version;
 
 /// SUM OF BEST before and after a play was merged in, and whether the play raised it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -24,7 +24,7 @@ impl ScoreDatabase {
                     hash_to_hex(&key.chart_sha256),
                     key.ln_policy.as_str(),
                     key.double_option.as_str(),
-                    MELODIA_RULE_VERSION
+                    melodia_rule_version()
                 ],
                 |row| row.get(0),
             )
@@ -43,7 +43,7 @@ impl ScoreDatabase {
                     hash_to_hex(&key.chart_sha256),
                     key.ln_policy.as_str(),
                     key.double_option.as_str(),
-                    MELODIA_RULE_VERSION
+                    melodia_rule_version()
                 ],
                 |row| row.get(0),
             )
@@ -76,7 +76,7 @@ impl ScoreDatabase {
                 hash_to_hex(&key.chart_sha256),
                 key.ln_policy.as_str(),
                 key.double_option.as_str(),
-                MELODIA_RULE_VERSION,
+                melodia_rule_version(),
                 bmz_gameplay::splits::encode(&merged)
             ],
         )?;
@@ -88,7 +88,7 @@ impl ScoreDatabase {
                     hash_to_hex(&key.chart_sha256),
                     key.ln_policy.as_str(),
                     key.double_option.as_str(),
-                    MELODIA_RULE_VERSION,
+                    melodia_rule_version(),
                     bmz_gameplay::splits::encode(played)
                 ],
             )?;
@@ -106,7 +106,7 @@ impl ScoreDatabase {
         if !replay_path.is_empty() {
             self.conn.execute(
                 "INSERT OR IGNORE INTO melodia_split_sources (replay_path, rule_version) VALUES (?1, ?2)",
-                params![replay_path, MELODIA_RULE_VERSION],
+                params![replay_path, melodia_rule_version()],
             )?;
         }
         Ok(())
@@ -129,7 +129,7 @@ impl ScoreDatabase {
              GROUP BY h.replay_path
              ORDER BY MIN(h.played_at)",
         )?;
-        let rows = stmt.query_map([MELODIA_RULE_VERSION], |row| {
+        let rows = stmt.query_map([melodia_rule_version()], |row| {
             Ok(ReplaySlotRecord {
                 chart_sha256: hex_to_hash::<32>(&row.get::<_, String>(0)?)?,
                 ln_policy: ln_policy_from_row(row, 1)?,

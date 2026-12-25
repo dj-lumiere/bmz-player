@@ -195,7 +195,7 @@ fn a_replay_scores_under_the_melodia_windows_and_gauges() {
 #[test]
 fn a_rescored_good_adds_to_the_combo_as_in_live_play() {
     use bmz_core::judge::{Judge, TimingSide};
-    assert_eq!(MELODIA_RULE_VERSION, 5);
+    assert_eq!(melodia_rule_version(), MELODIA_BASE_RULE_VERSION);
     let mut fixture = Fixture::new(CHART);
     // COOL, GOOD, GOOD, COOL.
     let slot = fixture.replay("goods", &[Some(0), Some(-100), Some(100), Some(0)]);
@@ -205,7 +205,8 @@ fn a_rescored_good_adds_to_the_combo_as_in_live_play() {
         bmz_core::lane::KeyMode::K7,
         RuleMode::Melodia,
     );
-    for (i, judge) in [Judge::PGreat, Judge::Good, Judge::Good, Judge::PGreat].into_iter().enumerate()
+    for (i, judge) in
+        [Judge::PGreat, Judge::Good, Judge::Good, Judge::PGreat].into_iter().enumerate()
     {
         live.apply(&bmz_gameplay::judge::model::JudgementEvent {
             note_id: Some(bmz_core::ids::NoteId(i as u32)),
@@ -300,7 +301,7 @@ fn a_rescore_under_new_rules_replaces_the_old_rescored_rows_and_rebuilds_the_bes
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(version, i64::from(MELODIA_RULE_VERSION));
+    assert_eq!(version, i64::from(melodia_rule_version()));
     // No play was counted by any of it.
     assert_eq!(melodia_best(&fixture).play_count, 0);
 }
@@ -508,7 +509,7 @@ fn a_rescore_judges_an_older_melodia_play_again_and_keeps_its_row() {
     };
     assert_eq!(
         versions,
-        vec![("Local".to_string(), 0), ("Rescored".to_string(), MELODIA_RULE_VERSION)]
+        vec![("Local".to_string(), 0), ("Rescored".to_string(), melodia_rule_version())]
     );
     assert_eq!(melodia_best(&fixture).ex_score, 1200);
 }
@@ -889,7 +890,8 @@ fn a_rescored_replay_copy_keeps_the_start_margin_flag() {
 }
 
 /// Two taps on KEY1 in measure 1 (2.0, 3.0 s) and two in measure 2 (4.0, 5.0 s).
-const TWO_MEASURES: &str = "#TITLE Splits fixture\n#BPM 120\n#WAV01 a.wav\n#00111:0101\n#00211:0101\n";
+const TWO_MEASURES: &str =
+    "#TITLE Splits fixture\n#BPM 120\n#WAV01 a.wav\n#00111:0101\n#00211:0101\n";
 
 #[test]
 fn a_rescore_fills_sum_of_best_with_the_best_of_each_measure() {
@@ -934,10 +936,11 @@ fn a_rescore_fills_sum_of_best_from_current_melodia_plays_once() {
         .conn()
         .execute(
             "UPDATE score_history SET melodia_rule_version = ?2 WHERE id = ?1",
-            [live_id, i64::from(MELODIA_RULE_VERSION)],
+            [live_id, i64::from(melodia_rule_version())],
         )
         .unwrap();
-    let key = ScoreKey::with_options(fixture.sha, slot.ln_policy, slot.double_option, RuleMode::Melodia);
+    let key =
+        ScoreKey::with_options(fixture.sha, slot.ln_policy, slot.double_option, RuleMode::Melodia);
     assert_eq!(fixture.score_db.melodia_sum_of_best(key).unwrap(), None);
     let summary = fixture.rescore();
     assert_eq!((summary.splits_filled, summary.rescored), (1, 0), "{summary:?}");
@@ -945,4 +948,17 @@ fn a_rescore_fills_sum_of_best_from_current_melodia_plays_once() {
     assert!(fixture.score_db.melodia_pb_measures(key).unwrap().is_some());
     let again = fixture.rescore();
     assert_eq!(again.splits_filled, 0, "{again:?}");
+}
+
+#[test]
+fn the_default_rule_has_the_base_version_and_a_changed_value_another() {
+    let default = MelodiaRule::default();
+    assert_eq!(rule_version_of(&default), MELODIA_BASE_RULE_VERSION);
+    let grace = MelodiaRule { long_note_end_grace_ms: 100, ..default.clone() };
+    let mut gauge = default.clone();
+    gauge.gauge.hard.miss = 8.0;
+    let versions = [rule_version_of(&grace), rule_version_of(&gauge)];
+    assert!(versions.iter().all(|version| *version >= MELODIA_CUSTOM_RULE_VERSIONS));
+    assert_ne!(versions[0], versions[1]);
+    assert_eq!(rule_version_of(&grace), versions[0]);
 }

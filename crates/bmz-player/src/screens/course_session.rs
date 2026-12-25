@@ -196,8 +196,9 @@ impl ActiveCourseSession {
         };
         let total_ex_score: u32 =
             self.entry_results.iter().map(|r| r.finished.result.score.ex_score()).sum();
-        // The most a note gives is 2 in the EX score and 300 in the Melodia score.
-        let per_note = if self.rule_mode == RuleMode::Melodia { 300 } else { 2 };
+        // The most a note gives is 2 in the EX score and a COOL in the Melodia score.
+        let per_note =
+            if self.rule_mode == RuleMode::Melodia { bmz_gameplay::grade::cool_score() } else { 2 };
         let max_ex_score: u32 = total_notes.saturating_mul(per_note);
         let course_max_combo =
             self.entry_results.iter().map(|r| r.finished.course_max_combo).max().unwrap_or(0);

@@ -134,7 +134,7 @@ pub fn random_select_items_from_items(
 fn refresh_pick_gain(row: &SelectChartRow) -> Option<u32> {
     let chart = row.chart.as_ref()?;
     let score = row.best_score.as_ref().filter(|score| score.numeric_score_available)?;
-    let max = (chart.total_notes + row.melodia_ticks) * bmz_gameplay::grade::COOL_SCORE;
+    let max = (chart.total_notes + row.melodia_ticks) * bmz_gameplay::grade::cool_score();
     bmz_gameplay::grade::refresh_gain(score.ex_score, score.melodia_sum_of_best?, max)
 }
 

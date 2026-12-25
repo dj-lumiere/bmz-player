@@ -85,6 +85,7 @@ pub fn direct_worker_entry(args: &[String]) -> Option<ExitCode> {
         // come from the coordinator's snapshot.
         let paths = crate::paths::resolve_app_paths()?;
         let _logging = initialize_worker_logging(&paths)?;
+        crate::melodia_rule_file::load(&paths);
         crate::archive_resources::install_fallback();
         let inputs =
             inputs.prepare(&options).map_err(|error| DirectFailure(format!("{error:#}")))?;

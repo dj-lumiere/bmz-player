@@ -1,5 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+pub mod melodia;
+pub use melodia::{
+    MelodiaGaugeDamage, MelodiaGaugeRule, MelodiaRule, melodia_rule, set_melodia_rule,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum RuleMode {

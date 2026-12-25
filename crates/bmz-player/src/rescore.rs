@@ -20,6 +20,7 @@ use bmz_audio::queue::ScheduledSoundQueue;
 use bmz_chart::model::PlayableChart;
 use bmz_core::lane::KeyMode;
 use bmz_gameplay::input::backend::NullInputBackend;
+use bmz_gameplay::rule::MelodiaRule;
 use bmz_gameplay::rule::RuleMode;
 use bmz_gameplay::session::{PlayState, advance_offline_session_frame};
 
@@ -196,9 +197,35 @@ pub fn spawn_melodia_max_backfill(
     });
 }
 
-/// The Melodia rule version a rescored row is judged under. Bump it when the rule changes, and
-/// the next rescore drops the rows of the older version and judges their replays again.
-pub const MELODIA_RULE_VERSION: i32 = 5;
+/// The version of the built-in Melodia rule. Bump it when the rule changes, also a default value,
+/// and the next rescore drops the rows of other versions and judges their replays again.
+pub const MELODIA_BASE_RULE_VERSION: i32 = 6;
+
+/// Versions of changed rule values start here, above every base version.
+pub const MELODIA_CUSTOM_RULE_VERSIONS: i32 = 1_000_000;
+
+/// The version records are stamped with under the rule of this process.
+pub fn melodia_rule_version() -> i32 {
+    static VERSION: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *VERSION.get_or_init(|| rule_version_of(bmz_gameplay::rule::melodia_rule()))
+}
+
+/// The base version for the default values, else a hash of the values that is the same on every
+/// run and platform (FNV-1a over the base version and the values as JSON).
+pub fn rule_version_of(rule: &MelodiaRule) -> i32 {
+    if *rule == MelodiaRule::default() {
+        return MELODIA_BASE_RULE_VERSION;
+    }
+    let text = format!(
+        "{MELODIA_BASE_RULE_VERSION}:{}",
+        serde_json::to_string(rule).expect("the rule is plain data")
+    );
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    });
+    let span = (i32::MAX - MELODIA_CUSTOM_RULE_VERSIONS) as u64;
+    MELODIA_CUSTOM_RULE_VERSIONS + (hash % span) as i32
+}
 
 /// Removes the replay files that nothing references any more.
 fn remove_unreferenced_files(ctx: &RescoreContext<'_>, relative: &[String]) {
@@ -242,7 +269,7 @@ pub struct RescoreContext<'a> {
     pub profile: &'a ProfileConfig,
 }
 
-/// Rescores every stored single-chart replay of another rule, Melodia plays of an older
+/// Rescores every stored single-chart replay of another rule, Melodia plays of another
 /// rule version, and every course stage replay. `progress` gets (done, total) and
 /// `cancel` is read between replays.
 pub fn rescore_all(
@@ -258,16 +285,16 @@ pub fn rescore_all(
     if let Err(error) = recorded {
         tracing::warn!(error = %format!("{error:#}"), "could not record the Melodia chart maxima");
     }
-    // Rows an earlier rescore wrote under older rules are dropped first. The bests are built
+    // Rows an earlier rescore wrote under other rules are dropped first. The bests are built
     // again from the plays that remain, and a rescore cancelled later leaves a consistent
     // database: every row that is there is whole, only fewer replays are judged yet.
-    let stale = ctx.score_db.stale_rescored_row_ids(MELODIA_RULE_VERSION)?;
+    let stale = ctx.score_db.stale_rescored_row_ids(melodia_rule_version())?;
     let freed = ctx.score_db.drop_rescored_rows(&stale)?;
     remove_unreferenced_files(ctx, &freed);
     let mut slots =
         ctx.score_db.replay_slots_to_rescore(RuleMode::Melodia, LnScorePolicy::ForceHcn)?;
-    // Melodia plays of an older rule version are judged again too. Their own rows stay.
-    let old_plays = ctx.score_db.old_version_melodia_replays(MELODIA_RULE_VERSION)?;
+    // Melodia plays of another rule version are judged again too. Their own rows stay.
+    let old_plays = ctx.score_db.old_version_melodia_replays(melodia_rule_version())?;
     slots.extend(
         old_plays.into_iter().filter(|play| ctx.paths.root_dir.join(&play.replay_path).is_file()),
     );

@@ -330,7 +330,7 @@ impl ScoreDatabase {
                       WHERE s.chart_sha256 = b.chart_sha256 AND s.ln_policy = b.ln_policy
                         AND s.double_option = b.double_option AND b.rule_mode = 'Melodia'
                         AND s.rule_version = {})",
-                    crate::rescore::MELODIA_RULE_VERSION
+                    crate::rescore::melodia_rule_version()
                 )
             } else {
                 "NULL".to_string()

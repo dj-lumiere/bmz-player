@@ -458,7 +458,7 @@ fn update_course_combo_state(session: &mut GameSession, event: &JudgementEvent) 
     }
 }
 
-/// A Melodia long note tick. Held is a COOL worth 100 that recovers like a COOL, not held
+/// A Melodia long note tick. Held is a COOL that recovers like a COOL, not held
 /// is a MISS worth 0 that costs half a BAD of gauge, as a mine does.
 fn apply_melodia_hold(
     session: &mut GameSession,
@@ -489,7 +489,7 @@ fn apply_melodia_hold(
     if session.state != PlayState::Failed
         && let Some(splits) = session.score.splits.as_mut()
     {
-        splits.record(event.time, if held { crate::score::PART_SCORE } else { 0 });
+        splits.record(event.time, if held { crate::grade::cool_score() } else { 0 });
     }
     session.score.apply_part(held);
     update_course_combo_state(session, &tick);

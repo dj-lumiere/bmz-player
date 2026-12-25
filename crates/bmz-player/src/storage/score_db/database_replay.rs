@@ -193,11 +193,12 @@ impl ScoreDatabase {
             .map_err(Into::into)
     }
 
-    /// Rescored Melodia rows judged under an older rule version than `version`.
+    /// Rescored Melodia rows judged under another rule version than `version`. A changed rule
+    /// value gives a version that can be higher or lower than the one before.
     pub fn stale_rescored_row_ids(&self, version: i32) -> Result<Vec<i64>> {
         let mut stmt = self.conn.prepare(
             "SELECT id FROM score_history
-             WHERE source_kind = 'Rescored' AND rule_mode = 'Melodia' AND melodia_rule_version < ?1",
+             WHERE source_kind = 'Rescored' AND rule_mode = 'Melodia' AND melodia_rule_version <> ?1",
         )?;
         let rows = stmt.query_map([version], |row| row.get::<_, i64>(0))?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)

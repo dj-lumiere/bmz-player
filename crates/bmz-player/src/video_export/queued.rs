@@ -49,6 +49,7 @@ pub fn queued_worker_entry(args: &[String]) -> Option<ExitCode> {
             );
         }
         let _logging = initialize_worker_logging(&paths)?;
+        crate::melodia_rule_file::load(&paths);
         let crate::cli::Command::Export(options) = invocation.command else { unreachable!() };
         let workspace = request.workspace.context("video export needs a staging folder")?;
         run_with_snapshot(

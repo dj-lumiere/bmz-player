@@ -295,7 +295,7 @@ fn insert_course_score_rows(
     // A course played here was judged under the current Melodia rule.
     if record.rule_mode == RuleMode::Melodia && replay_source_kind == "Local" && !replay_only {
         tx.prepare_cached("UPDATE course_scores SET melodia_rule_version = ?1 WHERE id = ?2")?
-            .execute(params![crate::rescore::MELODIA_RULE_VERSION, course_score_id])?;
+            .execute(params![crate::rescore::melodia_rule_version(), course_score_id])?;
     }
 
     for chart in &record.charts {

@@ -2,7 +2,7 @@
 //! play was judged under.
 
 use super::*;
-use crate::rescore::MELODIA_RULE_VERSION;
+use crate::rescore::melodia_rule_version;
 use crate::storage::score_db::{ScoreDatabase, ScoreHistoryEntry, ScoreSourceKind};
 
 /// How many plays the list shows.
@@ -43,7 +43,7 @@ pub(super) fn build_play_history_section(
         .id_salt("select_play_history")
         .show(ui, |ui| {
             if melodia {
-                ui.label(tr!(text, "melodia-rule-version", "version" => MELODIA_RULE_VERSION));
+                ui.label(tr!(text, "melodia-rule-version", "version" => melodia_rule_version()));
                 ui.small(tr!(text, "play-history-version-help"));
             }
             let Some(rows) = &history.rows else {

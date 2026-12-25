@@ -18,7 +18,7 @@ fn scoring_rules(ui: &mut egui::Ui, play: &mut PlayDefaultsConfig, text: Localiz
         ui.small(tr!(
             text,
             "melodia-rule-version",
-            "version" => crate::rescore::MELODIA_RULE_VERSION
+            "version" => crate::rescore::melodia_rule_version()
         ));
     }
     if matches!(play.rule_mode, RuleMode::Lr2 | RuleMode::Melodia) {

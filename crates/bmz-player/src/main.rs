@@ -251,6 +251,8 @@ async fn main() -> ExitCode {
         tracing::warn!(%error, "startup logging settings could not be read; using defaults");
     }
 
+    bmz_player::melodia_rule_file::load(&app_paths);
+
     let result = match command {
         Command::Monitors | Command::AudioProbe(_) | Command::Data(_) => {
             unreachable!("handled before bootstrap")

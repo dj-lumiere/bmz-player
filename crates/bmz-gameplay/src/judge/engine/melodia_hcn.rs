@@ -1,6 +1,6 @@
 //! Melodia long notes. There is one kind. The head is judged like a normal note by the standard
-//! engine. The ticks, on the 1/4 beat grid at least 100 ms apart, are judged here from the key
-//! state: held is a COOL worth 100, not held is a MISS worth 0. They come out as
+//! engine. The ticks, on a beat grid (by default 1/4 beat, at least 100 ms apart), are judged here
+//! from the key state: held is a COOL, not held is a MISS worth 0. They come out as
 //! `HoldGaugeEvent`s. The end has no judgement at all.
 
 use bmz_chart::timing::{TICKS_PER_BEAT, TimingMap};
@@ -8,13 +8,7 @@ use bmz_core::time::ChartTick;
 
 use super::*;
 use crate::judge::model::{HoldGaugeEvent, MelodiaHold};
-
-/// A release this close to the end counts as held to the end (100 ms of wall time).
-const GRACE_US: i64 = 100_000;
-/// Ticks fall on every 1/4 beat of the absolute chart grid.
-const TICK_GRID: u64 = TICKS_PER_BEAT as u64 / 4;
-/// A tick closer than this to the head or to the tick before it is dropped.
-pub const MIN_TICK_SPACING_US: i64 = 100_000;
+use crate::rule::melodia_rule;
 
 /// The tick times of a long note from `start_tick` to `end_tick`, for the engine and for the
 /// note counts. `start_time` is the head's time.
@@ -27,11 +21,15 @@ pub fn melodia_tick_times(
     let start_at = timing.tick_to_time(start_tick);
     let mut ticks = Vec::new();
     let mut last = start_time.0;
-    let mut k = start_tick.0 / TICK_GRID + 1;
-    while k * TICK_GRID <= end_tick.0 {
-        let at = timing.tick_to_time(ChartTick(k * TICK_GRID));
+    let rule = melodia_rule();
+    // Ticks fall on the beat grid of the whole chart.
+    let grid = (u64::from(TICKS_PER_BEAT) / u64::from(rule.ticks_per_beat)).max(1);
+    let spacing_us = i64::from(rule.min_tick_spacing_ms) * 1_000;
+    let mut k = start_tick.0 / grid + 1;
+    while k * grid <= end_tick.0 {
+        let at = timing.tick_to_time(ChartTick(k * grid));
         let time = start_time.0 + (at.0 - start_at.0);
-        if time - last >= MIN_TICK_SPACING_US {
+        if time - last >= spacing_us {
             ticks.push(TimeUs(time));
             last = time;
         }
@@ -111,7 +109,7 @@ struct Pair {
     /// Ticks that came due before the head was judged.
     pending: Vec<TimeUs>,
     head: Head,
-    /// The key was let go in the last 100 ms, so it counts as held to the end.
+    /// The key was let go in the grace before the end, so it counts as held to the end.
     released_in_grace: bool,
     done: bool,
 }
@@ -206,9 +204,13 @@ impl JudgeEngine {
         self.melodia_hcn.auto_end = enabled;
     }
 
-    /// The last 100 ms of a long note in chart time: the playback rate widens it like the other windows.
+    /// The grace before the end of a long note in chart time: the playback rate widens it like the
+    /// other windows.
     fn melodia_grace_us(&self) -> i64 {
-        self.core.window_set.long_note_end.fast_bands.map_or(GRACE_US, |bands| bands[0])
+        self.core.window_set.long_note_end.fast_bands.map_or_else(
+            || i64::from(melodia_rule().long_note_end_grace_ms) * 1_000,
+            |bands| bands[0],
+        )
     }
 
     /// Whether a press on `lane` at `time` only grabs a running long note again.
@@ -277,7 +279,7 @@ impl JudgeEngine {
         }
     }
 
-    /// The key state after an input. A release in the last 100 ms still counts as held to the end.
+    /// The key state after an input. A release in the grace still counts as held to the end.
     pub(super) fn melodia_hcn_input(&mut self, input: InputEvent, _outcome: &mut JudgeOutcome) {
         let grace = self.melodia_grace_us();
         let lane = input.lane;

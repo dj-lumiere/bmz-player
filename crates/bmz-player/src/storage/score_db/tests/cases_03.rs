@@ -518,7 +518,7 @@ fn dropping_rescored_rows_of_more_keys_than_the_expression_depth_limit_works() {
     real.rule_mode = "Melodia".into();
     let real_id = db.insert_score(&real).unwrap();
 
-    let stale = db.stale_rescored_row_ids(crate::rescore::MELODIA_RULE_VERSION + 1).unwrap();
+    let stale = db.stale_rescored_row_ids(crate::rescore::melodia_rule_version() + 1).unwrap();
     assert_eq!(stale.len(), count as usize);
     db.drop_rescored_rows(&stale).unwrap();
 

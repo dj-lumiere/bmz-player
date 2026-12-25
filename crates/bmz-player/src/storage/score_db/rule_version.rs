@@ -1,7 +1,7 @@
 //! The Melodia rule version of records. Bests and lamps come only from the current version.
 
 use super::*;
-use crate::rescore::MELODIA_RULE_VERSION;
+use crate::rescore::{MELODIA_CUSTOM_RULE_VERSIONS, melodia_rule_version};
 
 /// SQL to append to a WHERE clause over `alias`, a `score_history` or `course_scores` row.
 /// Rows of an older Melodia version do not pass. Rows of other rules always pass. A database
@@ -12,9 +12,10 @@ pub(crate) fn current_rule_condition(conn: &Connection, alias: &str) -> String {
     {
         return String::new();
     }
+    let version = melodia_rule_version();
     format!(
         " AND ({alias}.rule_mode <> 'Melodia' OR {alias}.melodia_rule_version =
-            COALESCE((SELECT version FROM melodia_best_version WHERE id = 1), {MELODIA_RULE_VERSION}))"
+            COALESCE((SELECT version FROM melodia_best_version WHERE id = 1), {version}))"
     )
 }
 
@@ -27,6 +28,13 @@ pub(crate) fn sync_melodia_bests(conn: &mut Connection, version: i32) -> Result<
         .optional()?;
     if built == Some(version) {
         return Ok(false);
+    }
+    // Changed rule values can change the score and tick count of a chart, so the recorded chart
+    // maxima are counted again when going to or from such values.
+    if version >= MELODIA_CUSTOM_RULE_VERSIONS
+        || built.is_some_and(|built| built >= MELODIA_CUSTOM_RULE_VERSIONS)
+    {
+        tx.execute("DELETE FROM melodia_chart_max", [])?;
     }
     tx.execute(
         "INSERT INTO melodia_best_version (id, version) VALUES (1, ?1)
@@ -68,7 +76,7 @@ pub(crate) fn sync_melodia_bests(conn: &mut Connection, version: i32) -> Result<
 }
 
 impl ScoreDatabase {
-    /// The replays of real Melodia plays judged under an older rule version. A rescore judges
+    /// The replays of real Melodia plays judged under another rule version. A rescore judges
     /// them again and keeps the old rows. Course stages are left out here, they come from
     /// [`Self::course_stage_replays_to_rescore`].
     pub fn old_version_melodia_replays(&self, version: i32) -> Result<Vec<ReplaySlotRecord>> {
@@ -77,7 +85,7 @@ impl ScoreDatabase {
              FROM score_history h
              WHERE h.rule_mode = 'Melodia' AND h.source_kind = 'Local' AND h.autoplay = 0
                AND h.assist_mask = 0 AND h.normal_best_eligible = 1 AND h.replay_path <> ''
-               AND h.melodia_rule_version < ?1 AND h.course_score_id IS NULL
+               AND h.melodia_rule_version <> ?1 AND h.course_score_id IS NULL
                AND NOT EXISTS (SELECT 1 FROM score_history_course_stages s
                                WHERE s.score_history_id = h.id)
              ORDER BY h.played_at, h.id",

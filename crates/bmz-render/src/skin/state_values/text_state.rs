@@ -736,5 +736,5 @@ pub(super) const SELECT_TARGET_NAMES: [&str; 13] = [
 
 /// The Melodia rule is active, on every screen (its score is 300 a note).
 fn melodia_rule(state: Option<&SkinDrawState>) -> bool {
-    state.is_some_and(|state| state.score_per_note == crate::skin::melodia_skin::MELODIA_SCORE_PER_NOTE)
+    state.is_some_and(|state| state.score_per_note == crate::skin::melodia_skin::melodia_score_per_note())
 }

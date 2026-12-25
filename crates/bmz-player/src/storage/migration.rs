@@ -112,7 +112,7 @@ pub fn migrate_score_db(path: &Path) -> Result<()> {
     let mut conn = Connection::open(path)?;
     configure_connection(&conn)?;
     run_score_migrations(&mut conn)?;
-    super::score_db::sync_melodia_bests(&mut conn, crate::rescore::MELODIA_RULE_VERSION)?;
+    super::score_db::sync_melodia_bests(&mut conn, crate::rescore::melodia_rule_version())?;
     let network_db = path.with_file_name("network.db");
     reserve_history_ids_referenced_by_network_db(&conn, &network_db).with_context(|| {
         format!(

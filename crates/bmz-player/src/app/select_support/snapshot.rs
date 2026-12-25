@@ -414,8 +414,12 @@ fn select_chart_snapshot(
             chart.map_or(0, |chart| chart.judge_percent(context.profile.play.rule_mode)),
         ),
         total_notes: scored_total_notes,
-        // Every note is worth 300, so the most is 300 times the note count.
-        melodia_max_score: if melodia { scored_total_notes * 300 } else { 0 },
+        // Every note is worth a COOL, so the most is that times the note count.
+        melodia_max_score: if melodia {
+            scored_total_notes * bmz_gameplay::grade::cool_score()
+        } else {
+            0
+        },
         melodia_ticks: row.melodia_ticks,
         melodia_sum_of_best: score.and_then(|score| score.melodia_sum_of_best),
         initial_bpm: chart.map(|chart| chart.initial_bpm).unwrap_or(0.0),

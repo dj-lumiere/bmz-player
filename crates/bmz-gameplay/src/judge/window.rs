@@ -1,3 +1,4 @@
+use crate::rule::melodia_rule;
 use bmz_chart::model::{JudgeRankEvent, JudgeRankKind, JudgeRankSpec};
 use bmz_core::lane::KeyMode;
 
@@ -301,10 +302,7 @@ pub fn judge_window_from_chart_rank_for_rule_mode(
     )
 }
 
-pub const fn note_judge_window_for_rule_mode(
-    key_mode: KeyMode,
-    rule_mode: RuleMode,
-) -> JudgeWindow {
+pub fn note_judge_window_for_rule_mode(key_mode: KeyMode, rule_mode: RuleMode) -> JudgeWindow {
     match rule_mode {
         RuleMode::Beatoraja => beatoraja_note_judge_window_for_keymode(key_mode),
         RuleMode::Lr2Oraja => lr2oraja_note_judge_window(),
@@ -318,7 +316,7 @@ pub const fn note_judge_window_for_rule_mode(
     }
 }
 
-pub const fn judge_windows_for_keymode_and_rule_mode(
+pub fn judge_windows_for_keymode_and_rule_mode(
     key_mode: KeyMode,
     rule_mode: RuleMode,
 ) -> JudgeWindows {
@@ -817,7 +815,7 @@ pub enum DxPopJudgeRevision {
 }
 
 /// リプレイ再生時の DX MODE POP は記録時の判定窓を使う。
-pub const fn replay_judge_windows_for_keymode_and_rule_mode(
+pub fn replay_judge_windows_for_keymode_and_rule_mode(
     key_mode: KeyMode,
     rule_mode: RuleMode,
     dx_pop_revision: DxPopJudgeRevision,
@@ -1012,9 +1010,10 @@ fn apply_band_rates(window: JudgeWindow, rates: [u16; 3]) -> JudgeWindow {
     }
 }
 
-/// The Melodia wider judge: COOL 45, GREAT 120, GOOD 195, BAD 270 ms from the normal widths.
+/// The Melodia wider judge, by default COOL 45, GREAT 120, GOOD 195, BAD 270 ms.
 fn melodia_wide_window(window: JudgeWindow) -> JudgeWindow {
-    let wide = |us: i64| us * 3 / 2;
+    let percent = i64::from(melodia_rule().wide_judge_percent);
+    let wide = |us: i64| us * percent / 100;
     JudgeWindow {
         pgreat_us: wide(window.pgreat_us),
         great_us: wide(window.great_us),
@@ -1027,31 +1026,46 @@ fn melodia_wide_window(window: JudgeWindow) -> JudgeWindow {
 }
 
 /// The one COOL half window of the Melodia rule in microseconds.
-pub const MELODIA_COOL_US: i64 = 30_000;
-
-/// Melodia note window: COOL 30, GREAT 80, GOOD 130, BAD 180 ms. A press outside it is an EMPTY.
-pub const fn melodia_note_judge_window() -> JudgeWindow {
-    JudgeWindow::symmetric(MELODIA_COOL_US, 80_000, 130_000, 180_000, 0, 0)
+pub fn melodia_cool_us() -> i64 {
+    i64::from(melodia_rule().cool_ms) * 1_000
 }
 
-/// Melodia long note ends: held until 100 ms before the end is a COOL, an earlier release is a BAD.
-pub const fn melodia_judge_windows() -> JudgeWindows {
+/// Melodia note window, by default COOL 30, GREAT 80, GOOD 130, BAD 180 ms. A press outside it
+/// is an EMPTY.
+pub fn melodia_note_judge_window() -> JudgeWindow {
+    let rule = melodia_rule();
+    let us = |ms: u32| i64::from(ms) * 1_000;
+    JudgeWindow::symmetric(
+        us(rule.cool_ms),
+        us(rule.great_ms),
+        us(rule.good_ms),
+        us(rule.bad_ms),
+        0,
+        0,
+    )
+}
+
+/// Melodia long note ends. `fast_bands` carries the grace before the end, so that the playback
+/// rate widens it like the other windows.
+pub fn melodia_judge_windows() -> JudgeWindows {
+    let rule = melodia_rule();
+    let grace = i64::from(rule.long_note_end_grace_ms) * 1_000;
     const UNBOUNDED_US: i64 = 1 << 40;
-    const END: JudgeWindow = JudgeWindow {
+    let end = JudgeWindow {
         pgreat_us: UNBOUNDED_US,
         great_us: UNBOUNDED_US,
         good_us: UNBOUNDED_US,
         bad_fast_us: UNBOUNDED_US,
-        bad_slow_us: 180_000,
+        bad_slow_us: i64::from(rule.bad_ms) * 1_000,
         empty_poor_fast_us: 0,
         empty_poor_slow_us: 0,
-        fast_bands: Some([100_000, 100_000, 100_000]),
+        fast_bands: Some([grace; 3]),
     };
     JudgeWindows {
         note: melodia_note_judge_window(),
         scratch: melodia_note_judge_window(),
-        long_note_end: END,
-        long_scratch_end: END,
+        long_note_end: end,
+        long_scratch_end: end,
         long_note_end_fast: None,
         long_scratch_end_fast: None,
         long_note_release_margin_us: 0,
@@ -1082,10 +1096,10 @@ fn melodia_judge_rank_spec_to_percent(spec: Option<JudgeRankSpec>) -> i32 {
     }
 }
 
-/// The Melodia rule has one judge. COOL is 30 ms for every chart and every rank value, so the
+/// The Melodia rule has one judge. COOL is the same for every chart and every rank value, so the
 /// rank percent is ignored. The playback rate scaling is applied on top by the caller.
 fn melodia_ranked_window(base: JudgeWindow, _percent: i32) -> JudgeWindow {
-    JudgeWindow { pgreat_us: MELODIA_COOL_US.min(base.great_us), fast_bands: None, ..base }
+    JudgeWindow { pgreat_us: melodia_cool_us().min(base.great_us), fast_bands: None, ..base }
 }
 
 #[cfg(test)]

@@ -437,7 +437,7 @@ pub(super) fn apply_result_summary_lua_load_state(
     // Asset #IF branches must see the finished chart and score before decoding.
     // Share difficulty conversion and rank boundaries with Result rendering.
     let result_state = bmz_render::skin::SkinDrawState {
-        score_per_note: if summary.melodia { 300 } else { 2 },
+        score_per_note: if summary.melodia { bmz_gameplay::grade::cool_score() } else { 2 },
         melodia_max_score: summary.melodia_max_score,
         melodia_judged_max: summary.melodia_max_score,
         melodia_ticks: summary.melodia_ticks,
@@ -483,7 +483,11 @@ pub(super) fn apply_result_summary_lua_load_state(
                 summary.total_notes
             },
             if summary.melodia {
-                if summary.melodia_max_score % 100 == 0 && summary.melodia_max_score > 0 { 100 } else { 300 }
+                if summary.melodia_max_score % 100 == 0 && summary.melodia_max_score > 0 {
+                    100
+                } else {
+                    bmz_gameplay::grade::cool_score()
+                }
             } else {
                 2
             },

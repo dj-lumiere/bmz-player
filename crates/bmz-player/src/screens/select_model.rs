@@ -378,7 +378,7 @@ impl SelectFolderSummary {
         let score_index = score
             .filter(|score| score.numeric_score_available)
             .and_then(|score| {
-                let per_note = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia { 300 } else { 2 };
+                let per_note = if rule_mode == bmz_gameplay::rule::RuleMode::Melodia { bmz_gameplay::grade::cool_score() } else { 2 };
                 // The exact Melodia maximum, in units of 100, when the chart's is known.
                 match score.melodia_max_score.filter(|max| *max > 0 && max % 100 == 0) {
                     Some(max) if rule_mode == bmz_gameplay::rule::RuleMode::Melodia => {

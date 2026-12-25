@@ -39,21 +39,26 @@ pub fn gauge_definitions_for_rule_mode_and_keymode(
     }
 }
 
-/// Melodia gauges: all survival, start at 100% and fail at 0%. Every judgement gives the same
-/// recovery (COOL 0.16, GREAT 0.16, GOOD 0.04 points) and the chart's TOTAL is not used.
-/// BAD and MISS damage follows the gauge type. HAZARD is EX-HARD with no recovery at all.
+/// Melodia gauges: all survival, start at 100% and fail at 0%. The values come from
+/// [`melodia_rule`]. Every judgement gives a fixed recovery and the chart's TOTAL is not used.
+/// BAD and MISS damage follows the gauge type. By default HAZARD is EX-HARD with no recovery and
 /// A-EZ, EZ, NM and HD take half of every damage while below 30%.
 pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
+    let rule = &crate::rule::melodia_rule().gauge;
+    let line = rule.half_damage_below as f32;
+    let scale = rule.half_damage_scale as f32;
+    // A definition holds its damage scale lines for the whole run, like the built-in tables.
+    static HALF_DAMAGE: std::sync::OnceLock<[(f32, f32); 1]> = std::sync::OnceLock::new();
+    let guts: &'static [(f32, f32)] = HALF_DAMAGE.get_or_init(|| [(line, scale)]);
     let mut definitions = gauge_definition_table(GaugeProperty::SevenKeys).to_vec();
     for definition in &mut definitions {
-        let (bad, miss, halves) = match definition.gauge_type {
-            GaugeType::AssistEasy => (0.75, 1.25, true),
-            GaugeType::Easy => (1.5, 2.5, true),
-            GaugeType::Normal | GaugeType::Class => (3.0, 5.0, true),
-            GaugeType::Hard | GaugeType::ExClass => (5.0, 9.0, true),
-            GaugeType::ExHard | GaugeType::ExHardClass => (10.0, 18.0, false),
-            // HAZARD is EX-HARD without any recovery.
-            GaugeType::Hazard => (10.0, 18.0, false),
+        let damage = match definition.gauge_type {
+            GaugeType::AssistEasy => rule.assist_easy,
+            GaugeType::Easy => rule.easy,
+            GaugeType::Normal | GaugeType::Class => rule.normal,
+            GaugeType::Hard | GaugeType::ExClass => rule.hard,
+            GaugeType::ExHard | GaugeType::ExHardClass => rule.ex_hard,
+            GaugeType::Hazard => rule.hazard,
         };
         let empty = 0.0;
         // The order is EASY > GRACE > ASSIST: a GRACE (A-EZ) clear takes the LIGHT ASSIST EASY
@@ -67,12 +72,23 @@ pub(super) fn melodia_gauge_definitions() -> Vec<GaugeDefinition> {
         definition.init = 100.0;
         definition.border = 0.0;
         definition.death = 0.0;
-        let recovery = if definition.gauge_type == GaugeType::Hazard { [0.0; 3] } else { [0.16, 0.16, 0.04] };
-        definition.values = [recovery[0], recovery[1], recovery[2], -bad, -miss, empty];
+        let recovery = if damage.recovers {
+            [rule.cool_recovery, rule.great_recovery, rule.good_recovery].map(|value| value as f32)
+        } else {
+            [0.0; 3]
+        };
+        definition.values = [
+            recovery[0],
+            recovery[1],
+            recovery[2],
+            -damage.bad as f32,
+            -damage.miss as f32,
+            empty,
+        ];
         if definition.gauge_type == GaugeType::Hazard {
             definition.clear_type = Some(ClearType::HazardClear);
         }
-        definition.guts = if halves { &[(30.0, 0.5)] } else { &[] };
+        definition.guts = if damage.half_damage { guts } else { &[] };
     }
     definitions
 }

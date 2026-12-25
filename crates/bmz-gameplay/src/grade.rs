@@ -1,11 +1,23 @@
-//! The twelve Melodia grades, picked from the accuracy `score / (300 * notes)`.
+//! The twelve Melodia grades, picked from the accuracy `score / (COOL score * notes)`.
 
-/// Score of a COOL, GREAT and GOOD in the Melodia rule.
-pub const COOL_SCORE: u32 = 300;
-pub const GREAT_SCORE: u32 = 150;
-pub const GOOD_SCORE: u32 = 41;
+/// Score of a COOL in the Melodia rule, 300 by default. A held long note tick is worth the same.
+pub fn cool_score() -> u32 {
+    melodia_rule().cool_score
+}
+
+/// Score of a GREAT, 150 by default.
+pub fn great_score() -> u32 {
+    melodia_rule().great_score
+}
+
+/// Score of a GOOD, 41 by default.
+pub fn good_score() -> u32 {
+    melodia_rule().good_score
+}
 
 /// Result grade from best to worst. S is every note COOL.
+use crate::rule::melodia_rule;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MelodiaGrade {
     S,
@@ -94,12 +106,12 @@ pub fn border_score(percent: u32, max_score: u32) -> u32 {
 }
 
 /// The score of a judge in the Melodia rule.
-pub const fn judge_score(judge: bmz_core::judge::Judge) -> u32 {
+pub fn judge_score(judge: bmz_core::judge::Judge) -> u32 {
     use bmz_core::judge::Judge;
     match judge {
-        Judge::PGreat => COOL_SCORE,
-        Judge::Great => GREAT_SCORE,
-        Judge::Good => GOOD_SCORE,
+        Judge::PGreat => cool_score(),
+        Judge::Great => great_score(),
+        Judge::Good => good_score(),
         _ => 0,
     }
 }

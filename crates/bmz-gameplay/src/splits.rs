@@ -2,7 +2,7 @@
 //!
 //! PERSONAL BEST is the best score. SUM OF BEST adds up the best score ever made in each measure
 //! (bar line to bar line). BEST POSSIBLE is the score now plus what each measure can still give,
-//! capped at its best. MAX POSSIBLE is the score now plus 300 for every note and tick not judged.
+//! capped at its best. MAX POSSIBLE is the score now plus a COOL for every note and tick not judged.
 //! A stored best array holds one score per measure and -1 for a measure no play has finished.
 
 use bmz_chart::model::PlayableChart;
@@ -10,7 +10,7 @@ use bmz_core::judge::Judge;
 use bmz_core::lane::LANE_COUNT;
 use bmz_core::time::TimeUs;
 
-use crate::grade::{COOL_SCORE, GOOD_SCORE, GREAT_SCORE};
+use crate::grade::{cool_score, good_score, great_score};
 
 /// Marks a measure that no play has finished.
 pub const UNPLAYED: i32 = -1;
@@ -18,9 +18,9 @@ pub const UNPLAYED: i32 = -1;
 /// The score a Melodia judgement gives a measure.
 pub fn points(judge: Judge) -> u32 {
     match judge {
-        Judge::PGreat => COOL_SCORE,
-        Judge::Great => GREAT_SCORE,
-        Judge::Good => GOOD_SCORE,
+        Judge::PGreat => cool_score(),
+        Judge::Great => great_score(),
+        Judge::Good => good_score(),
         _ => 0,
     }
 }
@@ -41,7 +41,7 @@ pub struct MeasureSplits {
 }
 
 impl MeasureSplits {
-    /// The measures of a chart and what each gives: 300 for every scored note, long note head and
+    /// The measures of a chart and what each gives: a COOL for every scored note, long note head and
     /// tick in it. A tick counts for the measure of its time. Lanes in `excluded` are left out, and so
     /// are lanes the chart's key mode does not play (a 4K chart may carry notes on a 7K lane that are
     /// never judged, and counting them would leave their measures unfinished in every play).
@@ -74,14 +74,14 @@ impl MeasureSplits {
             for note in notes {
                 if note.kind.is_scored_head() && !chart.is_free_zone_inner(note.id) {
                     let m = splits.measure_of(note.time);
-                    splits.max[m] += COOL_SCORE;
+                    splits.max[m] += cool_score();
                 }
             }
         }
         for (lane, time) in crate::judge::engine::melodia_long_tick_times(chart) {
             if !excluded[lane.index()] {
                 let m = splits.measure_of(time);
-                splits.max[m] += COOL_SCORE;
+                splits.max[m] += cool_score();
             }
         }
         splits
@@ -96,7 +96,7 @@ impl MeasureSplits {
     pub fn record(&mut self, time: TimeUs, points: u32) {
         let m = self.measure_of(time);
         self.score[m] += points;
-        self.judged[m] += COOL_SCORE;
+        self.judged[m] += cool_score();
     }
 
     /// The score of each measure this play finished (every note and tick in it judged), -1 for the rest.
@@ -106,7 +106,7 @@ impl MeasureSplits {
             .collect()
     }
 
-    /// MAX POSSIBLE: the score now plus 300 for every note and tick not judged yet.
+    /// MAX POSSIBLE: the score now plus a COOL for every note and tick not judged yet.
     /// `closed` (the play failed or stopped counting) leaves the score.
     pub fn max_possible(&self, closed: bool) -> u32 {
         let made: u32 = self.score.iter().sum();

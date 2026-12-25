@@ -7,9 +7,6 @@ use crate::gauge::GaugeState;
 use crate::judge::model::JudgementEvent;
 use crate::rule::RuleMode;
 
-/// What a held long note tick gives in the Melodia rule, the same as a COOL.
-pub const PART_SCORE: u32 = 300;
-
 /// Returns the number of judgement events that contribute to score for an
 /// already-resolved chart.
 ///
@@ -134,9 +131,9 @@ pub struct ScoreState {
     /// Melodia HCN ticks. They count only for the combo and the lamps.
     pub tick_cool: u32,
     pub tick_bad: u32,
-    /// Melodia: held long note ticks. They are COOLs worth 100 instead of 300.
+    /// Melodia: held long note ticks. They are COOLs.
     pub part_cool: u32,
-    /// Melodia: the most the judged notes and parts could have given, 300 a note and 100 a part.
+    /// Melodia: the most the judged notes and parts could have given, a COOL for each.
     pub melodia_judged_max: u32,
     /// Melodia: the most the whole chart gives. 0 until the session knows the chart.
     pub melodia_max: u32,
@@ -210,7 +207,7 @@ impl ScoreState {
             return;
         }
         if self.melodia && event.advances_score {
-            self.melodia_judged_max += crate::grade::COOL_SCORE;
+            self.melodia_judged_max += crate::grade::cool_score();
         }
         if cool_plus {
             self.cool_plus += 1;
@@ -250,14 +247,14 @@ impl ScoreState {
         self.judges.fast_empty_poor += 1;
     }
 
-    /// The score of a judged note in the Melodia rule: 300 / 150 / 41, and 100 for a held tick or end.
+    /// The score of a judged note in the Melodia rule, by default 300 / 150 / 41. A held tick is a COOL.
     pub fn melodia_score(&self) -> u32 {
-        use crate::grade::{COOL_SCORE, GOOD_SCORE, GREAT_SCORE};
+        use crate::grade::{cool_score, good_score, great_score};
         let cool = (self.judges.fast_pgreat + self.judges.slow_pgreat).saturating_sub(self.part_cool);
-        cool * COOL_SCORE
-            + self.part_cool * PART_SCORE
-            + (self.judges.fast_great + self.judges.slow_great) * GREAT_SCORE
-            + (self.judges.fast_good + self.judges.slow_good) * GOOD_SCORE
+        cool * cool_score()
+            + self.part_cool * crate::grade::cool_score()
+            + (self.judges.fast_great + self.judges.slow_great) * great_score()
+            + (self.judges.fast_good + self.judges.slow_good) * good_score()
     }
 
     /// The most a play can score: 2 per note in EX score, and in Melodia the whole chart's
@@ -267,7 +264,7 @@ impl ScoreState {
             if self.melodia_max > 0 {
                 return self.melodia_max;
             }
-            return notes.saturating_mul(crate::grade::COOL_SCORE);
+            return notes.saturating_mul(crate::grade::cool_score());
         }
         notes.saturating_mul(2)
     }
@@ -277,13 +274,13 @@ impl ScoreState {
         crate::grade::MelodiaGrade::from_score(self.melodia_score(), self.melodia_judged_max)
     }
 
-    /// A long note tick. Held is a COOL worth 100, not held a MISS worth 0. Both count as
+    /// A long note tick. Held is a COOL, not held a MISS worth 0. Both count as
     /// judgements and add to or break the combo. A tick is not a note.
     pub fn apply_part(&mut self, held: bool) {
         if self.frozen {
             return;
         }
-        self.melodia_judged_max += PART_SCORE;
+        self.melodia_judged_max += crate::grade::cool_score();
         // A tick is a note of the one Melodia note count.
         self.past_notes += 1;
         if held {
@@ -393,7 +390,7 @@ pub fn melodia_note_count(chart: &PlayableChart) -> u32 {
 /// The most a Melodia play can score: 300 for every note, long note head and tick.
 /// `total_notes` is the Melodia note count (see `melodia_note_count`).
 pub fn melodia_max_score(_chart: &PlayableChart, total_notes: u32) -> u32 {
-    crate::grade::COOL_SCORE.saturating_mul(total_notes)
+    crate::grade::cool_score().saturating_mul(total_notes)
 }
 
 pub fn compute_clear_type(failed_state: bool, score: &ScoreState, gauge: &GaugeState) -> ClearType {

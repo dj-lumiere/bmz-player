@@ -64,11 +64,11 @@ pub(super) fn result_snapshot(summary: &ResultSummary, profile: &ProfileConfig) 
         lane_shuffle_pattern: summary.lane_shuffle_pattern.clone(),
         ex_score: summary.ex_score,
         ex_score_rate: if summary.melodia {
-            // The Melodia score is out of 300 a note and head and 100 a long note end and tick.
+            // The Melodia score is out of a COOL for every note, long note head and tick.
             let max = if summary.melodia_max_score > 0 {
                 summary.melodia_max_score
             } else {
-                summary.total_notes * 300
+                summary.total_notes * bmz_gameplay::grade::cool_score()
             };
             if max == 0 { 1.0 } else { summary.ex_score as f32 / max as f32 }
         } else {

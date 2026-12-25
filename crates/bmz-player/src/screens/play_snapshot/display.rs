@@ -54,9 +54,9 @@ pub(super) fn ghost_ex_score_at_progress(
 /// The 300 / 150 / 41 score of a ghost judge code.
 pub(super) fn ghost_melodia_value(judge: u8) -> u32 {
     match judge {
-        0 => bmz_gameplay::grade::COOL_SCORE,
-        1 => bmz_gameplay::grade::GREAT_SCORE,
-        2 => bmz_gameplay::grade::GOOD_SCORE,
+        0 => bmz_gameplay::grade::cool_score(),
+        1 => bmz_gameplay::grade::great_score(),
+        2 => bmz_gameplay::grade::good_score(),
         _ => 0,
     }
 }

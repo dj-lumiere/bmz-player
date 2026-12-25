@@ -427,7 +427,7 @@ pub(in crate::skin) fn skin_image_index_number(ref_id: i32, state: &SkinDrawStat
             } else {
                 (371, state.previous_best_hazard_clear)
             };
-            if state.score_per_note == crate::skin::melodia_skin::MELODIA_SCORE_PER_NOTE && hazard {
+            if state.score_per_note == crate::skin::melodia_skin::melodia_score_per_note() && hazard {
                 Some(crate::skin::melodia_skin::HAZARD_CLEAR_LAMP_INDEX)
             } else {
                 skin_image_index_number(plain, state)

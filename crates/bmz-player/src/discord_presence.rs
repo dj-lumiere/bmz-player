@@ -13,7 +13,7 @@ use crate::config::app_config::DiscordConfig;
 /// BMZ Player の Discord application。画像 asset もこの application に登録している。
 const DISCORD_APPLICATION_ID: &str = "1524506927315419448";
 const DISCORD_LARGE_IMAGE_KEY: &str = "bmz";
-const DISCORD_LARGE_IMAGE_TEXT: &str = "BMZ Player";
+const DISCORD_LARGE_IMAGE_TEXT: &str = "Melodia-BMZ";
 
 const OPCODE_HANDSHAKE: u32 = 0;
 const OPCODE_FRAME: u32 = 1;
@@ -570,7 +570,7 @@ mod tests {
         assert_eq!(value["args"]["activity"]["details"], "Song Title / Artist");
         assert_eq!(value["args"]["activity"]["timestamps"]["start"], 123);
         assert_eq!(value["args"]["activity"]["assets"]["large_image"], "bmz");
-        assert_eq!(value["args"]["activity"]["assets"]["large_text"], "BMZ Player");
+        assert_eq!(value["args"]["activity"]["assets"]["large_text"], "Melodia-BMZ");
         assert_eq!(value["args"]["activity"]["instance"], true);
     }
 

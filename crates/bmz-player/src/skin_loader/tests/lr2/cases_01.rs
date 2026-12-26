@@ -307,7 +307,7 @@ fn wmii_result_renders_bmz_player_version_when_available() {
     assert!(items.iter().any(|item| matches!(
         item,
         SkinRenderItem::Text { text, .. }
-            if text == &format!("Melodia Rule BMZ {}", env!("CARGO_PKG_VERSION"))
+            if text == &bmz_core::MELODIA_BMZ_DISPLAY.to_string()
     )));
 }
 

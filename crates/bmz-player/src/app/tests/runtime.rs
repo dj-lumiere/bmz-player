@@ -604,9 +604,9 @@ fn detail_option_control_maps_key5_and_key7_to_visual_offset() {
 
 #[test]
 fn window_title_uses_scene_name() {
-    assert_eq!(window_title_for_scene(AppSceneKind::Select), format!("Melodia Rule BMZ {} - Select", env!("CARGO_PKG_VERSION")));
-    assert_eq!(window_title_for_scene(AppSceneKind::Play), format!("Melodia Rule BMZ {} - Play", env!("CARGO_PKG_VERSION")));
-    assert_eq!(window_title_for_scene(AppSceneKind::Result), format!("Melodia Rule BMZ {} - Result", env!("CARGO_PKG_VERSION")));
+    assert_eq!(window_title_for_scene(AppSceneKind::Select), format!("{} - Select", bmz_core::MELODIA_BMZ_DISPLAY));
+    assert_eq!(window_title_for_scene(AppSceneKind::Play), format!("{} - Play", bmz_core::MELODIA_BMZ_DISPLAY));
+    assert_eq!(window_title_for_scene(AppSceneKind::Result), format!("{} - Result", bmz_core::MELODIA_BMZ_DISPLAY));
 }
 
 #[test]

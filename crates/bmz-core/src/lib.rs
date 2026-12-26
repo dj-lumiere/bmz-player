@@ -15,3 +15,7 @@ pub mod suspend;
 #[path = "suspend_linux.rs"]
 pub mod suspend;
 pub mod time;
+
+/// The name and version this player shows (window title, result screen text, Discord), apart from the
+/// upstream BMZ version the crates carry.
+pub const MELODIA_BMZ_DISPLAY: &str = "Melodia-BMZ 0.1.0";

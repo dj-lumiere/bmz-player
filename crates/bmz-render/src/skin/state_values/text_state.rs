@@ -378,7 +378,7 @@ fn skin_text_with_window(
         1001 => state.table_text_primary.to_string(),
         1002 => state.table_level.to_string(),
         1003 => state.table_text_fallback.to_string(),
-        1010 => format!("Melodia Rule BMZ {}", env!("CARGO_PKG_VERSION")),
+        1010 => bmz_core::MELODIA_BMZ_DISPLAY.to_string(),
         1020 => {
             if !state.ir_ranking.online {
                 String::new()

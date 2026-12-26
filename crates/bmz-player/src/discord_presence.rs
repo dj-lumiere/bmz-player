@@ -11,7 +11,9 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use crate::config::app_config::DiscordConfig;
 
 /// BMZ Player の Discord application。画像 asset もこの application に登録している。
-const DISCORD_APPLICATION_ID: &str = "1524506927315419448";
+/// No Discord application of its own yet: the upstream BMZ application id is not used by this fork, so Rich
+/// Presence stays off until a Melodia-BMZ application id is set here.
+const DISCORD_APPLICATION_ID: Option<&str> = None;
 const DISCORD_LARGE_IMAGE_KEY: &str = "bmz";
 const DISCORD_LARGE_IMAGE_TEXT: &str = "Melodia-BMZ";
 
@@ -257,10 +259,13 @@ impl DiscordRpcClient {
     }
 
     async fn send_payload(&mut self, payload: String) -> io::Result<()> {
+        let Some(application_id) = DISCORD_APPLICATION_ID else {
+            return Ok(());
+        };
         let mut last_error = None;
         for _ in 0..2 {
             if self.connection.is_none() {
-                match DiscordRpcConnection::connect(DISCORD_APPLICATION_ID).await {
+                match DiscordRpcConnection::connect(application_id).await {
                     Ok(connection) => self.connection = Some(connection),
                     Err(error) => {
                         last_error = Some(error);
